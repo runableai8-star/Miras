@@ -1102,6 +1102,9 @@
     $('tArtist').textContent = t.artist || '—';
     $('tMeta').textContent = [t.genre, t.dur ? fmt(t.dur) : '', t.full === false && !t.preview30 ? '' : 'полный трек'].filter(Boolean).join(' · ');
     const img = $('tCover'), ph = document.querySelector('.tcoverbox .ph-fill');
+    initDial();
+    try { $('tBlurImg').src = t.cover || ''; } catch {}
+    paintDeck();
     if (t.cover) { setCoverImg(img, t, 640); img.hidden = false; ph.style.display = 'none'; } else { img.hidden = true; ph.style.display = 'grid'; }
     $('pFav').classList.remove('faved');
     $('track').hidden = false; $('track').classList.add('open');
@@ -1445,6 +1448,64 @@
     }
     return td || ad;
   }
+  // ── G4: аналоговый dial (M1) ──
+  function initDial() {
+    const svg = $('tDial'); if (!svg || svg.dataset.init) return; svg.dataset.init = '1';
+    const NS = 'http://www.w3.org/2000/svg';
+    const ticks = $('dialTicks'), icons = $('dialIcons');
+    const CX = 150, CY = 150, R = 96;
+    const pt = (deg, r) => [CX + r * Math.sin(deg * Math.PI / 180), CY - r * Math.cos(deg * Math.PI / 180)];
+    for (let i = 0; i <= 24; i++) {
+      const deg = -120 + i * 10, major = i % 6 === 0;
+      const [x1, y1] = pt(deg, R), [x2, y2] = pt(deg, R + (major ? 9 : 5));
+      const l = document.createElementNS(NS, 'line');
+      l.setAttribute('x1', x1.toFixed(1)); l.setAttribute('y1', y1.toFixed(1));
+      l.setAttribute('x2', x2.toFixed(1)); l.setAttribute('y2', y2.toFixed(1));
+      l.setAttribute('class', 'tick' + (major ? ' major' : ''));
+      ticks.appendChild(l);
+    }
+    const iconIds = ['i-heart', 'i-mood', 'i-shuffle', 'i-repeat', 'i-clock'];
+    iconIds.forEach((id, i) => {
+      const deg = -90 + i * 45;
+      const [x, y] = pt(deg, R + 22);
+      const g = document.createElementNS(NS, 'g');
+      g.setAttribute('class', 'dicon'); g.dataset.icon = id;
+      g.innerHTML = `<svg x="${(x - 8).toFixed(1)}" y="${(y - 8).toFixed(1)}" width="16" height="16" viewBox="0 0 24 24"><use href="/icons.svg#${id}"/></svg>`;
+      icons.appendChild(g);
+    });
+  }
+  function updateDial(p, t, dur) {
+    const hand = $('dialHand'); if (!hand || $('tDial').dataset.init !== '1') return;
+    const deg = -120 + Math.max(0, Math.min(1, p)) * 240;
+    hand.setAttribute('transform', `rotate(${deg.toFixed(2)} 150 150)`);
+    $('dialCur').textContent = fmt(Math.min(t ?? 0, dur ?? 0));
+    $('dialLeft').textContent = '−' + fmt(Math.max(0, (dur ?? 0) - (t ?? 0)));
+  }
+  function dialSeek(ev) {
+    const svg = $('tDial'); const r = svg.getBoundingClientRect();
+    const cx = r.left + r.width / 2, cy = r.top + (150 / 168) * r.height;
+    let ang = Math.atan2(ev.clientX - cx, cy - ev.clientY) * 180 / Math.PI;
+    ang = Math.max(-120, Math.min(120, ang));
+    const p = (ang + 120) / 240, dur = audioDur();
+    if (dur) { S.audio.currentTime = p * dur; haptic('light'); paintSeekUI(p, dur, p * dur); }
+  }
+  // ── G4: halo (M4) + deck (M3) + blur-bg (M5) ──
+  function paintDeck() {
+    const L = $('tDeckL'), R = $('tDeckR'); if (!L) return;
+    const q = S.queue || [], i = S.qIndex ?? 0;
+    const prev = i > 0 ? q[i - 1] : null, next = i < q.length - 1 ? q[i + 1] : null;
+    const paint = (btn, tr) => {
+      if (!tr) { btn.hidden = true; return; }
+      btn.hidden = false;
+      const cov = tr.cover || ''; btn.style.backgroundImage = cov ? `url("${cov}")` : 'none';
+      btn.onclick = () => { if (typeof openTrackById === 'function') openTrackById(tr.id); else openTrack(tr); };
+    };
+    paint(L, prev); paint(R, next);
+  }
+  function paintHalo(color) {
+    const h = $('tHalo'); if (!h || !color) return;
+    h.style.background = `radial-gradient(circle at 50% 45%, ${color}66, ${color}33 45%, transparent 70%)`;
+  }
   function paintProgress(force) {
     const dur = audioDur();
     const t = S.audio.currentTime || 0;
@@ -1464,6 +1525,7 @@
     if (dot) dot.style.transform = `translateX(${p * (S._barW || 1)}px) scale(var(--knobS,1))`;
     $('pCur').textContent = fmt(Math.min(t ?? 0, dur ?? 0));
     $('pDur').textContent = fmt(dur ?? 0);
+    updateDial(p, t, dur);
   }
   function measureBar() {
     const r = prog.getBoundingClientRect();
@@ -1493,10 +1555,20 @@
     if (!bub.hidden) { bub.textContent = fmt(p * (dur || 0)); bub.style.left = (p * S._barW) + 'px'; }
     $('pProgFill').style.transform = `scaleX(${p})`;
     $('pProgDot').style.transform = `translateX(${p * (S._barW || 1)}px) scale(var(--knobS,1))`;
+    updateDial(p, preview ? p * dur : t, dur);
     prog.classList.toggle('scrubbing', !!preview);
     if (dur) $('pDur').textContent = fmt(dur);
     return dur;
   };
+  // dial seek
+  const dialEl = $('tDial');
+  if (dialEl) {
+    let dialScrub = false;
+    dialEl.addEventListener('pointerdown', (e) => { dialScrub = true; dialEl.setPointerCapture?.(e.pointerId); dialSeek(e); });
+    dialEl.addEventListener('pointermove', (e) => { if (dialScrub) dialSeek(e); });
+    dialEl.addEventListener('pointerup', () => { dialScrub = false; });
+    dialEl.addEventListener('pointercancel', () => { dialScrub = false; });
+  }
   prog.addEventListener('pointerdown', (e) => {
     if (!S.cur || !audioDur()) return;
     measureBar();
@@ -1598,6 +1670,7 @@
       const boost = (v) => Math.min(255, Math.round(v / n * 1.35 + 30));
       FXE.engine.setPalette(`rgb(${boost(r)},${boost(g)},${boost(b)})`, `rgb(${Math.min(255, boost(r) + 70)},${Math.min(255, boost(g) + 70)},${Math.min(255, boost(b) + 70)})`);
       $('tBloom').style.background = `radial-gradient(circle at 50% 40%, rgba(${boost(r)},${boost(g)},${boost(b)},.55), transparent 70%)`;
+      paintHalo(`rgb(${boost(r)},${boost(g)},${boost(b)})`);
     } catch { FXE.engine._cover = null; FXE.engine.setPalette('#3D6BFF', '#8FA8FF'); }
   }
 

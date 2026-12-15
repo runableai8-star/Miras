@@ -798,3 +798,33 @@ html[data-glass="liquid"] .glass::before { background: radial-gradient(120% 60% 
 .icn { width:24px; height:24px; flex:none; }
 .icn-sm { width:20px; height:20px; }
 /* иконки из спрайта: <svg class="icn"><use href="/icons.svg#i-name"/></svg> */
+
+/* ════════ G4 SIGNATURE — player ════════ */
+/* M5 cover-becomes-background */
+.tblurbg { position:absolute; inset:0; overflow:hidden; z-index:0; pointer-events:none; opacity:0; transition:opacity .5s ease; }
+#track:not([hidden]) .tblurbg { opacity:1; }
+.tblurbg img { width:110%; height:110%; left:-5%; top:-5%; position:relative; object-fit:cover; filter: blur(64px) saturate(1.5) brightness(.6); transform:scale(1.25); }
+.tblurbg::after { content:''; position:absolute; inset:0; background:linear-gradient(180deg, rgba(2,4,10,.25), rgba(2,4,10,.82)); }
+#track .snap { z-index:1; }
+/* M4 halo artist */
+.thalo { position:absolute; inset:-16%; border-radius:50%; pointer-events:none; z-index:-1;
+  background: radial-gradient(circle at 50% 45%, rgba(59,130,246,.42), rgba(23,70,199,.22) 45%, transparent 70%); filter: blur(10px); }
+.thalo::after { content:''; position:absolute; inset:6%; border-radius:50%; border:1px solid rgba(125,211,252,.32);
+  -webkit-mask: conic-gradient(from 0deg, #000 0 78%, transparent 92% 100%); mask: conic-gradient(from 0deg, #000 0 78%, transparent 92% 100%);
+  animation: haloSpin 9s linear infinite; }
+@keyframes haloSpin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .thalo::after { animation:none; } }
+/* M3 deck */
+.tdeck { position:absolute; width:23%; height:44%; border-radius:14px; background-size:cover; background-position:center;
+  top:9%; border:1px solid rgba(255,255,255,.14); box-shadow:0 14px 30px rgba(2,4,10,.5); z-index:0; transition:transform .3s var(--ease-out, ease), opacity .3s; }
+.tdeck-l { left:-13%; transform: rotate(-13deg) translateY(4%); opacity:.75; }
+.tdeck-r { right:-13%; transform: rotate(13deg) translateY(4%); opacity:.75; }
+.tcoverbox { z-index:1; }
+/* M1 dial */
+.tdial { width:min(80%, 320px); display:block; margin:0 auto 2px; touch-action:none; cursor:pointer; }
+.tdial .dialnum { font-family:'Unbounded'; font-size:26px; fill:#fff; font-weight:700; }
+.tdial .dialleft { font-size:12px; opacity:.65; font-weight:500; }
+.tdial .tick { stroke:rgba(255,255,255,.34); stroke-width:1.4; }
+.tdial .tick.major { stroke:rgba(125,211,252,.7); stroke-width:2; }
+.tdial .dicon { color:rgba(255,255,255,.55); }
+.tdial .dicon.on { color:#7DD3FC; }
