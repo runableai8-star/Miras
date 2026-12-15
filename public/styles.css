@@ -828,3 +828,24 @@ html[data-glass="liquid"] .glass::before { background: radial-gradient(120% 60% 
 .tdial .tick.major { stroke:rgba(125,211,252,.7); stroke-width:2; }
 .tdial .dicon { color:rgba(255,255,255,.55); }
 .tdial .dicon.on { color:#7DD3FC; }
+
+/* M2/M6 — how lyrics are drawn */
+.fxlyr { --litc: #7DD3FC; }
+.fxlyr[data-draw="line"] .lyr-line { opacity:.16; transform:scale(.94); transition:opacity .4s ease, transform .4s var(--ease-out,ease); }
+.fxlyr[data-draw="line"] .lyr-line.past { opacity:.05; }
+.fxlyr[data-draw="line"] .lyr-line.active { opacity:1; transform:scale(1); }
+.fxlyr[data-draw="word"] .lyr-line { opacity:.2; }
+.fxlyr[data-draw="word"] .lyr-line.past { opacity:.08; }
+.fxlyr[data-draw="word"] .lyr-line.active { opacity:1; }
+.fxlyr[data-draw="word"] .lyr-line .lword { transition: color .18s linear, text-shadow .18s linear; }
+.fxlyr[data-draw="word"] .lyr-line.active .lword.lit { color:var(--litc); text-shadow:0 0 18px rgba(125,211,252,.45); }
+/* constellations: слова-звёзды с связями */
+.fxlyr[data-draw="constellations"] .lyr-line { opacity:.25; }
+.fxlyr[data-draw="constellations"] .lyr-line.past { opacity:.1; }
+.fxlyr[data-draw="constellations"] .lyr-line.active { opacity:1; }
+.fxlyr[data-draw="constellations"] .lyr-line .lword { position:relative; margin-right:20px; }
+.fxlyr[data-draw="constellations"] .lyr-line .lword::before { content:''; position:absolute; left:50%; top:50%; width:5px; height:5px; margin:-2.5px 0 0 -2.5px; border-radius:50%; background:rgba(255,255,255,.5); box-shadow:0 0 6px rgba(125,211,252,.6); pointer-events:none; }
+.fxlyr[data-draw="constellations"] .lyr-line .lword::after { content:''; position:absolute; left:calc(100% - 8px); top:50%; width:16px; height:1px; background:linear-gradient(90deg, rgba(125,211,252,.55), rgba(125,211,252,.12)); transform:translateY(-.5px); pointer-events:none; }
+.fxlyr[data-draw="constellations"] .lyr-line .lword:last-child::after { display:none; }
+.fxlyr[data-draw="constellations"] .lyr-line.active .lword.lit::before { background:#fff; box-shadow:0 0 12px rgba(125,211,252,.95), 0 0 26px rgba(59,130,246,.55); }
+.fxlyr[data-draw="constellations"] .lyr-line.active .lword.lit { color:#fff; text-shadow:none; }

@@ -1991,6 +1991,11 @@
     [[16, 'S'], [20, 'M'], [24, 'L']].forEach(([v, l], i) => chip(szChips, l, v === (S.settings.lyrSize || 20), () => { S.settings.lyrSize = v; syncChipActive(szChips, i); applyLyrStyle(); saveSettingsDebounced(); }));
     const aChips = $('alignChips'); aChips.innerHTML = '';
     [['center', 'По центру'], ['left', 'Слева']].forEach(([k, l], i) => chip(aChips, l, k === (S.settings.lyrAlign || 'center'), () => { S.settings.lyrAlign = k; syncChipActive(aChips, i); applyLyrStyle(); saveSettingsDebounced(); }));
+    // how lyrics are drawn (G4 M2): verse | line | word | constellations
+    const dChips = $('lyrDrawChips'); if (dChips) {
+      dChips.innerHTML = '';
+      [['verse', 'Строфа'], ['line', 'Строка'], ['word', 'По словам'], ['constellations', 'Созвездия']].forEach(([k, l], i) => chip(dChips, l, k === (S.settings.lyrDraw || 'verse'), () => { S.settings.lyrDraw = k; syncChipActive(dChips, i); applyLyrStyle(); saveSettingsDebounced(); haptic('light'); }));
+    }
     const offPaint = () => { $('lyrOffOut').textContent = `${S.settings.lyrOffset || 0} с`; };
     $('lyrOffMinus').onclick = () => { S.settings.lyrOffset = Math.max(-5, (S.settings.lyrOffset || 0) - .5); offPaint(); saveSettingsDebounced(); haptic('light'); };
     $('lyrOffPlus').onclick = () => { S.settings.lyrOffset = Math.min(5, (S.settings.lyrOffset || 0) + .5); offPaint(); saveSettingsDebounced(); haptic('light'); };
@@ -2077,6 +2082,7 @@
     const r = document.documentElement;
     r.style.setProperty('--lyr-size', (S.settings.lyrSize || 20) + 'px');
     r.style.setProperty('--lyr-align', S.settings.lyrAlign || 'center');
+    const fl = document.querySelector('.fxlyr'); if (fl) fl.dataset.draw = S.settings.lyrDraw || 'verse';
     document.querySelectorAll('.lyr-plain, .fxlyr').forEach(el => el.style.fontFamily = S.settings.lyrFont === 'unbounded' ? "'Unbounded','Onest',sans-serif" : "'Onest',sans-serif");
   }
   function openEdit() {
