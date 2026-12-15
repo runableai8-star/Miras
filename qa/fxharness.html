@@ -1,0 +1,26 @@
+<!doctype html><html><head><meta charset="utf-8">
+<style>body{margin:0;background:#000}canvas{width:320px;height:640px;display:block}</style>
+</head><body><canvas id="c"></canvas><script src="/effects.js"></script>
+<script>
+window.__fps = null; window.MiraiFX.setFpsHandler(f => { window.__fps = f; });
+const c = document.getElementById('c');
+window.__frameCount = 0; (function raf(){ window.__frameCount++; requestAnimationFrame(raf); })();
+window.__start = (id, pal) => {
+  const fx = window.MiraiFX;
+  const eng = new fx.Engine(c);
+  eng.setTier && eng.setTier('high');
+  eng.setPalette(pal[0], pal[1]);
+  const errs = [];
+  try { eng.renderFrameInto(c, id); } catch (e) { errs.push(String(e)); }
+  eng.start();
+  window.__eng = eng;
+  return errs;
+};
+window.__pixels = () => {
+  const ctx = c.getContext('2d');
+  const d = ctx.getImageData(0, 0, Math.min(120, c.width), Math.min(240, c.height)).data;
+  let sum = 0, n = 0;
+  for (let i = 0; i < d.length; i += 40) { sum += d[i] + d[i+1] + d[i+2]; n += 3; }
+  return { avg: Math.round(sum / Math.max(n,1)) };
+};
+</script></body></html>

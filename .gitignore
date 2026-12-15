@@ -1,0 +1,4 @@
+node_modules/
+.wrangler/
+qa/__pycache__/
+*.pyc

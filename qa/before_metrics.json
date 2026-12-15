@@ -1,0 +1,391 @@
+{
+ "search": {
+  "n": 24,
+  "hit1": 11,
+  "hit5": 13,
+  "p50_ms": 329,
+  "detail": [
+   {
+    "q": "Ronnie Stelly ya twin (your",
+    "exp": "ronnie stelly",
+    "type": "base",
+    "ms": 372,
+    "hit1": true,
+    "hit5": true,
+    "n": 2
+   },
+   {
+    "q": "Ronnie Steqtwin (your",
+    "exp": "ronnie stelly",
+    "type": "typo",
+    "ms": 329,
+    "hit1": false,
+    "hit5": false,
+    "n": 10
+   },
+   {
+    "q": "Кщиишу Ыеуддн",
+    "exp": "ronnie stelly",
+    "type": "layout",
+    "ms": 305,
+    "hit1": false,
+    "hit5": true,
+    "n": 14
+   },
+   {
+    "q": "RIXX Baila ",
+    "exp": "rixx",
+    "type": "base",
+    "ms": 318,
+    "hit1": true,
+    "hit5": true,
+    "n": 16
+   },
+   {
+    "q": "RIXX Bailaqla ",
+    "exp": "rixx",
+    "type": "typo",
+    "ms": 309,
+    "hit1": false,
+    "hit5": false,
+    "n": 0
+   },
+   {
+    "q": "КШЯЯ",
+    "exp": "rixx",
+    "type": "layout",
+    "ms": 331,
+    "hit1": false,
+    "hit5": false,
+    "n": 29
+   },
+   {
+    "q": "Fly Alpaca Skrillex & ISOxo - fu",
+    "exp": "fly alpaca",
+    "type": "base",
+    "ms": 353,
+    "hit1": true,
+    "hit5": true,
+    "n": 1
+   },
+   {
+    "q": "Fly Alpacaqillex & ISOxo - fu",
+    "exp": "fly alpaca",
+    "type": "typo",
+    "ms": 292,
+    "hit1": false,
+    "hit5": false,
+    "n": 0
+   },
+   {
+    "q": "Адн Фдзфчф",
+    "exp": "fly alpaca",
+    "type": "layout",
+    "ms": 351,
+    "hit1": true,
+    "hit5": true,
+    "n": 14
+   },
+   {
+    "q": "Beetlejuke Beetlejuke - Latka Jha",
+    "exp": "beetlejuke",
+    "type": "base",
+    "ms": 318,
+    "hit1": true,
+    "hit5": true,
+    "n": 1
+   },
+   {
+    "q": "Beetlejukeqtlejuke - Latka Jha",
+    "exp": "beetlejuke",
+    "type": "typo",
+    "ms": 343,
+    "hit1": false,
+    "hit5": false,
+    "n": 1
+   },
+   {
+    "q": "Мууедуоглу",
+    "exp": "beetlejuke",
+    "type": "layout",
+    "ms": 323,
+    "hit1": true,
+    "hit5": true,
+    "n": 12
+   },
+   {
+    "q": "Zonii Briefbob - Breifc",
+    "exp": "zonii",
+    "type": "base",
+    "ms": 346,
+    "hit1": true,
+    "hit5": true,
+    "n": 1
+   },
+   {
+    "q": "Zonii Brieqefbob - Breifc",
+    "exp": "zonii",
+    "type": "typo",
+    "ms": 339,
+    "hit1": false,
+    "hit5": false,
+    "n": 0
+   },
+   {
+    "q": "Эщишш",
+    "exp": "zonii",
+    "type": "layout",
+    "ms": 331,
+    "hit1": false,
+    "hit5": false,
+    "n": 15
+   },
+   {
+    "q": "GORDO DJ (BR) GANGSTA PARA",
+    "exp": "gordo dj (br)",
+    "type": "base",
+    "ms": 337,
+    "hit1": true,
+    "hit5": true,
+    "n": 18
+   },
+   {
+    "q": "GORDO DJ (qGSTA PARA",
+    "exp": "gordo dj (br)",
+    "type": "typo",
+    "ms": 319,
+    "hit1": false,
+    "hit5": false,
+    "n": 10
+   },
+   {
+    "q": "ПЩКВЩ ВО (МК)",
+    "exp": "gordo dj (br)",
+    "type": "layout",
+    "ms": 358,
+    "hit1": false,
+    "hit5": true,
+    "n": 30
+   },
+   {
+    "q": "Phuture Collective leftover szn x 2KE",
+    "exp": "phuture collective",
+    "type": "base",
+    "ms": 316,
+    "hit1": true,
+    "hit5": true,
+    "n": 1
+   },
+   {
+    "q": "Phuture Coqtover szn x 2KE",
+    "exp": "phuture collective",
+    "type": "typo",
+    "ms": 319,
+    "hit1": false,
+    "hit5": false,
+    "n": 0
+   },
+   {
+    "q": "Зргегку Чщддучешсу",
+    "exp": "phuture collective",
+    "type": "layout",
+    "ms": 293,
+    "hit1": false,
+    "hit5": false,
+    "n": 1
+   },
+   {
+    "q": "isaak honey",
+    "exp": "isaak",
+    "type": "base",
+    "ms": 289,
+    "hit1": true,
+    "hit5": true,
+    "n": 15
+   },
+   {
+    "q": "isaak honeqey",
+    "exp": "isaak",
+    "type": "typo",
+    "ms": 314,
+    "hit1": true,
+    "hit5": true,
+    "n": 8
+   },
+   {
+    "q": "шыффл",
+    "exp": "isaak",
+    "type": "layout",
+    "ms": 336,
+    "hit1": false,
+    "hit5": false,
+    "n": 42
+   }
+  ]
+ },
+ "covers": {
+  "n": 30,
+  "ok": 28,
+  "p50_ms": 376,
+  "detail": [
+   {
+    "id": "au_ZRRBr6",
+    "ms": 374,
+    "st": "err:<urlopen error _ssl."
+   },
+   {
+    "id": "sc_2407929861",
+    "ms": 396,
+    "st": 200
+   },
+   {
+    "id": "sc_1041484894",
+    "ms": 367,
+    "st": 200
+   },
+   {
+    "id": "sc_77409674",
+    "ms": 385,
+    "st": 200
+   },
+   {
+    "id": "sc_113228407",
+    "ms": 346,
+    "st": 200
+   },
+   {
+    "id": "sc_239776312",
+    "ms": 357,
+    "st": 200
+   },
+   {
+    "id": "sc_314306577",
+    "ms": 379,
+    "st": 200
+   },
+   {
+    "id": "sc_786647653",
+    "ms": 362,
+    "st": 200
+   },
+   {
+    "id": "sc_2427532464",
+    "ms": 389,
+    "st": 200
+   },
+   {
+    "id": "sc_410793537",
+    "ms": 409,
+    "st": 200
+   },
+   {
+    "id": "sc_142909486",
+    "ms": 375,
+    "st": 200
+   },
+   {
+    "id": "sc_1808980464",
+    "ms": 389,
+    "st": 200
+   },
+   {
+    "id": "sc_226285808",
+    "ms": 426,
+    "st": 200
+   },
+   {
+    "id": "au_4A9qq59",
+    "ms": 387,
+    "st": 200
+   },
+   {
+    "id": "sc_878580160",
+    "ms": 501,
+    "st": 200
+   },
+   {
+    "id": "au_YmoNbRK",
+    "ms": 302,
+    "st": 200
+   },
+   {
+    "id": "au_l4Nww16",
+    "ms": 321,
+    "st": 200
+   },
+   {
+    "id": "au_lwaNJJK",
+    "ms": 319,
+    "st": 200
+   },
+   {
+    "id": "au_9bQ5j7G",
+    "ms": 380,
+    "st": 200
+   },
+   {
+    "id": "au_jNgErV4",
+    "ms": 336,
+    "st": 200
+   },
+   {
+    "id": "au_0K3l1lK",
+    "ms": 211,
+    "st": "err:<urlopen error _ssl."
+   },
+   {
+    "id": "au_W0WybKj",
+    "ms": 388,
+    "st": 200
+   },
+   {
+    "id": "sc_307321919",
+    "ms": 376,
+    "st": 200
+   },
+   {
+    "id": "sc_162351552",
+    "ms": 379,
+    "st": 200
+   },
+   {
+    "id": "sc_283465269",
+    "ms": 407,
+    "st": 200
+   },
+   {
+    "id": "sc_2225950559",
+    "ms": 360,
+    "st": 200
+   },
+   {
+    "id": "sc_2243753933",
+    "ms": 362,
+    "st": 200
+   },
+   {
+    "id": "sc_2445373776",
+    "ms": 343,
+    "st": 200
+   },
+   {
+    "id": "au_v60axgY",
+    "ms": 334,
+    "st": 200
+   },
+   {
+    "id": "sc_2330318813",
+    "ms": 376,
+    "st": 200
+   }
+  ]
+ },
+ "track_resolve_ms": [
+  80,
+  81,
+  85,
+  87,
+  91,
+  107
+ ]
+}

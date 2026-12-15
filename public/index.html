@@ -1,0 +1,482 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#000000">
+<title>Mirai</title>
+<link rel="icon" href="/icons/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/icons/icon-192.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="preconnect" href="https://i1.sndcdn.com" crossorigin><link rel="preconnect" href="https://e-cdns-images.dzcdn.net" crossorigin><link rel="preconnect" href="https://is1-ssl.mzstatic.com" crossorigin>
+  <link rel="preload" href="/fonts/unbounded-700.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/onest-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/styles.css?v=29">
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+</head>
+<body>
+<div id="intro" aria-hidden="true">
+  <div class="introin">
+    <svg class="mascot wake" viewBox="0 0 80 70" width="96" height="86"><circle cx="40" cy="30" r="24" fill="rgba(255,255,255,.05)" stroke="rgba(255,255,255,.55)" stroke-width="1.6"/><circle class="m-eye1" cx="33" cy="28" r="3" fill="#fff"/><circle class="m-eye2" cx="47" cy="28" r="3" fill="#fff"/><path d="M33 38q7 5 14 0" stroke="rgba(255,255,255,.7)" stroke-width="1.8" fill="none" stroke-linecap="round"/></svg>
+    <p class="introword">Mirai</p>
+  </div>
+</div>
+<div id="app">
+  <!-- HOME TAB -->
+  <section id="screenHome" class="screen" hidden>
+    <header class="topbar">
+      <div>
+        <div class="brand"><svg class="mark" viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="46" fill="none" stroke="#fff" stroke-width="9" opacity=".25"/><circle cx="60" cy="60" r="28" fill="none" stroke="#fff" stroke-width="9"/><circle cx="60" cy="60" r="9" fill="#fff"/></svg><span>Mirai</span></div>
+        <p class="greet" id="greetLine">Привет</p>
+      </div>
+      <div class="hdraw">
+        <button id="modBtn" class="modbtn glass" hidden aria-label="Модерация"><svg viewBox="0 0 24 24"><path d="M12 3 5 5.8v5.4c0 4.3 2.9 7.6 7 9 4.1-1.4 7-4.7 7-9V5.8z" fill="none" stroke="#fff" stroke-width="1.7" stroke-linejoin="round"/><path d="m9.2 11.8 2 2 3.6-4" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        <div class="hdava glass" id="hdAva"><span class="pfall" id="hdAvaFall">M</span><img id="hdAvaImg" alt="" hidden></div>
+      </div>
+    </header>
+
+    <main class="view" id="homeScroll">
+      <div class="searchpill glass" id="searchPill">
+        <div class="pillgrad" aria-hidden="true"></div>
+        <svg viewBox="0 0 24 24" class="ic" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="m20 20-3.5-3.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        <div id="suggestRow" hidden></div>
+        <input id="searchInput" type="search" autocomplete="off" spellcheck="false" enterkeyhint="search" placeholder="">
+        <button id="searchGo" class="pillgo" aria-label="Найти">
+          <svg id="goIc" viewBox="0 0 24 24" aria-hidden="true"><path d="m20 20-3.5-3.5" stroke="#fff" stroke-width="2" stroke-linecap="round"/><circle cx="11" cy="11" r="6.5" fill="none" stroke="#fff" stroke-width="2"/></svg>
+        </button>
+      </div>
+
+      <div class="bento" id="bento">
+        <div class="bcard glass bwide" data-go="charts">
+          <span class="brank">01</span>
+          <svg class="bic" viewBox="0 0 24 24"><path d="M4 20h16M6 16v-5m6 5V7m6 9v-3" stroke="#fff" stroke-width="1.8" stroke-linecap="round" fill="none"/></svg>
+          <p class="bt">Топ чарты</p><p class="bs">Что слушают сейчас</p>
+          <div class="bfan"><img id="fan1" alt="" width="64" height="64" loading="lazy" decoding="async"><img id="fan2" alt="" width="64" height="64" loading="lazy" decoding="async"><img id="fan3" alt="" width="64" height="64" loading="lazy" decoding="async"></div>
+        </div>
+        <div class="bcard glass btall" data-go="link">
+          <svg class="bic" viewBox="0 0 24 24"><path d="M10 14a4.5 4.5 0 0 0 6.4.4l3-3a4.5 4.5 0 0 0-6.4-6.4l-1.7 1.7" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/><path d="M14 10a4.5 4.5 0 0 0-6.4-.4l-3 3a4.5 4.5 0 0 0 6.4 6.4l1.7-1.7" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/></svg>
+          <p class="bt">Трек из видео</p><p class="bs">Ссылка на TikTok, YouTube, Inst</p>
+          <div class="orbwrap"><svg class="wave3" viewBox="0 0 120 120"><circle cx="60" cy="60" r="52" fill="none" stroke="rgba(120,160,255,.5)" stroke-width="1.5" stroke-dasharray="10 14"/></svg><div class="orb"></div></div>
+        </div>
+        <div class="bcard glass" data-go="mood">
+          <svg class="bic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" stroke="#fff" stroke-width="1.8" fill="none"/><path d="M8.5 10h.01M15.5 10h.01M8.5 14.5c1 1.2 2.2 1.8 3.5 1.8s2.5-.6 3.5-1.8" stroke="#fff" stroke-width="1.8" fill="none" stroke-linecap="round"/></svg>
+          <p class="bt">Настроение</p><p class="bs">Собрать волну</p>
+          <div class="moodorb"></div>
+        </div>
+        <div class="bcard glass" data-go="tiktok">
+          <svg class="bic" viewBox="0 0 24 24"><path d="M9 18V6l10-2v12M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zm10-2a3 3 0 1 1-6 0 3 3 0 0 1 6 0z" stroke="#fff" stroke-width="1.6" fill="none" stroke-linejoin="round"/></svg>
+          <p class="bt">Свежее из ТикТока</p><p class="bs">Раз в неделю новинки</p>
+          <div class="tilt3"><img id="tt1" alt="" width="44" height="44" loading="lazy" decoding="async"><img id="tt2" alt="" width="44" height="44" loading="lazy" decoding="async"><img id="tt3" alt="" width="44" height="44" loading="lazy" decoding="async"></div>
+        </div>
+        <div class="bcard glass bwide" data-go="continue" id="cardContinue">
+          <svg class="bic" viewBox="0 0 24 24"><path d="M12 6v6l4 2" stroke="#fff" stroke-width="1.8" stroke-linecap="round" fill="none"/><circle cx="12" cy="12" r="8.5" stroke="#fff" stroke-width="1.8" fill="none"/></svg>
+          <p class="bt">Продолжить</p>
+          <div class="lastcover" id="lastCover">
+            <img id="lcImg" alt="" width="72" height="72" loading="lazy" decoding="async">
+            <div class="tinfo"><p class="ttitle" id="lcTitle">Пока пусто</p><p class="tartist" id="lcArtist">Слушай что-нибудь</p></div>
+            <div class="playmini"><svg viewBox="0 0 24 24" width="18" height="18"><path d="M9 6.5v11l9.5-5.5z" fill="#fff"/></svg></div>
+          </div>
+        </div>
+        <div class="bcard glass" data-go="surprise">
+          <svg class="bic" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="4" stroke="#fff" stroke-width="1.7" fill="none"/><circle cx="9" cy="9" r="1.3" fill="#fff"/><circle cx="15" cy="15" r="1.3" fill="#fff"/><circle cx="15" cy="9" r="1.3" fill="#fff"/><circle cx="9" cy="15" r="1.3" fill="#fff"/><circle cx="12" cy="12" r="1.3" fill="#fff"/></svg>
+          <p class="bt">Удиви меня</p><p class="bs">Случайный трек</p>
+          <div class="moodorb" style="animation-duration:3.4s"></div>
+        </div>
+        <div class="bcard glass" data-go="pls">
+          <svg class="bic" viewBox="0 0 24 24"><path d="M4 7h11M4 12h11M4 17h7" stroke="#fff" stroke-width="1.7" fill="none" stroke-linecap="round"/><path d="M17 6.5v11M17 6.5l4.5 2.2L17 11" stroke="#fff" stroke-width="1.7" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <p class="bt">Плейлисты</p>
+          <div class="cnt" id="favCount">0</div>
+        </div>
+        <div class="bcard glass" data-go="offline">
+          <svg class="bic" viewBox="0 0 24 24"><path d="M6.5 18a4 4 0 0 1-.6-8 5.5 5.5 0 0 1 10.8-1.6A4.2 4.2 0 0 1 17.5 18z" stroke="#fff" stroke-width="1.7" fill="none" stroke-linejoin="round"/></svg>
+          <p class="bt">Офлайн</p><p class="bs" id="offSub">0 из 15</p>
+          <svg class="progressring" width="58" height="58" viewBox="0 0 58 58"><circle class="ring-bg" cx="29" cy="29" r="24"/><circle class="ring-fg" id="offRing" cx="29" cy="29" r="24" stroke-dasharray="151" stroke-dashoffset="151"/><defs><linearGradient id="ringGrad" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#0A5CFF"/><stop offset="1" stop-color="#4D7BFF"/></linearGradient></defs></svg>
+        </div>
+        <div class="bcard glass" data-go="trackday" id="cardTrackDay" hidden>
+          <span class="brank">ДЕНЬ</span>
+          <svg class="bic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.5" stroke="#fff" stroke-width="1.7" fill="none"/><path d="M12 3v2m0 14v2M3 12h2m14 0h2M5.6 5.6l1.4 1.4m10 10 1.4 1.4m0-12.8-1.4 1.4m-10 10-1.4 1.4" stroke="#fff" stroke-width="1.7" stroke-linecap="round" fill="none"/></svg>
+          <p class="bt">Трек дня</p>
+          <div class="lastcover" style="margin-top:8px"><img id="tdImg" alt="" width="52" height="52" loading="lazy" decoding="async"><div class="tinfo"><p class="ttitle" id="tdTitle">—</p></div></div>
+        </div>
+        <div class="bwide recent3" id="recentWrap" hidden>
+          <p class="bt" style="padding:0 4px">Недавнее</p>
+          <div class="list" style="padding:0" id="recentList"></div>
+        </div>
+      </div>
+      <div style="height:6px"></div>
+    </main>
+  </section>
+
+  <!-- PROFILE TAB -->
+  <section id="screenProfile" class="screen" hidden>
+    <main class="view" id="profScroll">
+      <div class="phero">
+        <div class="pavawrap">
+          <div class="pavatar-ring" aria-hidden="true"></div>
+          <div class="pavatar-lg glass" id="bigAva"><span class="pfall" id="bigAvaFall">M</span><img id="bigAvaImg" alt="" hidden></div>
+        </div>
+        <div class="pnickrow"><h2 class="pnick-lg" id="pNick">—</h2><button class="pencil" id="editBtn" aria-label="Изменить"><svg viewBox="0 0 24 24"><path d="m4 20 1-4L16.5 4.5a2 2 0 0 1 3 3L8 19z" stroke="#fff" stroke-width="1.8" fill="none" stroke-linejoin="round"/></svg></button></div>
+        <p class="pstatus" id="pStatus">Free</p>
+      </div>
+      <div class="pstats">
+        <button class="pstat glass" id="stPlayedT"><b id="stPlayed">0</b><span>треков</span></button>
+        <button class="pstat glass" id="stHoursT"><b id="stHours">0</b><span>часов</span></button>
+        <button class="pstat glass" id="stFavsT"><b id="stFavs">0</b><span>в избранном</span></button>
+      </div>
+
+      <h2 class="h2">Подписка</h2>
+      <div class="pcard glass prohero" id="proHero">
+        <div class="proshim" aria-hidden="true"></div>
+        <p class="bt" style="margin:0 0 2px">Mirai <span class="prograd">Pro</span></p>
+        <p class="bs" style="margin:0 0 10px" id="proStateLine">Безлимитный поиск, все эффекты и темы</p>
+        <div class="prolist" id="proList">
+          <div><svg viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Безлимитный поиск</span></div>
+          <div><svg viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Все эффекты</span></div>
+          <div><svg viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>100 треков офлайн</span></div>
+          <div><svg viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Темы интерфейса</span></div>
+        </div>
+        <div class="probtns" id="proBtns">
+          <button id="buyMonth" class="btn-primary">Месяц · 250 ⭐</button>
+          <button id="buyYear" class="btn-primary">Год · 2000 ⭐</button>
+        </div>
+        <p class="freeline" id="proRestore" hidden></p>
+      </div>
+
+      <h2 class="h2">Плеер</h2>
+      <div class="pcard glass">
+        <label class="rowlbl">Качество стрима</label>
+        <div class="chips" id="qChips"></div>
+        <label class="rowlbl">Включать похожие дальше <button class="swt" id="autoBtn" role="switch" aria-checked="true"><span class="knob"></span></button></label>
+      </div>
+
+      <h2 class="h2">Офлайн</h2>
+      <div class="pcard glass">
+        <p class="tartist" style="margin:0 0 4px" id="offInfo">Сохраняй до 15 треков и слушай без сети</p>
+        <button class="btn-ghost" id="offOpen" style="width:100%">Мои сохранённые</button>
+      </div>
+
+      <h2 class="h2">Тексты</h2>
+      <div class="pcard glass">
+        <label class="rowlbl">Шрифт</label>
+        <div class="eqtiles" id="fontChips"></div>
+        <label class="rowlbl">Размер</label>
+        <div class="chips" id="lyrSizeChips"></div>
+        <label class="rowlbl">Выравнивание</label>
+        <div class="chips" id="alignChips"></div>
+        <label class="rowlbl">Сдвиг синхрона <output id="lyrOffOut">0 с</output></label>
+        <div class="chips" style="align-items:center">
+          <button class="chipbtn" id="lyrOffMinus">−0,5 с</button>
+          <button class="chipbtn" id="lyrOffPlus">+0,5 с</button>
+        </div>
+      </div>
+
+      <h2 class="h2">Эффекты плеера</h2>
+      <div class="pcard glass effcard" data-go="effects">
+        <canvas id="effMini" width="120" height="120" aria-hidden="true"></canvas>
+        <div style="flex:1;min-width:0">
+          <p class="bt" style="margin:0" id="effCur">Aurora Waves</p>
+          <p class="bs" style="margin:2px 0 0" id="effState">Текущий эффект</p>
+          <button class="btn-ghost" style="margin-top:10px" data-go="effects">В галерею · 20 эффектов</button>
+        </div>
+      </div>
+
+      <h2 class="h2">Интерфейс</h2>
+      <div class="pcard glass">
+        <label class="rowlbl">Плавность</label>
+        <div class="chips" id="smoothChips"></div>
+        <label class="rowlbl">Вибрация <button class="swt" id="hapticBtn" role="switch" aria-checked="true"><span class="knob"></span></button></label>
+        <label class="rowlbl">Меньше движения <button class="swt" id="rmBtn" role="switch" aria-checked="false"><span class="knob"></span></button></label>
+        <label class="rowlbl">Тема <span class="prolock">PRO</span></label>
+        <div class="themes" id="themeTiles"></div>
+      </div>
+
+      <h2 class="h2">Библиотека</h2>
+      <div class="libgrid" id="libGrid">
+        <button class="libtile glass" id="libFavs"><svg viewBox="0 0 24 24"><path d="M12 20s-7-4.5-7-9.5A4 4 0 0 1 12 8a4 4 0 0 1 7 2.5C19 15.5 12 20 12 20z" fill="none" stroke="#fff" stroke-width="1.7" stroke-linejoin="round"/></svg><b id="libFavCnt">0</b><span>Избранное</span></button>
+        <button class="libtile glass" id="libHist"><svg viewBox="0 0 24 24"><path d="M12 7v5l3.5 2M12 4a8 8 0 1 1-7.4 5" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round"/></svg><b id="libHistCnt">0</b><span>История</span></button>
+        <button class="libtile glass" id="libOff"><svg viewBox="0 0 24 24"><path d="M6.5 18a4 4 0 0 1-.6-8 5.5 5.5 0 0 1 10.8-1.6A4.2 4.2 0 0 1 17.5 18z" fill="none" stroke="#fff" stroke-width="1.7" stroke-linejoin="round"/></svg><b id="libOffCnt">0/15</b><span>Офлайн</span></button>
+        <button class="libtile glass" id="libExport"><svg viewBox="0 0 24 24"><path d="M12 15V4m0 0 4 4m-4-4L8 8M5 15v4h14v-4" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg><b>↗</b><span>Списком</span></button>
+      </div>
+      <button class="dangerline" id="libClearHist">Очистить историю</button>
+
+      <h2 class="h2">Уведомления</h2>
+      <div class="pcard glass">
+        <label class="rowlbl" style="margin:0">Сообщения от бота о новинках <button class="swt" id="notifyBtn" role="switch" aria-checked="false"><span class="knob"></span></button></label>
+      </div>
+
+      <div class="pcard glass" data-go="admin" id="adminCard" hidden>
+        <div style="display:flex;gap:14px;align-items:center">
+          <svg width="30" height="30" viewBox="0 0 24 24"><path d="M12 3 5 5.8v5.4c0 4.3 2.9 7.6 7 9 4.1-1.4 7-4.7 7-9V5.8z" fill="none" stroke="#fff" stroke-width="1.7" stroke-linejoin="round"/><path d="m9.2 11.8 2 2 3.6-4" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <div style="flex:1"><p class="bt" style="margin:0">Модерация</p><p class="bs" style="margin:2px 0 0">Дашборд, пользователи, выдача Pro</p></div>
+          <svg width="18" height="18" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round"/></svg>
+        </div>
+      </div>
+
+
+      <h2 class="h2">О приложении</h2>
+      <div class="pcard glass" style="text-align:center">
+        <p class="tartist" style="margin:0 0 8px">Mirai v2.0</p>
+        <button class="btn-ghost" id="supportBtn">Написать в поддержку</button>
+        <p class="freeline" style="margin-top:8px">Эффекты Silk Ribbons и Halo Spectrum адаптированы из open-source визуализаций (MIT). Полные тексты: <a href="/licenses.txt" style="color:#8FA8FF">licenses.txt</a></p>
+        <p class="freeline" id="freeLine">Поисков сегодня 0 из 15</p>
+      </div>
+      <div style="height:10px"></div>
+    </main>
+  </section>
+
+  <!-- RESULTS SUBSCREEN -->
+  <section id="scrResults" class="subscreen" hidden>
+    <div class="subtop"><button class="backbtn" data-back><svg width="18" height="18" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round"/></svg></button><h2 class="subtitle" id="resultsTitle">Поиск</h2></div>
+    <main class="view"><div class="list" id="resultsList"></div><p class="hint" id="resultsHint" hidden></p></main>
+  </section>
+
+  <!-- CHARTS SUBSCREEN -->
+  <section id="scrCharts" class="subscreen" hidden>
+    <div class="subtop"><button class="backbtn" data-back><svg width="18" height="18" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round"/></svg></button><h2 class="subtitle">Топ чарты</h2></div>
+    <div class="tabrow">
+      <button class="chipbtn active" data-chart="tiktok">ТикТок</button>
+      <button class="chipbtn" data-chart="ru">Россия</button>
+      <button class="chipbtn" data-chart="world">Мир</button>
+      <button class="chipbtn" data-chart="new">Новое</button>
+    </div>
+    <main class="view"><div class="list" id="chartsList" style="padding-top:6px"></div></main>
+  </section>
+
+  <!-- MOOD PAD -->
+  <section id="scrMood" class="subscreen" hidden>
+    <div class="subtop"><button class="backbtn" data-back><svg width="18" height="18" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round"/></svg></button><h2 class="subtitle">Настроение</h2></div>
+    <div class="padzone" id="padZone">
+      <div class="padline-x"></div><div class="padline-y"></div>
+      <span class="padlbl" style="left:0;right:0;top:4px;text-align:center">Медленно</span>
+      <span class="padlbl" style="left:0;right:0;bottom:4px;text-align:center">Драйвово</span>
+      <span class="padlbl" style="top:50%;left:4px;transform:translateY(-50%);padding:6px">Спокойно</span>
+      <span class="padlbl" style="top:50%;right:4px;transform:translateY(-50%);padding:6px">Тёмное</span>
+      <div class="padorb" id="padOrb" style="left:25%;top:25%"></div>
+    </div>
+    <p class="hint">Потяни шар туда, где сейчас настроение, и отпусти, соберу волну из подходящих треков</p>
+    <div style="padding:0 18px calc(var(--sab) + var(--csab) + 20px)"><button class="btn-primary" id="moodGo" style="width:100%">Собрать волну</button></div>
+  </section>
+
+  <!-- EFFECTS GALLERY -->
+  <section id="scrEffects" class="subscreen" hidden>
+    <div class="subtop"><button class="backbtn" data-back><svg width="18" height="18" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round"/></svg></button><h2 class="subtitle">Эффекты плеера</h2></div>
+    <div class="galwrap" id="galWrap"></div>
+    <div class="galdots" id="galDots"></div>
+  </section>
+
+  <!-- OFFLINE -->
+  <section id="scrOffline" class="subscreen" hidden>
+    <div class="subtop"><button class="backbtn" data-back><svg width="18" height="18" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round"/></svg></button><h2 class="subtitle">Офлайн</h2></div>
+    <div class="storagemeter"><div id="offMeterFill" style="width:0%"></div></div>
+    <main class="view"><div class="list" id="offList" style="padding-top:6px"></div><p class="hint" id="offEmpty" hidden>Пока ничего не сохранено, сохрани трек из меню «⋯» на экране трека</p></main>
+  </section>
+
+  <!-- TRACK SCREEN (2 snap pages) -->
+  <section id="track" hidden>
+    <div class="snap" id="trackSnap">
+      <div class="tpage" id="tpage1">
+        <div class="tcoverbox" id="tCoverBox">
+          <div class="ph-fill"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="46" fill="none" stroke="#fff" stroke-width="9" opacity=".25"/><circle cx="60" cy="60" r="28" fill="none" stroke="#fff" stroke-width="9"/><circle cx="60" cy="60" r="9" fill="#fff"/></svg></div>
+          <img class="img" id="tCover" alt="" hidden>
+          <div class="scrim"></div>
+          <div class="tbloom" id="tBloom"></div>
+        </div>
+        <button class="tback backbtn" data-trackback aria-label="Назад"><svg width="18" height="18" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round"/></svg></button>
+        <button class="tmenu backbtn" id="tMenu" aria-label="Ещё"><svg width="18" height="18" viewBox="0 0 24 24"><circle cx="12" cy="5" r="1.6" fill="#fff"/><circle cx="12" cy="12" r="1.6" fill="#fff"/><circle cx="12" cy="19" r="1.6" fill="#fff"/></svg></button>
+        <div class="tmeta"><h2 id="tTitle">—</h2><p id="tArtist">—</p><p class="tmetaline" id="tMeta"></p></div>
+        <div class="tcontrols" id="tControls">
+          <div class="pprog"><div class="pprog-bar" id="progBar"><div id="pProgFill"></div><div id="pProgDot"></div><span class="pscrub" id="pScrub" hidden>0:00</span></div>
+            <div class="ptimes"><span id="pCur">0:00</span><span id="pDur">0:00</span></div></div>
+          <div class="pctl">
+            <button id="pPrev" class="pcbtn side" aria-label="Предыдущий"><svg viewBox="0 0 24 24"><path d="M18 6v12L9 12z" fill="#fff"/><rect x="6" y="6" width="2" height="12" rx="1" fill="#fff"/></svg></button>
+            <button id="pPlay" class="pcbtn big" aria-label="Играть">
+              <svg class="pic pic-play" viewBox="0 0 24 24"><path d="M9 6.2v11.6c0 .9 1 1.5 1.8 1L20.4 13a1.2 1.2 0 0 0 0-2L10.8 5.2c-.8-.5-1.8.1-1.8 1z" fill="#fff"/></svg>
+              <svg class="pic pic-pause" viewBox="0 0 24 24"><rect class="pb1" x="7.4" y="5.6" width="3.6" height="12.8" rx="1.6" fill="#fff"/><rect class="pb2" x="13" y="5.6" width="3.6" height="12.8" rx="1.6" fill="#fff"/></svg>
+              <span class="pring" aria-hidden="true"></span>
+            </button>
+            <button id="pNext" class="pcbtn side" aria-label="Следующий"><svg viewBox="0 0 24 24"><path d="M6 6v12l9-6z" fill="#fff"/><rect x="16" y="6" width="2" height="12" rx="1" fill="#fff"/></svg></button>
+          </div>
+          <p class="tnotice" id="tNotice" hidden></p>
+          <div class="trow2">
+            <button id="pRepeat" aria-label="Повтор"><svg viewBox="0 0 24 24"><path d="M8 8h9m0 0-2.5-2.5M17 8l-2.5 2.5M16 16H7m0 0 2.5-2.5M7 16l2.5 2.5" stroke="#fff" stroke-width="1.7" fill="none" stroke-linecap="round"/></svg><span class="rep1" hidden>1</span></button>
+            <button id="pFav" aria-label="В избранное"><svg id="favIc" viewBox="0 0 24 24"><path d="M12 20s-7-4.5-7-9.5A4 4 0 0 1 12 8a4 4 0 0 1 7 2.5C19 15.5 12 20 12 20z" fill="none" stroke="#fff" stroke-width="1.8" stroke-linejoin="round"/></svg></button>
+            <button id="pDL" aria-label="Скачать в чат"><svg viewBox="0 0 24 24"><path d="M12 4v10m0 0 4-4m-4 4-4-4M5 18h14" stroke="#fff" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+          </div>
+          <div class="tchips">
+            <button id="chipShuffle" class="tchip" aria-label="Перемешать очередь">⤨ Перемешать</button>
+            <button id="chipOffline" class="tchip" aria-label="Сохранить офлайн">⭳ Офлайн</button>
+            <button id="chipPl" class="tchip" aria-label="В плейлист">≡ В плейлист</button>
+          </div>
+        </div>
+        <button class="tpeek glass" id="tPeek" hidden>
+          <svg viewBox="0 0 24 24"><path d="M5 5h14M5 10h14M5 15h9" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/></svg>
+          <p id="tPeekLine">Текст подгрузится</p>
+        </button>
+      </div>
+      <div class="tpage fxpage" id="tpage2">
+        <canvas id="fxCanvas"></canvas>
+        <button class="fxopen" id="fxOpen" aria-label="Эффекты"><svg viewBox="0 0 24 24"><path d="M12 3v3m0 12v3M3 12h3m12 0h3M5.6 5.6l2.1 2.1m8.6 8.6 2.1 2.1m0-12.8-2.1 2.1M7.7 16.3l-2.1 2.1" stroke="#fff" stroke-width="1.7" stroke-linecap="round"/><circle cx="12" cy="12" r="3.4" stroke="#fff" stroke-width="1.7" fill="none"/></svg></button>
+        <div class="fxlyr" id="fxLyr">
+          <div id="lyrScroll"></div>
+          <div class="lyrintro" id="lyrIntro">
+            <svg width="54" height="54" viewBox="0 0 54 54" aria-hidden="true"><circle class="li-ring" cx="27" cy="27" r="23"/><circle class="li-fill" id="lyrRing" cx="27" cy="27" r="23"/></svg>
+            <div class="lidots"><i></i><i></i><i></i></div>
+            <p id="lyrIntroTxt">Ищу слова песни…</p>
+          </div>
+          <div class="tlyrnone" id="lyrNone" hidden>
+            <svg viewBox="0 0 200 200" class="none-mark" aria-hidden="true">
+              <g fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round">
+                <circle cx="100" cy="86" r="34"><animate attributeName="r" values="34;37;34" dur="3.4s" repeatCount="indefinite"/></circle>
+                <path d="M76 108 Q100 150 124 108"><animate attributeName="d" values="M76 108 Q100 150 124 108; M78 110 Q100 144 122 110; M76 108 Q100 150 124 108" dur="4.6s" repeatCount="indefinite"/></path>
+                <circle cx="100" cy="86" r="12"/>
+                <path d="M100 52 a34 34 0 0 1 34 34" opacity=".55"/>
+              </g>
+            </svg>
+            <p>Слов не нашли, но музыка играет</p>
+            <button class="btn-ghost" id="lyrRetry" style="margin:12px auto 0;display:inline-flex">Искать снова</button>
+          </div>
+        </div>
+        <div class="pagedots" id="pageDots"><i class="on"></i><i></i></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ADMIN / MODERATION -->
+  <section id="scrAdmin" class="subscreen" hidden>
+    <div class="subtop"><button class="backbtn" data-back><svg width="18" height="18" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round"/></svg></button><h2 class="subtitle">Модерация</h2></div>
+    <main class="view" id="adminScroll">
+      <div class="atile-grid">
+        <div class="atile glass"><b id="adUsers">0</b><span>пользователей</span></div>
+        <div class="atile glass"><b id="adNew">0</b><span>новых за 24ч</span></div>
+        <div class="atile glass"><b id="adPro">0</b><span>Pro сейчас</span></div>
+        <div class="atile glass"><b id="adPlays">0</b><span>запусков треков</span></div>
+        <div class="atile glass"><b id="adHours">0</b><span>часов прослушано</span></div>
+        <div class="atile glass"><b id="adSearches">0</b><span>поисков сегодня</span></div>
+      </div>
+      <div class="pcard glass">
+        <label class="rowlbl">Прослушивания за 7 дней</label>
+        <div class="abars" id="adBars"></div>
+      </div>
+      <div class="pcard glass">
+        <label class="rowlbl">Топ треков <output id="adErrors"></output></label>
+        <div class="list" id="adTop" style="padding:0"></div>
+      </div>
+      <div class="pcard glass">
+        <label class="rowlbl">Рассылка от бота</label>
+        <textarea id="adBcText" class="glass-input" rows="3" style="padding:12px 14px;height:auto" maxlength="700" placeholder="Сообщение всем пользователям…"></textarea>
+        <button class="btn-primary" id="adBcSend" style="width:100%;margin-top:10px">Отправить всем</button>
+      </div>
+      <div class="pcard glass">
+        <label class="rowlbl">Модераторы</label>
+        <div id="adMods" class="chips" style="margin-bottom:10px"></div>
+        <div style="display:flex;gap:8px">
+          <input id="adModUid" class="glass-input" style="flex:1;height:44px" inputmode="numeric" placeholder="uid пользователя">
+          <button class="btn-ghost" id="adModAdd">Выдать</button>
+        </div>
+      </div>
+      <h2 class="h2">Пользователи</h2>
+      <div style="padding:0 18px 8px"><input id="adSearch" class="glass-input" style="width:100%" placeholder="Поиск по нику, uid, имени"></div>
+      <div class="list" id="adUsersList" style="padding-top:2px"></div>
+      <div style="height:20px"></div>
+    </main>
+  </section>
+
+  <!-- ACTION SHEET: трек (только 3 действия) -->
+  <div id="actSheet" class="sheet-backdrop" hidden>
+    <div class="sheet glass actsheet">
+      <h3 class="sheet-title act-title" id="actTitle">—</h3>
+      <p class="sheet-text act-sub" id="actSub"></p>
+      <div class="actgrid">
+        <button class="actbtn glass" id="actLoop"><span class="aico"><svg viewBox="0 0 24 24"><path d="M8 8h9m0 0-2.5-2.5M17 8l-2.5 2.5M16 16H7m0 0 2.5-2.5M7 16l2.5 2.5" stroke="#fff" stroke-width="1.7" fill="none" stroke-linecap="round"/></svg></span><span class="albl" id="actLoopLbl">Зациклить</span></button>
+        <button class="actbtn glass" id="actFav"><span class="aico"><svg viewBox="0 0 24 24"><path class="ahp" d="M12 20s-7-4.5-7-9.5A4 4 0 0 1 12 8a4 4 0 0 1 7 2.5C19 15.5 12 20 12 20z" fill="none" stroke="#fff" stroke-width="1.8" stroke-linejoin="round"/></svg></span><span class="albl" id="actFavLbl">В избранное</span></button>
+        <button class="actbtn glass" id="actSend"><span class="aico"><svg viewBox="0 0 24 24"><path d="M12 4v9m0 0 3.5-3.5M12 13 8.5 9.5M5 16.5v2A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5v-2" stroke="#fff" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="albl" id="actSendLbl">Трек в чат</span></button>
+      </div>
+      <p class="actstatus" id="actStatus" hidden></p>
+      <button class="btn-ghost" id="actClose" style="width:100%">Закрыть</button>
+    </div>
+  </div>
+
+  <!-- CONFIRM SHEET -->
+  <div id="confirmSheet" class="sheet-backdrop" hidden>
+    <div class="sheet glass">
+      <h3 class="sheet-title" id="cfTitle">Точно?</h3>
+      <p class="sheet-text" id="cfText"></p>
+      <button id="cfYes" class="btn-primary" style="width:100%;margin-bottom:8px;background:linear-gradient(120deg,#c0392b,#e74c3c)">Да, делаю</button>
+      <button id="cfNo" class="btn-ghost" style="width:100%">Отмена</button>
+    </div>
+  </div>
+
+  <!-- LINK SHEET: трек из видео -->
+  <div id="linkSheet" class="sheet-backdrop" hidden>
+    <div class="sheet glass">
+      <h3 class="sheet-title" id="linkTitle">Вставь ссылку на видео</h3>
+      <p class="sheet-text" id="linkHint">TikTok, YouTube, Instagram, X — включу этот трек</p>
+      <div class="linkrow">
+        <input id="linkInput" class="glass-input" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://…">
+        <button class="chipbtn" id="linkPaste" aria-label="Вставить">Вставить</button>
+      </div>
+      <p class="freeline" id="linkErr" hidden style="color:#ff8a8a"></p>
+      <button class="btn-primary" id="linkGo"><span id="linkGoTxt">Найти трек</span></button>
+      <p class="freeline lhvideo">Или просто отправь видео боту в чат — кнопка «Искать в Mirai» откроет поиск сама</p>
+      <button class="btn-ghost" id="linkCancel" style="width:100%">Позже</button>
+      <div id="linkRes" style="margin-top:10px"></div>
+    </div>
+  </div>
+
+  <!-- EDIT SHEET -->
+  <div id="editSheet" class="sheet-backdrop" hidden>
+    <div class="sheet glass">
+      <h3 class="sheet-title">Ник в Mirai</h3>
+      <p class="sheet-text">Аватар берётся из Telegram автоматически</p>
+      <input id="editNick" class="glass-input" style="margin-bottom:6px" maxlength="20" autocomplete="off" spellcheck="false" placeholder="Ник 3–20 символов, a-z 0-9 _ .">
+      <p id="editNickErr" class="ob-err" hidden style="margin:0 0 8px"></p>
+      <button class="btn-primary" id="editSave" style="width:100%;margin-bottom:8px">Сохранить</button>
+      <button class="btn-ghost" id="editClose" style="width:100%">Закрыть</button>
+    </div>
+  </div>
+
+  <!-- LIMIT SHEET -->
+<div id="plNewSheet" class="sheet glass" hidden>
+  <h3 id="plNewTitle">Новый плейлист</h3>
+  <input id="plNewInput" maxlength="40" placeholder="Название плейлиста" autocomplete="off">
+  <div class="sheetrow"><button class="pillbtn glass" id="plNewCancel">Отмена</button><button class="pillbtn primary" id="plNewSave">Сохранить</button></div>
+</div>
+<div id="plPickSheet" class="sheet glass" hidden>
+  <h3>В плейлист</h3>
+  <div id="plPickBody"></div>
+  <button class="pillclear" id="plPickClose">Закрыть</button>
+</div>
+  <div id="limitSheet" class="sheet-backdrop" hidden>
+    <div class="sheet glass">
+      <h3 class="sheet-title">15 поисков на сегодня закончились</h3>
+      <p class="sheet-text">Pro снимает лимит полностью, плюс все 19 эффектов и настройка интерфейса</p>
+      <button id="limitProBtn" class="btn-primary" style="width:100%;margin-bottom:8px">Смотреть Pro</button>
+      <button id="limitClose" class="btn-ghost" style="width:100%">Позже</button>
+    </div>
+  </div>
+
+  <!-- reopen button -->
+  <button id="playerBtn" class="playerbtn glass" hidden aria-label="Открыть плеер">
+    <svg class="mark" viewBox="0 0 120 120"><circle cx="60" cy="60" r="46" fill="none" stroke="#fff" stroke-width="9" opacity=".25"/><circle cx="60" cy="60" r="28" fill="none" stroke="#fff" stroke-width="9"/><circle cx="60" cy="60" r="9" fill="#fff"/></svg>
+  </button>
+
+  <nav class="bottombar glass-real">
+    <span class="tabind" id="tabInd"></span>
+    <button class="tabbtn active" data-tab="home" aria-label="Главная">
+      <svg viewBox="0 0 24 24"><path d="M4 11.2 12 4l8 7.2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M6.5 10.5V19a1 1 0 0 0 1 1H10v-5h4v5h2.5a1 1 0 0 0 1-1v-8.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <span>Главная</span>
+    </button>
+    <button class="tabbtn" data-tab="profile" aria-label="Профиль">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.6" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M5 20c.8-3.6 3.6-5.6 7-5.6s6.2 2 7 5.6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+      <span>Профиль</span>
+    </button>
+  </nav>
+
+  <div id="toast" class="toast glass" hidden></div>
+  <div id="loader" class="loader"><svg viewBox="0 0 120 120" class="mark ld"><circle cx="60" cy="60" r="46" fill="none" stroke="#fff" stroke-width="5" opacity=".2"/><path d="M60 14 A46 46 0 0 1 106 60" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-dasharray="72 300" class="ld-arc"/><circle cx="60" cy="60" r="7" fill="#fff"/></svg></div>
+</div>
+<script>window.__MV="29"</script>
+<script src="/fx/engine.js"></script>
+<script src="/app.js?v=29"></script>
+</body>
+</html>
