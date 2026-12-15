@@ -858,7 +858,7 @@
     box.hidden = !h.length;
     box.querySelectorAll('.sugchip').forEach(b => b.onclick = () => { $('searchInput').value = b.dataset.q; runSearch(); });
   }
-  const MASCOT = (mood) => `<svg class="mascot ${mood || 'idle'}" viewBox="0 0 80 70" width="74" height="66"><circle cx="40" cy="30" r="24" fill="rgba(255,255,255,.06)" stroke="rgba(255,255,255,.5)" stroke-width="1.6"/><circle class="m-eye1" cx="33" cy="28" r="3" fill="#fff"/><circle class="m-eye2" cx="47" cy="28" r="3" fill="#fff"/><path class="m-mouth" d="M33 38q7 5 14 0" stroke="rgba(255,255,255,.75)" stroke-width="1.8" fill="none" stroke-linecap="round"/><path class="m-arc" d="M12 52q28 12 56 0" stroke="rgba(190,210,255,.4)" stroke-width="1.4" fill="none" stroke-linecap="round"/></svg>`;
+  const MASCOT = (mood) => `<svg class="mascot ${mood || 'idle'}" viewBox="0 0 80 70" width="74" height="66"><path d="M40 5C40 5 20 30 20 45a20 20 0 0 0 40 0C60 30 40 5 40 5z" fill="rgba(125,211,252,.10)" stroke="#7DD3FC" stroke-width="1.75" stroke-linejoin="round"/><circle class="m-eye1" cx="33" cy="44" r="3" fill="#fff"/><circle class="m-eye2" cx="47" cy="44" r="3" fill="#fff"/><path class="m-arc" d="M12 52q28 12 56 0" stroke="rgba(190,210,255,.4)" stroke-width="1.4" fill="none" stroke-linecap="round"/></svg>`;
   async function runSearch() {
     const qRaw = $('searchInput').value.trim();
     if (!qRaw) { toast('Напиши что искать'); return; }
@@ -1898,6 +1898,16 @@
     // smooth
     const smChips = $('smoothChips'); smChips.innerHTML = '';
     [['auto', 'Авто'], ['max', 'Максимум'], ['eco', 'Экономный']].forEach(([k, l], i) => chip(smChips, l, k === (S.settings.smooth || 'auto'), () => { S.settings.smooth = k; syncChipActive(smChips, i); saveSettingsDebounced(); detectTier(); }));
+    // glass: Simple / Liquid (G3)
+    const gChips = $('glassChips'); if (gChips) {
+      gChips.innerHTML = '';
+      const cur = document.documentElement.dataset.glass || 'liquid';
+      [['simple', 'Simple'], ['liquid', 'Liquid']].forEach(([k, l], i) => chip(gChips, l, k === cur, () => {
+        document.documentElement.dataset.glass = k;
+        try { localStorage.setItem('mirai_glass', k); } catch {}
+        S.settings.glass = k; syncChipActive(gChips, i); saveSettingsDebounced(); haptic('light');
+      }));
+    }
     // lyrics: font 4 tiles, size 3, align 2, shift ±0.5
     const fChips = $('fontChips'); fChips.innerHTML = '';
     [['onest', 'Onest'], ['unbounded', 'Unbounded'], ['mono', 'Моно'], ['system', 'Системный']].forEach(([k, l], i) => {

@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-<meta name="theme-color" content="#000000">
+<meta name="theme-color" content="#02040A">
 <title>Mirai</title>
 <link rel="icon" href="/icons/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/icons/icon-192.png">
@@ -11,13 +11,19 @@
 <link rel="preconnect" href="https://i1.sndcdn.com" crossorigin><link rel="preconnect" href="https://e-cdns-images.dzcdn.net" crossorigin><link rel="preconnect" href="https://is1-ssl.mzstatic.com" crossorigin>
   <link rel="preload" href="/fonts/unbounded-700.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/onest-400.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/styles.css?v=29">
+<link rel="preload" href="/fonts/marck-script-cyr.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/cormorant-cyr.woff2" as="font" type="font/woff2" crossorigin>
+<script>document.documentElement.dataset.glass = localStorage.getItem('mirai_glass') || 'liquid';</script>
+<link rel="stylesheet" href="/styles.css?v=30">
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 </head>
 <body>
+<div class="bgfallback" aria-hidden="true"></div>
+<canvas id="bgfx" aria-hidden="true"></canvas>
+<script src="/fx/bg.js?v=30" defer></script>
 <div id="intro" aria-hidden="true">
   <div class="introin">
-    <svg class="mascot wake" viewBox="0 0 80 70" width="96" height="86"><circle cx="40" cy="30" r="24" fill="rgba(255,255,255,.05)" stroke="rgba(255,255,255,.55)" stroke-width="1.6"/><circle class="m-eye1" cx="33" cy="28" r="3" fill="#fff"/><circle class="m-eye2" cx="47" cy="28" r="3" fill="#fff"/><path d="M33 38q7 5 14 0" stroke="rgba(255,255,255,.7)" stroke-width="1.8" fill="none" stroke-linecap="round"/></svg>
+    <svg class="mascot wake" viewBox="0 0 80 70" width="96" height="86"><path d="M40 5C40 5 20 30 20 45a20 20 0 0 0 40 0C60 30 40 5 40 5z" fill="rgba(125,211,252,.10)" stroke="#7DD3FC" stroke-width="1.75" stroke-linejoin="round"/><circle class="m-eye1" cx="33" cy="44" r="3" fill="#fff"/><circle class="m-eye2" cx="47" cy="44" r="3" fill="#fff"/><path class="m-shine" d="M28 36c2-6 6-10 8-12" stroke="rgba(255,255,255,.45)" stroke-width="1.5" stroke-linecap="round" fill="none"/></svg>
     <p class="introword">Mirai</p>
   </div>
 </div>
@@ -26,7 +32,7 @@
   <section id="screenHome" class="screen" hidden>
     <header class="topbar">
       <div>
-        <div class="brand"><svg class="mark" viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="46" fill="none" stroke="#fff" stroke-width="9" opacity=".25"/><circle cx="60" cy="60" r="28" fill="none" stroke="#fff" stroke-width="9"/><circle cx="60" cy="60" r="9" fill="#fff"/></svg><span>Mirai</span></div>
+        <div class="brand"><svg class="wordmark" viewBox="0 0 190 56" aria-label="Mirai"><text x="8" y="42" font-family="Marck Script" font-size="44" fill="currentColor">Mirai</text><g fill="currentColor" opacity=".92"><rect x="10" y="30" width="6" height="6"/><rect x="16" y="36" width="4" height="4"/><rect x="4" y="24" width="4" height="4"/><rect x="62" y="14" width="5" height="5"/><rect x="68" y="10" width="4" height="4"/><rect x="104" y="34" width="6" height="6"/><rect x="110" y="28" width="4" height="4"/><rect x="148" y="12" width="5" height="5"/><rect x="154" y="18" width="4" height="4"/><rect x="170" y="38" width="6" height="6"/><rect x="164" y="44" width="4" height="4"/></g><g fill="#02040A"><rect x="22" y="18" width="7" height="7"/><rect x="86" y="38" width="7" height="7"/><rect x="128" y="22" width="7" height="7"/></g></svg></div>
         <p class="greet" id="greetLine">Привет</p>
       </div>
       <div class="hdraw">
@@ -184,6 +190,8 @@
       <div class="pcard glass">
         <label class="rowlbl">Плавность</label>
         <div class="chips" id="smoothChips"></div>
+        <label class="rowlbl">Стекло интерфейса</label>
+        <div class="chips" id="glassChips"></div>
         <label class="rowlbl">Вибрация <button class="swt" id="hapticBtn" role="switch" aria-checked="true"><span class="knob"></span></button></label>
         <label class="rowlbl">Меньше движения <button class="swt" id="rmBtn" role="switch" aria-checked="false"><span class="knob"></span></button></label>
         <label class="rowlbl">Тема <span class="prolock">PRO</span></label>
@@ -477,6 +485,6 @@
 </div>
 <script>window.__MV="29"</script>
 <script src="/fx/engine.js"></script>
-<script src="/app.js?v=29"></script>
+<script src="/app.js?v=30"></script>
 </body>
 </html>
