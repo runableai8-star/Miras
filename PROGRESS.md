@@ -17,3 +17,4 @@
 - [x] G2.1 Смоук ядра (прокси :6780, owner-персона): бут ✓, поиск «pachka sigaret» → 30 результатов ✓, открытие трека (полный 3:57, буфер 238с) ✓, play→playing=true t=51.7/238 ✓, пауза ✓, ghost-audio нет (audioEls=0) ✓.
 - [x] G2.2 B1 (гонка поиска) — ложная тревога: searchCtl.abort()+signal уже есть. B2 (provider.js) — НЕ мёртв (бот-мост). Закрыты.
 - [x] G2.3 B8 открыт: маскот имеет рот → перерисовать в G4 (спека: капля без рта).
+- [x] G3 дизайн-система: tokens (#02040A/#071433/#1746C7/#3B82F6/#7DD3FC), шрифты Marck Script+Cormorant (cyr self-host 32КБ), спрайт иконок 24/1.75 (icons.svg, XML valid), glass Simple/Liquid с переключателем в профиле (проверено кликом), WebGL bg (fx/bg.js, half-res, пауза hidden; fallback CSS radial) — живой фон подтверждён скринами, лого cursive+pixel-glitch, маскот-капля БЕЗ рта (интро+search), типографика script/serif/sans.
