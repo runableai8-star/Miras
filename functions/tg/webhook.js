@@ -11,7 +11,7 @@ const tg = async (env, method, body) => {
     }).then(x => x.json());
   } catch { return null; }
 };
-const deepLink = (env, id) => `https://t.me/${env.BOT_USERNAME || 'MirasApp_bot'}?startapp=track_${encodeURIComponent(id)}`;
+const deepLink = (env, id) => `https://t.me/${env.BOT_USERNAME || 'MirassApp_bot'}?startapp=track_${encodeURIComponent(id)}`;
 const mini = (env) => env.MINI_APP_URL || 'https://mirai-ach.pages.dev';
 
 function trackKeyboard(env, items) {
@@ -35,7 +35,7 @@ export async function onRequest({ request, env }) {
   const secret = request.headers.get('X-Telegram-Bot-Api-Secret-Token');
   if (!env.WEBHOOK_SECRET || secret !== env.WEBHOOK_SECRET) return new Response('forbidden', { status: 403 });
   // Мост миграции: /tg/webhook-old обслуживает старого бота его же токеном,
-  // все ответы и кнопки внутри уже ведут на @MirasApp_bot (BOT_USERNAME) — юзеры переезжают плавно.
+  // все ответы и кнопки внутри уже ведут на @MirassApp_bot (BOT_USERNAME) — юзеры переезжают плавно.
   if (new URL(request.url).pathname.endsWith('/tg/webhook-old') && env.OLD_BOT_TOKEN) {
     env = { ...env, BOT_TOKEN: env.OLD_BOT_TOKEN };
   }
@@ -203,7 +203,7 @@ async function handleMessage(env, msg) {
   if (cmd === '/help') {
     await tg(env, 'sendMessage', {
       chat_id: cid,
-      text: 'Что умеет Miras:\n\n• /search и просто текст, найду трек\n• /trending, что сейчас слушают\n• /profile, твой профиль\n• /pro, про подписку\n• Напиши @MirasApp_bot и запрос в любом чате, вставлю трек туда\n\nПока ищу, пишу только «Идёт поиск трека…», аудио в чат не отправляю, всё играет внутри приложения',
+      text: 'Что умеет Miras:\n\n• /search и просто текст, найду трек\n• /trending, что сейчас слушают\n• /profile, твой профиль\n• /pro, про подписку\n• Напиши @MirassApp_bot и запрос в любом чате, вставлю трек туда\n\nПока ищу, пишу только «Идёт поиск трека…», аудио в чат не отправляю, всё играет внутри приложения',
       reply_markup: { inline_keyboard: [[{ text: 'Открыть Miras', web_app: { url: mini(env) } }]] },
     });
     return;
@@ -279,7 +279,7 @@ async function handleMessage(env, msg) {
     await tg(env, 'sendMessage', {
       chat_id: cid,
       text: '🎬 Вижу видео-ссылку, открой Miras — вытащу из неё трек',
-      reply_markup: { inline_keyboard: [[{ text: 'Искать в Miras', url: `https://t.me/${env.BOT_USERNAME || 'MirasApp_bot'}?startapp=${tok}` }]] },
+      reply_markup: { inline_keyboard: [[{ text: 'Искать в Miras', url: `https://t.me/${env.BOT_USERNAME || 'MirassApp_bot'}?startapp=${tok}` }]] },
     });
     return;
   }
