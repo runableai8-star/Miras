@@ -871,3 +871,12 @@ html[data-glass="liquid"] .glass::before { background: radial-gradient(120% 60% 
 .cdelta.down { color:rgba(255,255,255,.55); }
 .cdelta.new { color:#02040A; background:#7DD3FC; }
 .trow { padding-left:30px; }
+
+/* Выбор Мирай */
+.picksrow { margin:4px 0 14px; }
+.picksh { font-family:'Marck Script', cursive; font-size:24px; color:var(--ice); margin:6px 0 2px; }
+.pickssub { font-size:12px; opacity:.6; margin:0 0 8px; }
+.picksscroll { display:flex; gap:10px; overflow-x:auto; padding-bottom:6px; scrollbar-width:none; }
+.pickcard { flex:0 0 auto; width:132px; height:88px; display:flex; flex-direction:column; justify-content:space-between; padding:10px; text-align:left; }
+.picknum { font-family:'Unbounded'; font-weight:700; font-size:15px; color:var(--ice); }
+.pickt { font-size:12px; opacity:.85; line-height:1.25; }

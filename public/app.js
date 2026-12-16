@@ -813,6 +813,31 @@
     document.querySelectorAll('[data-chart]').forEach(x => x.classList.toggle('active', x === b));
     loadCharts(b.dataset.chart); haptic('light');
   }));
+  const MIRAI_PICKS = [
+    { title: 'Выбор Мирай · сборник 1', url: 'https://youtu.be/fRkrIhJU1bw' },
+    { title: 'Выбор Мирай · сборник 2', url: 'https://youtu.be/-aTkKH9jvU0' },
+    { title: 'Выбор Мирай · сборник 3', url: 'https://youtu.be/XeGt5osm868' },
+    { title: 'Выбор Мирай · сборник 4', url: 'https://youtu.be/SzMtktSUGCQ' },
+    { title: 'Выбор Мирай · сборник 5', url: 'https://youtu.be/eyn7hzKl-QE' }
+  ];
+  function picksRow() {
+    const wrap = document.createElement('div');
+    wrap.className = 'picksrow';
+    const h = document.createElement('p'); h.className = 'picksh'; h.textContent = 'Выбор Мирай';
+    wrap.appendChild(h);
+    const sub = document.createElement('p'); sub.className = 'pickssub';
+    sub.textContent = '5 сборников; трек-лист внутри сборников опознавать по одному — пока честно даём ссылки';
+    wrap.appendChild(sub);
+    const sc = document.createElement('div'); sc.className = 'picksscroll';
+    MIRAI_PICKS.forEach((p2, i) => {
+      const b = document.createElement('button'); b.className = 'pickcard glass';
+      b.innerHTML = `<span class="picknum">${String(i + 1).padStart(2, '0')}</span><span class="pickt">${esc(p2.title.replace('Выбор Мирай · ', ''))}</span>`;
+      b.onclick = () => { try { tg?.openLink?.(p2.url) || tg?.openURL?.(p2.url); } catch { toast('Скопируй ссылку: ' + p2.url); } };
+      sc.appendChild(b);
+    });
+    wrap.appendChild(sc);
+    return wrap;
+  }
   async function loadCharts(tab, cc) {
     const list = $('chartsList');
     list.innerHTML = '<div class="skel"></div>'.repeat(4);
@@ -827,10 +852,9 @@
       if (d.meta?.slotText) bits.push('снапшот ' + d.meta.slotText);
       if (d.meta?.degraded) bits.push('внешний чарт временно недоступен, показан резервный');
       srcEl.textContent = bits.filter(Boolean).join(' · ');
-      const paint = (arr) => renderList(list, arr, { chartIdx: null });
-      paint(d.items.slice(0, 30).map((t, i) => (t.chartMeta ? t : t)));
       // renderList без индексов не даёт позицию — рисуем вручную
       list.innerHTML = '';
+      if (tab === 'tiktok') list.appendChild(picksRow());
       d.items.slice(0, 30).forEach((t, i) => list.appendChild(trackRow(t, i, { chartIdx: i })));
       // windowed append (up to 100)
       let shown = 30;
