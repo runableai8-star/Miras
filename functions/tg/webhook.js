@@ -11,8 +11,8 @@ const tg = async (env, method, body) => {
     }).then(x => x.json());
   } catch { return null; }
 };
-const deepLink = (env, id) => `https://t.me/${env.BOT_USERNAME || 'Mirassai_bot'}?startapp=track_${encodeURIComponent(id)}`;
-const mini = (env) => env.MINI_APP_URL || `https://t.me/${env.BOT_USERNAME || 'Mirassai_bot'}/miras`;
+const deepLink = (env, id) => `https://t.me/${env.BOT_USERNAME || 'MirasApp_bot'}?startapp=track_${encodeURIComponent(id)}`;
+const mini = (env) => env.MINI_APP_URL || `https://t.me/${env.BOT_USERNAME || 'MirasApp_bot'}/miras`;
 
 function trackKeyboard(env, items) {
   const rows = items.slice(0, 5).map(t => [{
@@ -185,7 +185,7 @@ async function handleMessage(env, msg) {
   if (cmd === '/help') {
     await tg(env, 'sendMessage', {
       chat_id: cid,
-      text: 'Что умеет Miras:\n\n• /search и просто текст, найду трек\n• /trending, что сейчас слушают\n• /profile, твой профиль\n• /pro, про подписку\n• Напиши @Mirassai_bot и запрос в любом чате, вставлю трек туда\n\nПока ищу, пишу только «Идёт поиск трека…», аудио в чат не отправляю, всё играет внутри приложения',
+      text: 'Что умеет Miras:\n\n• /search и просто текст, найду трек\n• /trending, что сейчас слушают\n• /profile, твой профиль\n• /pro, про подписку\n• Напиши @MirasApp_bot и запрос в любом чате, вставлю трек туда\n\nПока ищу, пишу только «Идёт поиск трека…», аудио в чат не отправляю, всё играет внутри приложения',
       reply_markup: { inline_keyboard: [[{ text: 'Открыть Miras', web_app: { url: mini(env) } }]] },
     });
     return;
@@ -261,7 +261,7 @@ async function handleMessage(env, msg) {
     await tg(env, 'sendMessage', {
       chat_id: cid,
       text: '🎬 Вижу видео-ссылку, открой Miras — вытащу из неё трек',
-      reply_markup: { inline_keyboard: [[{ text: 'Искать в Miras', url: `https://t.me/${env.BOT_USERNAME || 'Mirassai_bot'}?startapp=${tok}` }]] },
+      reply_markup: { inline_keyboard: [[{ text: 'Искать в Miras', url: `https://t.me/${env.BOT_USERNAME || 'MirasApp_bot'}?startapp=${tok}` }]] },
     });
     return;
   }
