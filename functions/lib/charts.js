@@ -43,17 +43,60 @@ const appleChart = async (cc) => {
   if (!feed.length) throw new Error('apple feed empty');
   return feed.map((e, i) => appleFromFeed(e, i));
 };
-const appleNew = async (cc = 'us') => {
-  const d = await jf(`https://rss.applemarketingtools.com/api/v2/${cc}/music/new-releases/50/albums.json`);
-  const feed = d?.feed?.results || [];
-  if (!feed.length) throw new Error('apple new empty');
-  return feed.map((e, i) => ({
-    id: `apn_${i}_${(e.id || '').toString().slice(-10)}`,
-    title: clip(e.name), artist: clip(e.artistName), dur: 0,
-    cover: e.artwork?.url ? String(e.artwork.url).replace('{w}x{h}', '320x320').replace('{f}', 'jpg') : '',
-    source: 'Apple Music · релизы',
-    chartMeta: { pos: i + 1, src: 'Apple Music', kind: 'album', date: e.releaseDate || '' }
+// «Новое» — только треки/альбомы с releaseDate в пределах 30 дней (честная сборка из реальных данных)
+const CUTOFF_DAYS = 30;
+const within = (iso) => {
+  if (!iso) return false;
+  const d = Date.parse(iso);
+  if (Number.isNaN(d)) return false;
+  return Date.now() - d <= CUTOFF_DAYS * 86400000;
+};
+const itunesTopSongs = async (cc = 'us', limit = 200) => {
+  const r = await fetch(`https://itunes.apple.com/${cc}/rss/topsongs/limit=${limit}/json`, { signal: AbortSignal.timeout(8000), cf: { cacheTtl: 3600, cacheEverything: true } });
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  const d = await r.json();
+  const ens = d?.feed?.entry || [];
+  return ens.map((e, i) => ({
+    id: `it_${i}_${e?.id?.attributes?.['im:id'] || i}`,
+    title: clip(e?.title?.label),
+    artist: clip(e?.['im:artist']?.label),
+    dur: Math.round((e?.['im:duration']?.label ? e['im:duration'].label : 0) / 1000) || 0,
+    cover: (e?.['im:image'] || [])[2]?.label || '',
+    source: 'Apple Music',
+    chartMeta: { src: 'Apple Music', date: (e?.['im:releaseDate'] || {}).label || '' }
+  })).filter(t => t.title && within(t.chartMeta.date));
+};
+const deezerSelection = async (limit = 20) => {
+  const sel = await jf(`https://api.deezer.com/editorial/0/selection?limit=${limit}`);
+  const albums = (sel?.data || []).filter(a => a?.type === 'album').slice(0, 12);
+  const looked = await Promise.all(albums.map(async (a) => {
+    try {
+      const al = await jf(`https://api.deezer.com/album/${a.id}`, 5000);
+      const date = al?.release_date || '';
+      if (!date || !within(date)) return null;
+      return {
+        id: `dzn_${a.id}`, title: clip(al.title), artist: clip(al.artist?.name), dur: 0,
+        cover: al.cover_medium || '', source: 'Deezer · релизы',
+        chartMeta: { src: 'Deezer', date }
+      };
+    } catch { return null; }
   }));
+  return looked.filter(Boolean);
+};
+const appleNew = async (cc = 'us') => {
+  const [its, dzn] = await Promise.all([
+    itunesTopSongs(cc, 200).catch(() => []),
+    deezerSelection(20).catch(() => [])
+  ]);
+  const seen = new Set(); const out = [];
+  for (const t of [...its, ...dzn]) {
+    if (seen.has(t.title.toLowerCase() + '|' + t.artist.toLowerCase())) continue;
+    seen.add(t.title.toLowerCase() + '|' + t.artist.toLowerCase());
+    out.push(t);
+  }
+  out.forEach((t, i) => t.chartMeta.pos = i + 1);
+  if (!out.length) throw new Error('no fresh releases found');
+  return out;
 };
 const deezerChart = async () => {
   const d = await jf('https://api.deezer.com/chart/0/tracks?limit=50');
@@ -91,18 +134,28 @@ async function buildCountry(cc) {
   catch { return { items: await deezerChart(), src: 'Deezer · мир', meta: { source: 'Deezer (fallback)' } }; }
 }
 
+// Слоты = 2 снапшота в день: 06:00 UTC = 09:00 МСК (слот 'am'), 15:00 UTC = 18:00 МСК (слот 'pm')
+// h<6 UTC → ещё вчера pm; 6..14 → am; 15..23 → pm
 export function chartSlot(date = new Date()) {
   const h = date.getUTCHours();
-  const slot = h < 6 ? 0 : h < 15 ? 1 : 2;
   const day = date.toISOString().slice(0, 10);
-  return `${day}:${slot}`;
+  if (h < 6) {
+    const d = new Date(day + 'T00:00:00Z');
+    d.setUTCDate(d.getUTCDate() - 1);
+    return `${d.toISOString().slice(0, 10)}:pm`;
+  }
+  return `${day}:${h < 15 ? 'am' : 'pm'}`;
 }
 function prevSlot(slot) {
-  const [day, s] = slot.split(':').map(Number);
-  if (s > 0) return `${day}:${s - 1}`;
-  const d = new Date(day + 'T00:00:00Z');
+  const [dayStr, tag] = slot.split(':');
+  if (tag === 'pm') return `${dayStr}:am`;
+  const d = new Date(dayStr + 'T00:00:00Z');
   d.setUTCDate(d.getUTCDate() - 1);
-  return `${d.toISOString().slice(0, 10)}:2`;
+  return `${d.toISOString().slice(0, 10)}:pm`;
+}
+export function slotLabel(slot) {
+  const [d, tag] = String(slot || '').split(':');
+  return tag === 'am' ? `${d} 09:00 МСК` : tag === 'pm' ? `${d} 18:00 МСК` : '';
 }
 
 function withDelta(items, prevItems) {
@@ -140,4 +193,4 @@ export async function chartsV2(env, db, tab, country) {
   return { items, src: snap.src || out.src, meta: { ...out.meta, slot, snapAt: snap.at, prev: !!prev, source: out.meta?.source } };
 }
 
-export { buildRu, buildWorld, buildNew, buildCountry };
+export { buildRu, buildWorld, buildNew, buildCountry, appleChart, appleNew, deezerChart };

@@ -2,7 +2,7 @@
 import { validateInitData, streamToken, verifyStreamToken } from '../lib/auth.js';
 import * as db from '../lib/db.js';
 import { searchAll, resolveStream, charts as chartsFn, audiusTrack, audiusSearch } from '../lib/sources.js';
-import { chartsV2, chartSlot } from '../lib/charts.js';
+import { chartsV2, chartSlot, slotLabel } from '../lib/charts.js';
 import { scStream, scResolve, scTrackMeta, scWarm, isSoundCloudUrl } from '../lib/sc.js';
 import { variants, normalize, scoreCandidate } from '../lib/rank.js';
 import { parseLrc } from '../lib/lrc.js';
@@ -217,7 +217,7 @@ export async function onRequest({ request, env, params, waitUntil }) {
           }
           const v2 = await chartsV2(env, db, tab, country);
           if (!v2 || !v2.items?.length) throw new Error('no chart data');
-          return json({ items: v2.items.slice(0, 100), tab, src: v2.src, meta: v2.meta });
+          return json({ items: v2.items.slice(0, 100), tab, src: v2.src, meta: { ...v2.meta, slotText: slotLabel(v2.meta.slot) } });
         } catch (e) {
           // страховка: старый конвейер, но источник подписываем честно
           const items = await chartsFn(env, tab === 'tiktok' ? 'world' : tab).catch(() => []);
