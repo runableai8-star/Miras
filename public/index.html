@@ -14,7 +14,7 @@
 <link rel="preload" href="/fonts/marck-script-cyr.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/cormorant-cyr.woff2" as="font" type="font/woff2" crossorigin>
 <script>document.documentElement.dataset.glass = localStorage.getItem('mirai_glass') || 'liquid';</script>
-<link rel="stylesheet" href="/styles.css?v=35">
+<link rel="stylesheet" href="/styles.css?v=38">
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <script>
 if ('serviceWorker' in navigator) {
@@ -336,11 +336,11 @@ if ('serviceWorker' in navigator) {
         <div class="tmeta"><h2 id="tTitle">—</h2><p id="tArtist">—</p><p class="tmetaline" id="tMeta"></p></div>
         <div class="tcontrols" id="tControls">
           <svg class="tdial" id="tDial" viewBox="0 0 300 190" aria-hidden="true">
-          <defs><filter id="dialGlow" x="-40%" y="-40%" width="180%" height="180%"><feDropShadow dx="0" dy="0" stdDeviation="2.6" flood-color="#7DD3FC" flood-opacity=".85"/></filter></defs>
+          <defs><filter id="dialGlow" x="-60%" y="-60%" width="220%" height="220%"><feDropShadow dx="0" dy="0" stdDeviation="3.4" flood-color="#7DD3FC" flood-opacity="1"/></filter><filter id="dialGlowW" x="-60%" y="-60%" width="220%" height="220%"><feDropShadow dx="0" dy="0" stdDeviation="4" flood-color="#EAF6FF" flood-opacity=".9"/></filter></defs>
           <g id="dialTicks"></g>
           <path id="dialArc" fill="none" stroke="rgba(125,211,252,.9)" stroke-width="3" stroke-linecap="round"/>
           <g id="dialIcons"></g>
-          <g id="dialHand"><line x1="150" y1="162" x2="150" y2="52" stroke="#EAF6FF" stroke-width="3" stroke-linecap="round" filter="url(#dialGlow)"/><circle cx="150" cy="52" r="3" fill="#7DD3FC"/></g>
+          <g id="dialHand"><line class="handline" x1="150" y1="150" x2="150" y2="56" stroke="#EAF6FF" stroke-width="5" stroke-linecap="round"/><line class="handline" x1="150" y1="150" x2="150" y2="166" stroke="#7DD3FC" stroke-width="5.5" stroke-linecap="round"/><circle cx="150" cy="169" r="6.5" fill="#0b2a66" stroke="#7DD3FC" stroke-width="2" filter="url(#dialGlow)"/><circle cx="150" cy="56" r="4.5" fill="#7DD3FC" filter="url(#dialGlow)"/></g>
           <circle cx="150" cy="150" r="10" fill="rgba(7,20,51,.92)" stroke="rgba(125,211,252,.5)" stroke-width="1.6"/><circle cx="150" cy="150" r="4" fill="#7DD3FC"/>
           <text id="dialCur" x="150" y="110" text-anchor="middle" class="dialnum">0:00</text>
           <text id="dialLeft" x="150" y="128" text-anchor="middle" class="dialnum dialleft">−0:00</text>
@@ -537,6 +537,6 @@ if ('serviceWorker' in navigator) {
 </div>
 <script>window.__MV="29"</script>
 <script src="/fx/engine.js"></script>
-<script src="/app.js?v=43"></script>
+<script src="/app.js?v=49"></script>
 </body>
 </html>

@@ -328,7 +328,8 @@ input, output { font-family:inherit; }
 /* page 2 — visual */
 .tpage.fxpage { background:#000; }
 #fxCanvas { position:absolute; inset:0; width:100%; height:100%; }
-.fxlyr { position:absolute; inset:0; overflow:hidden; display:flex; flex-direction:column; justify-content:center; padding: 20% 22px calc(var(--sab) + 40px); }
+.fxlyr { position:absolute; inset:0; overflow:hidden; display:flex; flex-direction:column; justify-content:flex-start; padding: 20% 22px calc(var(--sab) + 40px); }
+#lyrIntro, #lyrNone { margin: auto 0; }
 .fxpage::after { content:''; position:absolute; left:0; right:0; bottom:0; height:120px; pointer-events:none;
   background:linear-gradient(180deg, rgba(0,0,0,0) 0%, rgba(0,0,0,.62) 100%); z-index:3; }
 body[data-theme="snow"] .fxpage::after { background:linear-gradient(180deg, rgba(244,245,247,0) 0%, rgba(244,245,247,.7) 100%); }
@@ -336,7 +337,9 @@ body[data-theme="snow"] .fxpage::after { background:linear-gradient(180deg, rgba
   background: linear-gradient(180deg, rgba(0,0,0,.55), transparent); z-index:0; }
 .lyr-line { text-shadow: 0 1px 12px rgba(0,0,0,.85), 0 0 2px rgba(0,0,0,.9); }
 .lyr-plain { text-shadow: 0 1px 12px rgba(0,0,0,.8); }
-#lyrScroll { will-change: transform; transition: transform .55s cubic-bezier(.22,.9,.28,1); }
+#lyrScroll { position:relative; will-change: transform; transition: transform .55s cubic-bezier(.22,.9,.28,1); }
+/* стрелка циферблата: drop-shadow работает на нулевой bbox (feDropShadow %-региона схлопывается) */
+#dialHand .handline { filter: drop-shadow(0 0 5px rgba(125,211,252,.95)) drop-shadow(0 0 12px rgba(234,246,255,.5)); }
 .lyr-line { font-size: var(--lyr-size, 20px); line-height:1.5; margin:9px 0; opacity:.3; transition: opacity .3s ease, filter .3s ease; text-align: var(--lyr-align, center); filter: blur(.4px); }
 .lyr-line.past { opacity:.15; filter: blur(1.1px); transform: scale(.985); }
 .lyr-line.active { opacity:1; font-weight:600; filter: none; transform: none; }

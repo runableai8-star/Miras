@@ -4,7 +4,9 @@
 import asyncio, json, os, random, re, signal, subprocess, sys, time, urllib.parse, urllib.request
 from pathlib import Path
 
-BOT = os.environ['TG_TOKEN']
+BOT = os.environ['TG_TOKEN'].strip()
+if BOT.startswith('TG_TOKEN'):
+    BOT = BOT.split('=', 1)[1].strip().strip('"')
 PORT = 6780
 ROOT = Path('/home/user/mirai/public')
 BUGS = []
@@ -37,6 +39,15 @@ def _patched_app():
     global _PATCHED
     if _PATCHED is None:
         s = (ROOT / 'app.js').read_text()
+        s = s.replace('      if (S.cur?.id !== t.id) return; // stale',
+                      '      console.log("[LYR] applied " + (d && d.status) + " lines=" + ((d && d.lines) || []).length);\n      if (S.cur?.id !== t.id) return; // stale')
+        s = s.replace('    } catch {\n      clearTimeout(S._lyrWd);',
+                      '    } catch (e) {\n      console.log("[LYR] catch: " + (e && e.message));\n      clearTimeout(S._lyrWd);')
+        s = s.replace('    const rid = ++S.reqId; // invalidate in-flight stream/lyrics of the previous track',
+                      '    console.log("[OT] open " + t.id + " from " + (new Error().stack || "").split(String.fromCharCode(10))[2]);\n    const rid = ++S.reqId; // invalidate in-flight stream/lyrics of the previous track')
+        idx = s.rfind('})();')
+        hook = 'window.__mirai = { S, loadLyrics, openTrack };'
+        s = s[:idx] + hook + s[idx:]
         s = s.replace("fetch('/api", f"fetch('http://localhost:{PORT}/api")
         s = s.replace('S.audio.src = url;', "S.audio.src = url.startsWith('http') ? url : 'http://localhost:%d' + url;" % PORT)
         s = s.replace('S.audio.src = d.stream;', "S.audio.src = d.stream.startsWith('http') ? d.stream : 'http://localhost:%d' + d.stream;" % PORT)
@@ -66,7 +77,7 @@ class QAProxy:
                 def fetch_api():
                     url2 = 'https://mirai-ach.pages.dev' + path
                     body = req.split(b'\r\n\r\n', 1)[1] if b'\r\n\r\n' in req else b''
-                    mm = re.search(r'X-Init-Data: ([^\r\n]+)', head)
+                    mm = re.search(r'(?i)x-init-data:\s*([^\r\n]+)', head)
                     r = urllib.request.Request(url2, data=body if body else None, method='POST' if 'POST' in head.split('\r\n')[0] else 'GET')
                     if mm: r.add_header('X-Init-Data', mm.group(1))
                     if body: r.add_header('Content-Type', 'application/json')
