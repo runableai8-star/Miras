@@ -4,6 +4,8 @@
 // полным аудиофайлом → сервер отдаёт его клиенту (стрим/скачивание).
 // gramjs грузится ЛЕНИВО и только при настроенной сессии.
 
+import bigInt from 'big-integer';
+
 const BOT = 'VoiceShazamBot';
 let cachedEntity = null;
 let gramMods = null;
@@ -18,9 +20,15 @@ async function gram() {
   return gramMods;
 }
 
+let cachedClient = null;
 async function client(env) {
+  if (!String(env.TG_SESSION || '').trim()) throw new Error('vsb: no session');
+  if (cachedClient) {
+    try { if (cachedClient.connected) return cachedClient; } catch {}
+    cachedClient = null;
+  }
   const { TelegramClient, StringSession } = await gram();
-  const s = new StringSession(String(env.TG_SESSION || ''));
+  const s = new StringSession(String(env.TG_SESSION));
   const c = new TelegramClient(s, Number(env.TG_API_ID), String(env.TG_API_HASH), {
     connectionRetries: 1, useWSS: true, requestRetries: 1, timeout: 9,
     deviceModel: 'MirasBridge', systemVersion: 'web', appVersion: '1',
@@ -32,18 +40,32 @@ async function client(env) {
     new Promise((_, rej) => setTimeout(() => rej(new Error('vsb: connect timeout 12s')), 12000)),
   ]);
   console.log('vsb: connected ok');
+  cachedClient = c;
   return c;
 }
 
-async function entityOf(c) {
+async function entityOf(c, env) {
   if (cachedEntity) return cachedEntity;
-  console.log('vsb: resolving entity', BOT);
-  cachedEntity = await Promise.race([
-    c.getEntity(BOT),
-    new Promise((_, rej) => setTimeout(() => rej(new Error('vsb: getEntity timeout 12s')), 12000)),
-  ]);
+  // быстрый путь: peer захардкожен в TG_VSB_PEER (uid + accessHash) — RPC-резолв не нужен
+  let peer = null;
+  try {
+    const raw = env.TG_VSB_PEER ? JSON.parse(env.TG_VSB_PEER) : null;
+    if (raw && raw.uid && raw.accessHash) {
+      const { Api } = await gram();
+      peer = new Api.InputPeerUser({ userId: bigInt(raw.uid), accessHash: bigInt(raw.accessHash) });
+      console.log('vsb: peer from TG_VSB_PEER', raw.uid);
+    }
+  } catch (e) { console.log('vsb: TG_VSB_PEER parse failed', e?.message); }
+  if (!peer) {
+    console.log('vsb: resolving entity', BOT);
+    peer = await Promise.race([
+      c.getEntity(BOT),
+      new Promise((_, rej) => setTimeout(() => rej(new Error('vsb: getEntity timeout 12s')), 12000)),
+    ]);
+  }
   console.log('vsb: entity ok');
-  return cachedEntity;
+  cachedEntity = peer;
+  return peer;
 }
 
 function audioMeta(msg) {
@@ -68,7 +90,7 @@ function audioMeta(msg) {
 export async function vsbTrack(env, q, log = () => {}) {
   const c = await client(env);
   try {
-    const peer = await entityOf(c);
+    const peer = await entityOf(c, env);
     const prev = await c.getMessages(peer, { limit: 1 });
     const prevId = prev.length ? prev[0].id : 0;
     await c.sendMessage(peer, { message: String(q).slice(0, 100) });
@@ -101,7 +123,7 @@ export async function vsbTrack(env, q, log = () => {}) {
 export async function vsbDownload(env, meta, log = () => {}) {
   const c = await client(env);
   try {
-    const peer = await entityOf(c);
+    const peer = await entityOf(c, env);
     const msgs = await c.getMessages(peer, { limit: 50 });
     const m = msgs.find(x => { const a = audioMeta(x); return a && a.docId === meta.docId; });
     if (!m) return null;

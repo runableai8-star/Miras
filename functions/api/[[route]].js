@@ -1101,7 +1101,13 @@ async function vsbStream(request, env, id) {
     // файл бота уехал из последних сообщений — перезапросим по названию
     const q = `${(t0 && t0.artist) || ''} ${(t0 && t0.title) || ''}`.trim() || (t0 && t0.title) || '';
     if (!q) return new Response('no origin', { status: 404 });
-    const r = await vsbTrack(env, q, console.log).catch(() => null);
+    let r = null;
+    try {
+      r = await Promise.race([
+        vsbTrack(env, q, console.log),
+        new Promise(res => setTimeout(() => res(null), 20000)),
+      ]);
+    } catch (vsbErr) { console.log('vsb: search failed', vsbErr?.message || vsbErr); }
     if (!r || !r.meta) return new Response('no origin', { status: 404 });
     buf = await vsbDownload(env, r.meta, console.log).catch(() => null);
     if (!buf) return new Response('no origin', { status: 404 });
