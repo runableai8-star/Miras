@@ -647,12 +647,12 @@ export async function onRequest({ request, env, params, waitUntil }) {
         const ctab = ['ru', 'world', 'new'].includes(url.searchParams.get('tab')) ? url.searchParams.get('tab') : 'ru';
         if (method === 'GET') {
           const ov = await db.kvGet(env, `chartsmod:${ctab}`);
-          if (ov && Array.isArray(ov.items)) return json({ items: ov.items, published: true, at: ov.at });
+          if (ov && Array.isArray(ov.items)) return json({ items: ov.items, published: true, at: ov.at, hasDraft: false });
           const draft = await db.kvGet(env, `chartsdraft:${ctab}`);
-          if (draft && Array.isArray(draft.items)) return json({ items: draft.items, published: false });
+          if (draft && Array.isArray(draft.items)) return json({ items: draft.items, published: false, hasDraft: true });
           const live = await chartsV2(env, db, ctab, '').catch(() => null);
           const items = (live?.items || []).slice(0, 50).map(t => ({ id: t.id, title: t.title || '', artist: t.artist || '', cover: t.cover || '', dur: t.dur || 0, hidden: false }));
-          return json({ items, published: false });
+          return json({ items, published: false, hasDraft: false });
         }
         if (method === 'DELETE') {
           await db.kvSet(env, `chartsmod:${ctab}`, null);
@@ -1222,6 +1222,14 @@ function sanitizeSettings(s) {
       if (Object.keys(p).length) out.effParams = p;
     }
     if ('volume' in s) out.volume = Math.min(1, Math.max(0, +s.volume));
+    if ('glass' in s && typeof s.glass === 'object' && s.glass) {
+      const g = s.glass, og = {};
+      if ('a' in g) og.a = Math.min(40, Math.max(8, +g.a || 13));
+      if ('b' in g) og.b = Math.min(40, Math.max(6, +g.b || 22));
+      if ('s' in g) og.s = Math.min(220, Math.max(80, +g.s || 150));
+      if ('h' in g) og.h = Math.min(35, Math.max(0, +g.h || 14));
+      if (Object.keys(og).length) out.glass = og;
+    }
     if ('eq' in s && typeof s.eq === 'object') {
       const BANDS = ['b31', 'b62', 'b125', 'b250', 'b500', 'b1k', 'b2k', 'b4k', 'b8k', 'b16k'];
       const bands = {};

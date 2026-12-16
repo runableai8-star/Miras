@@ -246,7 +246,19 @@
   }
 
   // ── Модерация: чарты / обои / журнал ──
-  let adChartTab = 'ru', adChartItems = null, adWallsArr = null, adWallsDirty = false, adChartSearchT = 0;
+  let adChartTab = 'ru', adChartItems = null, adChartMeta = null, adChartDirty = false, adWallsArr = null, adWallsDirty = false, adChartSearchT = 0;
+  function updateAdChartStatus() {
+    const el = $('adChartStatus'); if (!el || !el.id) return;
+    let cls = '', txt = '';
+    if (adChartDirty) { cls = 'dirty'; txt = 'Есть неопубликованные изменения — пользователи пока видят прежнюю версию'; }
+    else if (adChartMeta?.published) { cls = 'pub'; txt = 'Опубликовано'; }
+    else if (adChartMeta?.hasDraft) { txt = 'Черновик не опубликован'; }
+    else txt = 'Живой чарт из источников — правь порядок и публикуй';
+    el.className = 'adstatus ' + cls;
+    el.innerHTML = `<span class="dotst"></span>${esc(txt)}`;
+    const pend = $('adPending');
+    if (pend?.id) pend.hidden = !(adChartMeta?.hasDraft || adChartDirty);
+  }
   function chartRowHtml(it, i, n) {
     return `<div class="adchrow" data-i="${i}">
       <img class="adcov" src="${esc(it.cover || '')}" alt="" onerror="this.style.visibility='hidden'">
@@ -255,6 +267,7 @@
         <input class="glass-input adA" value="${esc(it.artist || '')}" maxlength="60" placeholder="Исполнитель">
       </div>
       <div class="adbtns">
+        <button class="adbtn" data-op="top" ${i === 0 ? 'disabled' : ''} aria-label="Поставить первым">⤒</button>
         <button class="adbtn" data-op="up" ${i === 0 ? 'disabled' : ''} aria-label="Вверх">↑</button>
         <button class="adbtn" data-op="down" ${i === n - 1 ? 'disabled' : ''} aria-label="Вниз">↓</button>
         <button class="adbtn ${it.hidden ? 'off' : ''}" data-op="hide" aria-label="Скрыть">${it.hidden ? '◌' : '👁'}</button>
@@ -269,15 +282,16 @@
     box.innerHTML = adChartItems.map((it, i) => chartRowHtml(it, i, adChartItems.length)).join('');
     box.querySelectorAll('.adchrow').forEach(row => {
       const i = +row.dataset.i;
-      row.querySelector('.adT').oninput = (e) => { adChartItems[i].title = e.target.value; };
-      row.querySelector('.adA').oninput = (e) => { adChartItems[i].artist = e.target.value; };
+      row.querySelector('.adT').oninput = (e) => { adChartItems[i].title = e.target.value; adChartDirty = true; };
+      row.querySelector('.adA').oninput = (e) => { adChartItems[i].artist = e.target.value; adChartDirty = true; };
       row.querySelectorAll('.adbtn').forEach(b => b.onclick = () => {
         const op = b.dataset.op;
+        if (op === 'top' && i > 0) { const [it] = adChartItems.splice(i, 1); adChartItems.unshift(it); }
         if (op === 'up' && i > 0) { [adChartItems[i - 1], adChartItems[i]] = [adChartItems[i], adChartItems[i - 1]]; }
         if (op === 'down' && i < adChartItems.length - 1) { [adChartItems[i + 1], adChartItems[i]] = [adChartItems[i], adChartItems[i + 1]]; }
         if (op === 'hide') adChartItems[i].hidden = !adChartItems[i].hidden;
         if (op === 'del') adChartItems.splice(i, 1);
-        haptic('light'); renderAdCharts();
+        adChartDirty = true; haptic('light'); renderAdCharts();
       });
     });
   }
@@ -286,8 +300,10 @@
     try {
       const d = await api(`/admin/charts?tab=${adChartTab}`);
       adChartItems = d.items || [];
-    } catch (e) { toast(e.message || 'Ошибка чартов'); adChartItems = []; }
-    renderAdCharts();
+      adChartMeta = { published: !!d.published, hasDraft: !!d.hasDraft };
+    } catch (e) { toast(e.message || 'Ошибка чартов'); adChartItems = []; adChartMeta = null; }
+    adChartDirty = false;
+    renderAdCharts(); updateAdChartStatus();
   }
   function bindAdminCharts() {
     $('adChartTabs').querySelectorAll('.chipbtn').forEach(b => b.onclick = () => {
@@ -300,10 +316,41 @@
       const btn = $('adChartPublish'); btn.disabled = true; btn.textContent = 'Публикую…';
       try {
         await api('/admin/charts', { method: 'POST', body: { tab: adChartTab, items: adChartItems, publish: true } });
-        toast('Опубликовано — пользователи увидят в течение минуты'); haptic('success');
+        toast('Чарт опубликован'); haptic('success');
         await loadAdCharts();
       } catch (e) { toast(e.message || 'Не опубликовалось'); }
       btn.disabled = false; btn.textContent = 'Опубликовать';
+    };
+    // добавление трека из библиотеки: поиск → «＋» → в черновик чарта
+    const addBox = $('adChartAddRes');
+    $('adChartAddQ').oninput = (e) => {
+      const q = e.target.value.trim();
+      clearTimeout(adChartSearchT);
+      if (q.length < 2) { addBox.innerHTML = ''; return; }
+      adChartSearchT = setTimeout(async () => {
+        try {
+          const d = await api('/search?q=' + encodeURIComponent(q));
+          addBox.innerHTML = (d.items || []).slice(0, 5).map((t, j) => `<div class="adaddrow" data-j="${j}"><img src="${esc(t.cover || '')}" onerror="this.style.visibility='hidden'"><div class="t"><b>${esc(t.title)}</b><i>${esc(t.artist)}</i></div><button class="adbtn" aria-label="Добавить">＋</button></div>`).join('') || '<p class="bs" style="margin:4px 0;color:var(--ink3)">Ничего не нашлось</p>';
+          addBox.querySelectorAll('.adaddrow').forEach(r => {
+            r.querySelector('.adbtn').onclick = () => {
+              const t = d.items[+r.dataset.j];
+              adChartItems.push({ id: t.id, title: t.title || '', artist: t.artist || '', cover: t.cover || '', dur: t.dur || 0, hidden: false });
+              adChartDirty = true; haptic('success'); renderAdCharts(); updateAdChartStatus(); toast('Добавлено в чарт');
+            };
+          });
+        } catch (err) { addBox.innerHTML = `<p class="bs" style="margin:4px 0;color:var(--ink3)">${esc(err.message || 'Поиск не ответил')}</p>`; }
+      }, 450);
+    };
+    // предпросмотр: как чарт увидит обычный пользователь
+    $('adChartPreview').onclick = () => {
+      const items = (adChartItems || []).filter(x => !x.hidden);
+      const d = document.createElement('div');
+      d.className = 'sheet-backdrop';
+      d.innerHTML = `<div class="sheet glass"><h3 class="sheet-title">Предпросмотр — так увидят пользователи</h3><div style="max-height:52vh;overflow:auto">${items.map((t, i) => `<div class="adprevrow"><span class="num">${String(i + 1).padStart(2, '0')}</span><img src="${esc(t.cover || '')}" onerror="this.style.visibility='hidden'"><div class="t" style="min-width:0"><b style="display:block;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(t.title)}</b><i style="font-style:normal;font-size:12px;color:var(--ink3)">${esc(t.artist)}</i></div></div>`).join('') || '<p class="bs">Пусто</p>'}</div><button class="btn-ghost" style="width:100%;margin-top:12px" id="adPrevClose">Закрыть</button></div>`;
+      document.body.appendChild(d);
+      d.querySelector('#adPrevClose').onclick = () => d.remove();
+      d.onclick = (e) => { if (e.target === d) d.remove(); };
+      haptic('light');
     };
     $('adChartRevert').onclick = async () => {
       if (!confirm('Вернуть живой чарт (убрать редакторскую версию)?')) return;
@@ -377,8 +424,22 @@
     } catch { box.innerHTML = '<p class="tartist" style="margin:0">Нет доступа</p>'; }
   }
 
+  function renderAdNav() {
+    const box = $('adNav');
+    if (!box?.id || box.children.length) return;
+    const items = [
+      ['Чарты', 'Порядок, добавление, публикация', 'secCharts', '<svg viewBox="0 0 24 24" width="20" height="20"><path d="M5 20V10m7 10V4m7 16v-7" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round"/></svg>'],
+      ['Обои', 'Стандартные фоны, по умолчанию', 'secWalls', '<svg viewBox="0 0 24 24" width="20" height="20"><rect x="3.5" y="4.5" width="17" height="15" rx="3" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="m6 16 4.5-5 3.5 4 2-2.3L19 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>'],
+      ['Главная', 'Блоки, названия, порядок', 'secBlocks', '<svg viewBox="0 0 24 24" width="20" height="20"><path d="M4 6h16M4 12h10M4 18h13" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round"/></svg>'],
+      ['Пользователи', 'Поиск, Pro, модераторы', 'secUsers', '<svg viewBox="0 0 24 24" width="20" height="20"><circle cx="9" cy="8.5" r="3.4" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M3.5 19.5c.7-3.2 3-5 5.5-5s4.8 1.8 5.5 5M16 5.6a3.4 3.4 0 0 1 0 5.8M17.8 14.9c1.6.8 2.9 2.4 3.3 4.6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>'],
+      ['Журнал', 'Кто и что публиковал', 'secLog', '<svg viewBox="0 0 24 24" width="20" height="20"><path d="M7 4h10a1.5 1.5 0 0 1 1.5 1.5v13A1.5 1.5 0 0 1 17 20H7a1.5 1.5 0 0 1-1.5-1.5v-13A1.5 1.5 0 0 1 7 4zM9.5 8.5h5m-5 3.5h5m-5 3.5h3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>'],
+    ];
+    box.innerHTML = items.map(([t, d, sec, ic]) => `<button class="adnavc glass" data-sec="${sec}"><span class="nico">${ic}</span><span style="min-width:0"><b>${t}</b><span>${d}</span></span></button>`).join('');
+    box.querySelectorAll('.adnavc').forEach(b => b.onclick = () => { haptic('light'); $(b.dataset.sec)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+  }
   async function openAdmin() {
     openSub('scrAdmin');
+    renderAdNav();
     try {
       const [ov, mods] = await Promise.all([api('/admin/overview'), api('/admin/mods')]);
       $('adUsers').textContent = ov.users ?? 0;
@@ -2529,11 +2590,35 @@
     const seq = ordered.map(it => it.id).concat(rest);
     seq.forEach(id => uiBlockEls(id).forEach(e => bento.appendChild(e)));
   }
-  function openWallSheet() { const sh = $('wallSheet'); syncWallTiles(); sh.hidden = false; requestAnimationFrame(() => sh.classList.add('open')); haptic('light'); renderUiWallTiles(); }
+  const GLASS_DEF = { a: 13, b: 22, s: 150, h: 14 };
+  let _glassSnap = null;
+  function applyGlass(g) {
+    const q = { ...GLASS_DEF, ...(g || {}) };
+    const rs = document.documentElement.style;
+    rs.setProperty('--glass-a', (Math.max(8, Math.min(40, +q.a || 13)) / 100).toFixed(3));
+    rs.setProperty('--glass-b', Math.max(6, Math.min(40, +q.b || 22)) + 'px');
+    rs.setProperty('--glass-s', (Math.max(80, Math.min(220, +q.s || 150)) / 100).toFixed(2));
+    rs.setProperty('--glass-h', (Math.max(0, Math.min(35, +q.h || 14)) / 100).toFixed(3));
+  }
+  function syncGlassUI() {
+    const q = { ...GLASS_DEF, ...(S.settings.glass || {}) };
+    if (!$('glA').id) return;
+    $('glA').value = q.a; $('glAo').value = q.a + '%';
+    $('glB').value = q.b; $('glBo').value = q.b + 'px';
+    $('glS').value = q.s; $('glSo').value = q.s + '%';
+    $('glH').value = q.h; $('glHo').value = q.h + '%';
+  }
+  function openWallSheet() { const sh = $('wallSheet'); syncWallTiles(); _glassSnap = { ...(S.settings.glass || GLASS_DEF) }; syncGlassUI(); sh.hidden = false; requestAnimationFrame(() => sh.classList.add('open')); haptic('light'); renderUiWallTiles(); }
   function closeWallSheet() { const sh = $('wallSheet'); sh.classList.remove('open'); setTimeout(() => { sh.hidden = true; }, 220); }
   $('wallBtn').onclick = openWallSheet;
   $('wallBtnTop').onclick = openWallSheet;
   $('wallClose').onclick = closeWallSheet;
+  // ── жидкое стекло: живой предпросмотр, «Отмена» возвращает состояние до открытия ──
+  const GLASS_OUT = () => ({ a: +$('glA').value, b: +$('glB').value, s: +$('glS').value, h: +$('glH').value });
+  ['glA', 'glB', 'glS', 'glH'].forEach(id => { $(id).oninput = () => { const g = GLASS_OUT(); $('glAo').value = g.a + '%'; $('glBo').value = g.b + 'px'; $('glSo').value = g.s + '%'; $('glHo').value = g.h + '%'; applyGlass(g); }; });
+  $('glApply').onclick = () => { S.settings.glass = GLASS_OUT(); saveSettingsDebounced(); closeWallSheet(); toast('Оформление сохранено'); haptic('success'); };
+  $('glCancel').onclick = () => { applyGlass(_glassSnap); closeWallSheet(); haptic('light'); };
+  $('glReset').onclick = () => { applyGlass(GLASS_DEF); syncGlassUI(); haptic('medium'); toast('Сброшено к оформлению по умолчанию'); };
   document.querySelectorAll('[data-wall]').forEach(b => b.onclick = async () => {
     const w = b.dataset.wall;
     haptic('medium');
@@ -2891,7 +2976,7 @@
   let saveT = null;
   function saveSettingsDebounced() { clearTimeout(saveT); saveT = setTimeout(() => api('/settings', { method: 'POST', body: S.settings }).catch(() => {}), 500); }
   function applySettings() {
-    applyLyrStyle(); applyVolume(); applySpeed(); applyTheme(); applyWall();
+    applyLyrStyle(); applyVolume(); applySpeed(); applyTheme(); applyWall(); applyGlass(S.settings.glass);
     if (S.settings.effect) FXE?.engine.setEffect(S.settings.effect, S.settings.effParams);
   }
 
