@@ -3,7 +3,7 @@
   'use strict';
   const tg = window.Telegram?.WebApp;
   try {
-    if (String(window.__MV || '') !== '32' && !sessionStorage.getItem('mvHeal')) {
+    if (String(window.__MV || '') !== '33' && !sessionStorage.getItem('mvHeal')) {
       sessionStorage.setItem('mvHeal', '1');
       location.reload();
       throw new Error('mv reload');
@@ -17,6 +17,8 @@
     return el;
   };
   const soft = (id) => document.getElementById(id); // тихая проба: без лога missing (элемент может быть сознательно убран)
+  // страховка: если в клиенте жив старый SW — выгнать его (один раз за сессию)
+  try { if (!sessionStorage.getItem('swKilled') && navigator.serviceWorker?.getRegistrations) { sessionStorage.setItem('swKilled','1'); navigator.serviceWorker.getRegistrations().then(rs => rs.forEach(r => r.unregister())); } } catch {}
   const FXE = window.MirasFX;
   const FXMETA = FXE?.META || {};
   const FREE_EFFECTS = ['aurora', 'softglow'];
