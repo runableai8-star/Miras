@@ -16,9 +16,15 @@
 <script>document.documentElement.dataset.glass = localStorage.getItem('mirai_glass') || 'liquid';</script>
 <link rel="stylesheet" href="/styles.css?v=34">
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
+<script>
+if ('serviceWorker' in navigator) {
+  addEventListener('load', () => { navigator.serviceWorker.register('/sw.js').catch(() => {}); });
+}
+</script>
 </head>
 <body>
 <div class="bgfallback" aria-hidden="true"></div>
+<div id="wallpaper" aria-hidden="true"><img id="wallImg" alt="" hidden><div class="wallov"></div></div>
 <canvas id="bgfx" aria-hidden="true"></canvas>
 <script src="/fx/bg.js?v=31" defer></script>
 <div id="intro" aria-hidden="true">
@@ -192,6 +198,12 @@
       <div class="pcard glass">
         <label class="rowlbl">Плавность</label>
         <div class="chips" id="smoothChips"></div>
+        <label class="rowlbl">Обои <span class="prolock">1 фото</span></label>
+        <div class="chips" style="align-items:center">
+          <button class="chipbtn" id="wallBtn">Выбрать фото</button>
+          <button class="chipbtn" id="wallReset" hidden>Сбросить</button>
+          <input type="file" id="wallFile" accept="image/*" hidden>
+        </div>
         <label class="rowlbl">Стекло интерфейса</label>
         <div class="chips" id="glassChips"></div>
         <label class="rowlbl">Вибрация <button class="swt" id="hapticBtn" role="switch" aria-checked="true"><span class="knob"></span></button></label>
@@ -515,6 +527,6 @@
 </div>
 <script>window.__MV="29"</script>
 <script src="/fx/engine.js"></script>
-<script src="/app.js?v=37"></script>
+<script src="/app.js?v=38"></script>
 </body>
 </html>

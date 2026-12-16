@@ -1944,8 +1944,14 @@
     try {
       const d = await api(`/track?id=${encodeURIComponent(t.id)}`);
       const r = await fetch('/api' + d.stream.replace(/^\/api/, '/api'));
+      const buf = await r.arrayBuffer();
       const cache = await caches.open(OFFCACHE);
-      await cache.put(new Request(`/offline/${encodeURIComponent(t.id)}`), new Response(await r.arrayBuffer(), { headers: { 'Content-Type': 'audio/mpeg' } }));
+      await cache.put(new Request(`/offline/${encodeURIComponent(t.id)}`), new Response(buf, { headers: { 'Content-Type': 'audio/mpeg' } }));
+      // метаданные в IndexedDB (G6): список треков дублируется надёжно
+      try {
+        const { offline } = await import('/offline-db.js?v=36');
+        await offline.putTrack({ id: t.id, title: t.title, artist: t.artist, dur: t.dur, cover: t.cover, size: buf.byteLength }, new Blob([]));
+      } catch {}
       S.offline.push({ id: t.id, title: t.title, artist: t.artist, dur: t.dur, cover: t.cover });
       localStorage.setItem('mirai_offline', JSON.stringify(S.offline));
       tNote('Сохранено офлайн');
@@ -1965,7 +1971,12 @@
     const lim = S.pro ? OFFLINE_LIMIT_PRO : OFFLINE_LIMIT_FREE;
     $('offMeterFill').style.width = Math.min(100, S.offline.length / lim * 100) + '%';
     $('offEmpty').hidden = !!S.offline.length;
-    $('offInfo').textContent = `${S.offline.length} из ${lim}, свободно ${lim - S.offline.length}`;
+    let usageTxt = `${S.offline.length} из ${lim}, свободно ${lim - S.offline.length}`;
+    import('/offline-db.js?v=36').then(({ offline }) => offline.usage()).then(u => {
+      if (u && u.used) usageTxt += ` · занято ${(u.used / 1048576).toFixed(1)} МБ`;
+      $('offInfo').textContent = usageTxt;
+    }).catch(() => {});
+    $('offInfo').textContent = usageTxt;
     S.offline.forEach((t, i) => {
       const row = trackRow(t, i, { menu: false });
       const del = document.createElement('button'); del.className = 'pillclear'; del.textContent = '✕'; del.setAttribute('aria-label', 'Удалить');
@@ -2012,6 +2023,56 @@
     return b;
   }
   function syncChipActive(parent, idx) { [...parent.children].forEach((c, i) => c.classList.toggle('active', i === idx)); }
+  // ── G6: обои (1 своё фото, object-fit cover — без искажений) ──
+  const WALL_DB = 'mirai_offline', WALL_STORE = 'wallpaper';
+  async function wallDb() {
+    return new Promise((res, rej) => {
+      const r = indexedDB.open(WALL_DB, 2);
+      r.onupgradeneeded = () => { const d = r.result; if (!d.objectStoreNames.contains(WALL_STORE)) d.createObjectStore(WALL_STORE); };
+      r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+    });
+  }
+  async function wallGet() {
+    try {
+      const d = await wallDb();
+      return await new Promise((res) => { const q = d.transaction(WALL_STORE, 'readonly').objectStore(WALL_STORE).get('main'); q.onsuccess = () => res(q.result || null); q.onerror = () => res(null); });
+    } catch { return null; }
+  }
+  async function wallSet(dataUrl) {
+    const d = await wallDb();
+    await new Promise((res, rej) => { const q = d.transaction(WALL_STORE, 'readwrite').objectStore(WALL_STORE).put(dataUrl, 'main'); q.onsuccess = res; q.onerror = () => rej(q.error); });
+  }
+  async function wallDel() {
+    const d = await wallDb();
+    await new Promise((res) => { const q = d.transaction(WALL_STORE, 'readwrite').objectStore(WALL_STORE).delete('main'); q.onsuccess = res; q.onerror = res; });
+  }
+  function paintWall(dataUrl) {
+    const img = $('wallImg'), box = $('wallpaper');
+    if (!img) return;
+    if (dataUrl) { img.src = dataUrl; img.hidden = false; box.classList.add('on'); $('wallReset').hidden = false; }
+    else { img.removeAttribute('src'); img.hidden = true; box.classList.remove('on'); $('wallReset').hidden = true; }
+  }
+  async function initWall() { const w = await wallGet(); if (w) paintWall(w); }
+  $('wallBtn') && ($('wallBtn').onclick = () => $('wallFile').click());
+  $('wallFile') && ($('wallFile').onchange = async (e) => {
+    const f = e.target.files?.[0]; if (!f) return;
+    if (!/^image\//.test(f.type)) { toast('Это не фото'); return; }
+    try {
+      const bmp = await createImageBitmap(f);
+      const MAX = 1280;
+      const k = Math.min(1, MAX / Math.max(bmp.width, bmp.height));
+      const c = document.createElement('canvas');
+      c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+      c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+      const dataUrl = c.toDataURL('image/jpeg', 0.82);
+      await wallSet(dataUrl);
+      paintWall(dataUrl);
+      toast('Обои поставлены, без искажений');
+    } catch { toast('Не вышло, попробуй другое фото'); }
+    e.target.value = '';
+  });
+  $('wallReset') && ($('wallReset').onclick = async () => { await wallDel(); paintWall(null); toast('Обои сброшены'); });
+  initWall();
   function buildProfileControls() {
     // quality
     const qChips = $('qChips'); qChips.innerHTML = '';
