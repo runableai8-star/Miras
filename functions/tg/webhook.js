@@ -139,7 +139,7 @@ async function handleMessage(env, msg) {
       reply_markup: kb,
     });
     if (first) {
-      try { await db.createUser(env, uid, msg.from.first_name || '', msg.from.username || ''); } catch {}
+      try { await db.saveUser(env, uid, { tg_name: msg.from.first_name || msg.from.username || '' }); } catch {}
     }
     return;
   }
