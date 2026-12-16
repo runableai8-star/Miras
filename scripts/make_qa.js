@@ -86,7 +86,7 @@ window.fetch = function (url, opts) {
       '/admin/uiwalls': { walls: [ { id: 'w1', name: 'Ночь', src: GRAD1, def: true }, { id: 'w2', name: 'Волна', src: GRAD2, def: false } ] },
       '/admin/modlog': { log: [ { t: Date.now() - 3600000, uid: '8304189375', text: 'Чарт «ru» опубликован (8 треков)' }, { t: Date.now() - 7200000, uid: '8304189375', text: 'Стандартные обои обновлены (2)' } ] },
       '/guest-start': { ok: true, sess: 'g.gtest1234.' + 'x'.repeat(43), uid: 'gtest1234', guest: true },
-      '/ui': { walls: [ { id: 'w1', name: 'Ночь', src: GRAD1, def: true }, { id: 'w2', name: 'Волна', src: GRAD2, def: false } ], blocks: [ { id: 'recent', name: 'Продолжить слушать', sub: '', hidden: false, order: 0 }, { id: 'hero', name: 'Мой поток', sub: 'Музыка, которая рядом', hidden: false, order: 1 }, { id: 'mood', name: 'Пульс настроения', sub: 'Как ты себя чувствуешь?', hidden: false, order: 2 }, { id: 'tiles', name: '', sub: '', hidden: false, order: 3 }, { id: 'day', name: 'Трек дня', sub: '', hidden: false, order: 4 }, { id: 'continue', name: '', sub: '', hidden: false, order: 5 } ] },
+      '/ui': { walls: [ { id: 'w1', name: 'Ночь', src: GRAD1, def: true }, { id: 'w2', name: 'Волна', src: GRAD2, def: false } ], blocks: [] },
       '/admin/uiblocks': { items: [ { id: 'hero', name: 'Мой поток', sub: 'Музыка, которая рядом', hidden: false, order: 0 }, { id: 'mood', name: 'Пульс настроения', sub: 'Как ты себя чувствуешь?', hidden: false, order: 1 }, { id: 'tiles', name: '', sub: '', hidden: false, order: 2 }, { id: 'day', name: 'Трек дня', sub: '', hidden: true, order: 3 }, { id: 'recent', name: 'Недавнее', sub: '', hidden: false, order: 4 }, { id: 'continue', name: '', sub: '', hidden: false, order: 5 } ], published: true }
     };
     if (route === '/admin/charts' && (opts || {}).method === 'POST') return ok({ ok: true, count: 8 });
@@ -114,6 +114,16 @@ window.fetch = function (url, opts) {
       if (n < 40) setTimeout(function () { qaTryOpen(n + 1); }, 250);
     }
     setTimeout(function () { qaTryOpen(0); }, 1200);
+  }
+  if (new URLSearchParams(location.search).get('autoprof')) {
+    setTimeout(function () {
+      var btns = document.querySelectorAll('nav button, .island button');
+      for (var i = 0; i < btns.length; i++) {
+        if ((btns[i].textContent || '').indexOf('Профиль') > -1 || (btns[i].getAttribute && btns[i].getAttribute('aria-label') === 'Профиль')) { btns[i].click(); break; }
+      }
+      var pb = document.getElementById('profBtn') || document.querySelector('[data-go="profile"]');
+      if (pb && !pb.hidden) pb.click();
+    }, 2600);
   }
   if (new URLSearchParams(location.search).get('autosearch')) {
     setTimeout(function () {

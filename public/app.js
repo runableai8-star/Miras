@@ -175,7 +175,7 @@
   // нижний островок вместо старого bottombar: прячется на подэкранах и в плеере
   const islandEl = document.getElementById('island');
   function barHide() { if (islandEl) islandEl.classList.add('hidden'); }
-  function barShow() { if (islandEl && !S.trackOpen && !S.sub) islandEl.classList.remove('hidden'); }
+  function barShow() { if (islandEl && !S.sub) islandEl.classList.remove('hidden'); }
   function openSub(id) {
     const el = $(id);
     if (!el || S.sub === id) return;
@@ -1459,7 +1459,7 @@
     $('track').hidden = false; $('track').classList.add('open');
     S.trackOpen = true;
     const tN = $('tNotice'); if (tN) tN.hidden = true;
-    barHide();
+    // островок остаётся видимым поверх плеера (как на макете)
     $('trackSnap').scrollTop = 0;
     requestAnimationFrame(() => { measureBar(); paintProgress(true); });
     tg?.BackButton?.show(); tg?.BackButton?.onClick(closeTrack);
