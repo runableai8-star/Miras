@@ -2,6 +2,7 @@
 import { validateInitData, streamToken, verifyStreamToken } from '../lib/auth.js';
 import * as db from '../lib/db.js';
 import { searchAll, resolveStream, charts as chartsFn, audiusTrack, audiusSearch } from '../lib/sources.js';
+import { chartsV2, chartSlot } from '../lib/charts.js';
 import { scStream, scResolve, scTrackMeta, scWarm, isSoundCloudUrl } from '../lib/sc.js';
 import { variants, normalize, scoreCandidate } from '../lib/rank.js';
 import { parseLrc } from '../lib/lrc.js';
@@ -204,17 +205,24 @@ export async function onRequest({ request, env, params, waitUntil }) {
       }
       case 'charts': {
         if (method !== 'GET') break;
-        const tab = ['tiktok', 'ru', 'world', 'new'].includes(url.searchParams.get('tab') || '') ? url.searchParams.get('tab') : 'tiktok';
-        const ck = `charts:${tab}`;
-        let items = await db.cacheGet(env, ck);
-        if (!items) {
+        const tabRaw = url.searchParams.get('tab') || 'tiktok';
+        const country = (url.searchParams.get('country') || '').toLowerCase();
+        const tab = ['tiktok', 'ru', 'world', 'new', 'country'].includes(tabRaw) ? tabRaw : 'tiktok';
+        try {
           if (tab === 'tiktok') {
+            // честность: надёжного публичного TikTok-чарта нет → реальные данные Мирай, подписываем источник
             const seeded = await db.kvGet(env, 'trending:main');
-            items = (seeded && Array.isArray(seeded.items) && seeded.items.length) ? seeded.items : await chartsFn(env, 'world');
-          } else items = await chartsFn(env, tab);
-          await db.cachePut(env, ck, items, 1800);
+            const items = (seeded && Array.isArray(seeded.items) && seeded.items.length) ? seeded.items : await chartsFn(env, 'world');
+            return json({ items: items.slice(0, 100), tab, src: 'Данные Мирай · trending', meta: { source: 'Mirai trending', viral: true } });
+          }
+          const v2 = await chartsV2(env, db, tab, country);
+          if (!v2 || !v2.items?.length) throw new Error('no chart data');
+          return json({ items: v2.items.slice(0, 100), tab, src: v2.src, meta: v2.meta });
+        } catch (e) {
+          // страховка: старый конвейер, но источник подписываем честно
+          const items = await chartsFn(env, tab === 'tiktok' ? 'world' : tab).catch(() => []);
+          return json({ items: items.slice(0, 100), tab, src: 'Audius · fallback', meta: { source: 'Audius (fallback)', degraded: String(e?.message || e).slice(0, 80) } });
         }
-        return json({ items: items.slice(0, 100), tab });
       }
       case 'mood': {
         if (method !== 'GET') break;
