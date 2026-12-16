@@ -1512,16 +1512,22 @@
     }
     return td || ad;
   }
-  // ── G4: аналоговый dial (M1) ──
+  // ── G4: аналоговый dial v2 (реф 415: 60 делений, дуга прогресса, чипы-иконки на дуге, светящаяся стрелка с противовесом) ──
   function initDial() {
     const svg = $('tDial'); if (!svg || svg.dataset.init) return; svg.dataset.init = '1';
     const NS = 'http://www.w3.org/2000/svg';
     const ticks = $('dialTicks'), icons = $('dialIcons');
-    const CX = 150, CY = 150, R = 96;
+    const CX = 150, CY = 150, R = 104, RI = 120;
     const pt = (deg, r) => [CX + r * Math.sin(deg * Math.PI / 180), CY - r * Math.cos(deg * Math.PI / 180)];
-    for (let i = 0; i <= 24; i++) {
-      const deg = -120 + i * 10, major = i % 6 === 0;
-      const [x1, y1] = pt(deg, R), [x2, y2] = pt(deg, R + (major ? 9 : 5));
+    window._dialPt = pt;
+    window._dialArcD = (a0, a1) => {
+      const [x0, y0] = pt(a0, R), [x1, y1] = pt(a1, R);
+      const large = (a1 - a0) > 180 ? 1 : 0;
+      return `M ${x0.toFixed(1)} ${y0.toFixed(1)} A ${R} ${R} 0 ${large} 1 ${x1.toFixed(1)} ${y1.toFixed(1)}`;
+    };
+    for (let i = 0; i <= 60; i++) {
+      const deg = -120 + i * 4, major = i % 5 === 0;
+      const [x1, y1] = pt(deg, R), [x2, y2] = pt(deg, R + (major ? 12 : 6));
       const l = document.createElementNS(NS, 'line');
       l.setAttribute('x1', x1.toFixed(1)); l.setAttribute('y1', y1.toFixed(1));
       l.setAttribute('x2', x2.toFixed(1)); l.setAttribute('y2', y2.toFixed(1));
@@ -1531,17 +1537,20 @@
     const iconIds = ['i-heart', 'i-mood', 'i-shuffle', 'i-repeat', 'i-clock'];
     iconIds.forEach((id, i) => {
       const deg = -90 + i * 45;
-      const [x, y] = pt(deg, R + 22);
+      const [x, y] = pt(deg, RI);
       const g = document.createElementNS(NS, 'g');
       g.setAttribute('class', 'dicon'); g.dataset.icon = id;
-      g.innerHTML = `<svg x="${(x - 8).toFixed(1)}" y="${(y - 8).toFixed(1)}" width="16" height="16" viewBox="0 0 24 24"><use href="/icons.svg#${id}"/></svg>`;
+      g.innerHTML = `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="14" fill="rgba(7,20,51,.85)" stroke="rgba(255,255,255,.14)" stroke-width="1"/><svg x="${(x - 8).toFixed(1)}" y="${(y - 8).toFixed(1)}" width="16" height="16" viewBox="0 0 24 24" style="color:rgba(255,255,255,.62)"><use href="/icons.svg#${id}"/></svg>`;
       icons.appendChild(g);
     });
   }
   function updateDial(p, t, dur) {
-    const hand = $('dialHand'); if (!hand || $('tDial').dataset.init !== '1') return;
-    const deg = -120 + Math.max(0, Math.min(1, p)) * 240;
+    const hand = $('dialHand'); if (!hand || !$('tDial').dataset.init) return;
+    const pc = Math.max(0, Math.min(1, p));
+    const deg = -120 + pc * 240;
     hand.setAttribute('transform', `rotate(${deg.toFixed(2)} 150 150)`);
+    const arc = $('dialArc');
+    if (arc) arc.setAttribute('d', pc > 0.002 ? window._dialArcD(-120, deg) : '');
     $('dialCur').textContent = fmt(Math.min(t ?? 0, dur ?? 0));
     $('dialLeft').textContent = '−' + fmt(Math.max(0, (dur ?? 0) - (t ?? 0)));
   }
@@ -1856,6 +1865,7 @@
         const target = Math.max(0, els[idx].offsetTop - H * .40);
         const w = $('lyrScroll');
         w.style.transform = `translateY(${-target}px)`;
+        requestAnimationFrame(() => drawConstellation(idx));
       }
     }
     // слово-подсветка внутри активной строки (пропорционально длине слов)
@@ -1863,7 +1873,18 @@
       const m = meta[idx];
       const p = Math.max(0, Math.min(1, (c - m.t) / m.dur));
       const spans = els[idx].querySelectorAll('.lword');
-      for (let k = 0; k < spans.length; k++) spans[k].classList.toggle('lit', m.ws[k] <= p);
+      for (let k = 0; k < spans.length; k++) {
+        const on = m.ws[k] <= p;
+        spans[k].classList.toggle('lit', on);
+        if (!on) {
+          const start = m.ws[k], end = m.ws[k + 1] ?? 1;
+          const frac = Math.max(0, Math.min(1, (p - start) / Math.max(.001, end - start)));
+          if (frac > 0.02 && frac < 0.98) {
+            spans[k].style.setProperty('--wp', (frac * 100).toFixed(0) + '%');
+            spans[k].classList.add('wip');
+          } else spans[k].classList.remove('wip');
+        } else spans[k].classList.remove('wip');
+      }
     }
   }
   // fx page visibility gating
@@ -2213,11 +2234,34 @@
     $('stFavsT').onclick = openFavorites;
     $('stHoursT').onclick = $('libHist').onclick;
   }
+  // ── созвездия (M2): светящиеся точки-слова, соединённые линиями ──
+  function drawConstellation(idx) {
+    if ((S.settings.lyrDraw || 'verse') !== 'constellations') return;
+    const svg = $('constSvg'), box = $('fxLyr');
+    if (!svg || !box) return;
+    if (idx == null || idx < 0) { svg.innerHTML = ''; return; }
+    const line = (S._lrcEls || [])[idx]; if (!line) return;
+    const words = [...line.querySelectorAll('.lword')].slice(0, 24);
+    if (!words.length) { svg.innerHTML = ''; return; }
+    const br = box.getBoundingClientRect();
+    const NS = 'http://www.w3.org/2000/svg';
+    let d = '', dots = '';
+    words.forEach((sp, i) => {
+      const r = sp.getBoundingClientRect();
+      const x = r.left - br.left + r.width / 2, y = r.top - br.top + r.height / 2;
+      d += (i ? 'L' : 'M') + x.toFixed(1) + ' ' + y.toFixed(1);
+      const lit = sp.classList.contains('lit') || sp.classList.contains('wip');
+      dots += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${lit ? 3.4 : 2.2}" fill="${lit ? 'rgba(255,255,255,.95)' : 'rgba(255,255,255,.45)'}" filter="${lit ? 'url(#constGlow)' : ''}"/>`;
+    });
+    if (!svg.dataset.gl) { svg.dataset.gl = '1'; svg.innerHTML = `<defs><filter id="constGlow" x="-60%" y="-60%" width="220%" height="220%"><feDropShadow dx="0" dy="0" stdDeviation="3" flood-color="#7DD3FC" flood-opacity=".9"/></filter></defs>`; }
+    svg.innerHTML += `<path d="${d}" fill="none" stroke="rgba(125,211,252,.30)" stroke-width="1.1"/>` + dots;
+  }
   function applyLyrStyle() {
     const r = document.documentElement;
     r.style.setProperty('--lyr-size', (S.settings.lyrSize || 20) + 'px');
     r.style.setProperty('--lyr-align', S.settings.lyrAlign || 'center');
     const fl = document.querySelector('.fxlyr'); if (fl) fl.dataset.draw = S.settings.lyrDraw || 'verse';
+    requestAnimationFrame(() => drawConstellation(S.curLrcIdx));
     document.querySelectorAll('.lyr-plain, .fxlyr').forEach(el => el.style.fontFamily = S.settings.lyrFont === 'unbounded' ? "'Unbounded','Onest',sans-serif" : "'Onest',sans-serif");
   }
   // ── G4 M10: экспорт-карточка слушателя ──

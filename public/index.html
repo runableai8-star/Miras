@@ -14,7 +14,7 @@
 <link rel="preload" href="/fonts/marck-script-cyr.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/cormorant-cyr.woff2" as="font" type="font/woff2" crossorigin>
 <script>document.documentElement.dataset.glass = localStorage.getItem('mirai_glass') || 'liquid';</script>
-<link rel="stylesheet" href="/styles.css?v=34">
+<link rel="stylesheet" href="/styles.css?v=35">
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <script>
 if ('serviceWorker' in navigator) {
@@ -26,7 +26,7 @@ if ('serviceWorker' in navigator) {
 <div class="bgfallback" aria-hidden="true"></div>
 <div id="wallpaper" aria-hidden="true"><img id="wallImg" alt="" hidden><div class="wallov"></div></div>
 <canvas id="bgfx" aria-hidden="true"></canvas>
-<script src="/fx/bg.js?v=31" defer></script>
+<script src="/fx/bg.js?v=42" defer></script>
 <div id="intro" aria-hidden="true">
   <div class="introin">
     <svg class="mascot wake" viewBox="0 0 80 70" width="96" height="86"><path d="M40 5C40 5 20 30 20 45a20 20 0 0 0 40 0C60 30 40 5 40 5z" fill="rgba(125,211,252,.10)" stroke="#7DD3FC" stroke-width="1.75" stroke-linejoin="round"/><circle class="m-eye1" cx="33" cy="44" r="3" fill="#fff"/><circle class="m-eye2" cx="47" cy="44" r="3" fill="#fff"/><path class="m-shine" d="M28 36c2-6 6-10 8-12" stroke="rgba(255,255,255,.45)" stroke-width="1.5" stroke-linecap="round" fill="none"/></svg>
@@ -335,7 +335,16 @@ if ('serviceWorker' in navigator) {
         <button class="tmenu backbtn" id="tMenu" aria-label="Ещё"><svg width="18" height="18" viewBox="0 0 24 24"><circle cx="12" cy="5" r="1.6" fill="#fff"/><circle cx="12" cy="12" r="1.6" fill="#fff"/><circle cx="12" cy="19" r="1.6" fill="#fff"/></svg></button>
         <div class="tmeta"><h2 id="tTitle">—</h2><p id="tArtist">—</p><p class="tmetaline" id="tMeta"></p></div>
         <div class="tcontrols" id="tControls">
-          <svg class="tdial" id="tDial" viewBox="0 0 300 168" aria-hidden="true"><g id="dialTicks"></g><g id="dialIcons"></g><line id="dialHand" x1="150" y1="150" x2="150" y2="58" stroke="#7DD3FC" stroke-width="2.6" stroke-linecap="round"/><circle cx="150" cy="150" r="5" fill="#7DD3FC"/><text id="dialCur" x="150" y="118" text-anchor="middle" class="dialnum">0:00</text><text id="dialLeft" x="150" y="136" text-anchor="middle" class="dialnum dialleft">−0:00</text></svg><div class="pprog" hidden><div class="pprog-bar" id="progBar"><div id="pProgFill"></div><div id="pProgDot"></div><span class="pscrub" id="pScrub" hidden>0:00</span></div>
+          <svg class="tdial" id="tDial" viewBox="0 0 300 190" aria-hidden="true">
+          <defs><filter id="dialGlow" x="-40%" y="-40%" width="180%" height="180%"><feDropShadow dx="0" dy="0" stdDeviation="2.6" flood-color="#7DD3FC" flood-opacity=".85"/></filter></defs>
+          <g id="dialTicks"></g>
+          <path id="dialArc" fill="none" stroke="rgba(125,211,252,.9)" stroke-width="3" stroke-linecap="round"/>
+          <g id="dialIcons"></g>
+          <g id="dialHand"><line x1="150" y1="162" x2="150" y2="52" stroke="#EAF6FF" stroke-width="3" stroke-linecap="round" filter="url(#dialGlow)"/><circle cx="150" cy="52" r="3" fill="#7DD3FC"/></g>
+          <circle cx="150" cy="150" r="10" fill="rgba(7,20,51,.92)" stroke="rgba(125,211,252,.5)" stroke-width="1.6"/><circle cx="150" cy="150" r="4" fill="#7DD3FC"/>
+          <text id="dialCur" x="150" y="110" text-anchor="middle" class="dialnum">0:00</text>
+          <text id="dialLeft" x="150" y="128" text-anchor="middle" class="dialnum dialleft">−0:00</text>
+        </svg><div class="pprog" hidden><div class="pprog-bar" id="progBar"><div id="pProgFill"></div><div id="pProgDot"></div><span class="pscrub" id="pScrub" hidden>0:00</span></div>
             <div class="ptimes"><span id="pCur">0:00</span><span id="pDur">0:00</span></div></div>
           <div class="pctl">
             <button id="pPrev" class="pcbtn side" aria-label="Предыдущий"><svg viewBox="0 0 24 24"><path d="M18 6v12L9 12z" fill="#fff"/><rect x="6" y="6" width="2" height="12" rx="1" fill="#fff"/></svg></button>
@@ -368,6 +377,7 @@ if ('serviceWorker' in navigator) {
         <button class="fxopen" id="fxOpen" aria-label="Эффекты"><svg viewBox="0 0 24 24"><path d="M12 3v3m0 12v3M3 12h3m12 0h3M5.6 5.6l2.1 2.1m8.6 8.6 2.1 2.1m0-12.8-2.1 2.1M7.7 16.3l-2.1 2.1" stroke="#fff" stroke-width="1.7" stroke-linecap="round"/><circle cx="12" cy="12" r="3.4" stroke="#fff" stroke-width="1.7" fill="none"/></svg></button>
         <div class="fxlyr" id="fxLyr">
           <div id="lyrScroll"></div>
+          <svg id="constSvg" class="constsvg" aria-hidden="true"></svg>
           <div class="lyrintro" id="lyrIntro">
             <svg width="54" height="54" viewBox="0 0 54 54" aria-hidden="true"><circle class="li-ring" cx="27" cy="27" r="23"/><circle class="li-fill" id="lyrRing" cx="27" cy="27" r="23"/></svg>
             <div class="lidots"><i></i><i></i><i></i></div>
