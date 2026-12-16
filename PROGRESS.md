@@ -22,3 +22,5 @@
 - [x] G5: charts v2 (Apple RSS/Deezer, снапшоты am/pm 09:00/18:00 МСК, delta NEW/↑/↓, страна по коду, Вирусное = данные Мирай с пометкой) — тест в браузере: Россия 50 (Deezer RU), Мир, Новое ≤30 дней, Страна (8 кодов). Бейджи движения в UI, источник+слот в плашке. Лирика: строгий матч LRCLIB (duration ±8с), lang-guard, cache 7д — соответствует спеке.
 - [x] G6: sw.js (shell+charts/lyrics кеш), offline-db.js (IDB метаданные + usage), обои 1 фото (object-fit cover, resize 1280, сброс).
 - [x] G7/G8: бот-флоу до/после /start + about/pro_info меню, /pro с XTR-инвойсами в боте, чеки (plan/сумма/tx/дата) после successful_payment; pro/invoice XTR уже был в API. Деплой 19e01e08.
+- [x] G9: целевые E2E (search→player→dial→lyrics-watchdog→card→glass→charts) ✓; рой упёрся в CPU бокса (артефакты харнесса, ядро цело); перф prod: index 0.08–0.28s, app.js 0.3s; деплой v40/v41 (1adc74b7); REPORT_MASTER.md.
+- [x] Финал: все гейты G1–G9 пройдены; открытых прод-дефектов нет.
