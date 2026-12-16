@@ -63,7 +63,7 @@ window.fetch = function (url, opts) {
     var M = {
       '/me': { user: { id: 8304189375, nickname: 'artem_test', name: 'Artem', first_name: 'Artem' }, has_avatar: false, has_tg_photo: false, pro: false, owner: false, mod: true, free_limit: 15, used_searches: 3, offline_limit: 15, stats: { played: 128, hours: 46, favs: 12 } },
       '/settings': { settings: {} },
-      '/pl': { lists: [{ id: 'favs', name: 'Избранное', sys: true }, { id: 'p1', name: 'Ночная смена', sys: false }, { id: 'p2', name: 'Дорога домой', sys: false }], covers: { p1: MT[0].cover, p2: MT[2].cover } },
+      '/pl': { lists: [{ id: 'favs', name: 'Избранное', sys: true }, { id: 'p1', name: 'Ночная смена', sys: false }, { id: 'p2', name: 'Дорога домой', sys: false }], covers: { p1: [MT[0].cover, MT[1].cover], p2: [MT[2].cover] } },
       '/pl/get': { items: MT.slice(0, 4) },
       '/favorites': { items: MT.slice(0, 3) },
       '/history': { items: MT.slice(2, 7) },
@@ -104,5 +104,5 @@ const out = html
   .replace('/fx/engine.js', '/fx/engine.js?' + qaBust)
   .replace('<script src="https://telegram.org/js/telegram-web-app.js"></script>', '<div id="qaerr" style="position:fixed;bottom:4px;left:6px;z-index:99999;color:#ff9;font:11px monospace;max-width:80vw;white-space:pre-wrap"></div><script src="https://telegram.org/js/telegram-web-app.js"></script>' + mock);
 if (!out.includes('qaerr') || out === html) { console.error('INJECT FAILED'); process.exit(1); }
-fs.writeFileSync('public/qa_redesign.html', out);
+fs.writeFileSync('public/qa_redesign.html', out); // локальный тест; перед деплоем public/qa_*.html удаляются (в git не хранятся)
 console.log('qa_redesign.html written, bytes:', out.length);
