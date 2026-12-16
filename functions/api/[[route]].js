@@ -172,9 +172,10 @@ export async function onRequest({ request, env, params, waitUntil }) {
         const ck = `search:${q.toLowerCase()}`;
         let items = await db.cacheGet(env, ck);
         if (!items) items = await runSearchPipeline(env, q);
-        await db.cachePut(env, ck, items, TTL.search);
-        await db.bumpSearch(env, uid);
-        await db.pushHistory(env, uid, 'search', q.toLowerCase(), { q });
+        const wU = globalThis.__wU || ((p) => {});
+        wU(db.cachePut(env, ck, items, TTL.search).catch(() => {}));
+        wU(db.bumpSearch(env, uid).catch(() => {}));
+        wU(db.pushHistory(env, uid, 'search', q.toLowerCase(), { q }).catch(() => {}));
         return json({ items, quota: { used: used + 1, limit: pro ? null : FREE_SEARCH_LIMIT }, pro });
       }
       case 'link': {
@@ -579,7 +580,14 @@ async function runSearchPipeline(env, raw, limit = 24) {
     return [];
   }
   const vs = variants(raw).slice(0, 4);
-  const results = await Promise.all(vs.map(v => searchAll(env, v, { limit: 14, perSource: 10 }).catch(() => [])));
+  // скорость: первый (оригинальный) запрос гоняем с ранним выходом; если он дал достаточно — остальные варианты не нужны
+  const first = await searchAll(env, vs[0], { limit: 14, perSource: 10, early: true }).catch(() => []);
+  const strong = first.length >= 10 || (first.length >= 5 && (first[0]?._s ?? 0) >= .55);
+  let results = [first];
+  if (!strong) {
+    const rest = await Promise.all(vs.slice(1).map(v => searchAll(env, v, { limit: 14, perSource: 10, early: true }).catch(() => [])));
+    results = results.concat(rest);
+  }
   const flat = results.flat();
   const byKey = new Map();
   for (const it of flat) {
@@ -593,13 +601,14 @@ async function runSearchPipeline(env, raw, limit = 24) {
   const qn = normalize(raw);
   for (const it of uniq) it._s = scoreCandidate(qn, it);
   uniq.sort((a, b) => b._s - a._s);
-  // persist stream hints BEFORE sanitizing (proxy reads them later)
+  // persist stream hints BEFORE sanitizing (proxy reads them later) — фоном, не тормозим ответ
+  const wU = globalThis.__wU || ((p) => {});
   for (const it of uniq) {
     try {
-      if (it.streamHint) await db.cachePut(env, `hint:${it.id}`, { hint: it.streamHint }, TTL.search);
+      if (it.streamHint) wU(db.cachePut(env, `hint:${it.id}`, { hint: it.streamHint }, TTL.search).catch(() => {}));
       else if (it.id.startsWith('ia_')) {
         const rest = it.id.slice(3), cut = rest.indexOf('_');
-        await db.cachePut(env, `hint:${it.id}`, { ia: [rest.slice(0, cut), rest.slice(cut + 1)] }, TTL.search);
+        wU(db.cachePut(env, `hint:${it.id}`, { ia: [rest.slice(0, cut), rest.slice(cut + 1)] }, TTL.search).catch(() => {}));
       }
     } catch {}
   }

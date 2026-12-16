@@ -128,22 +128,56 @@ function noteResult(id, ok) {
   } else if (breaker[id]) { breaker[id].fails = 0; }
 }
 
-export async function searchAll(env, query, { limit = 24, perSource = 12, timeout = 3200, specific } = {}) {
-  const tasks = REGISTRY.filter(s => sourceAvailable(s.id)).map(async s => {
-    try {
-      const items = specific?.[s.id] ? await specific[s.id](s) : await s.search(env, query, perSource);
-      noteResult(s.id, true);
-      return items.map(x => ({ ...x, _w: s.weight, _src: s.id }));
-    } catch { noteResult(s.id, false); return []; }
+// таймаут одного источника: без него медленный сайт валил весь поиск
+function withTimeout(promise, ms, id) {
+  return new Promise((resolve) => {
+    const t = setTimeout(() => { noteResult(id, false); resolve([]); }, ms);
+    Promise.resolve(promise).then(
+      (v) => { clearTimeout(t); noteResult(id, true); resolve(v); },
+      () => { clearTimeout(t); noteResult(id, false); resolve([]); }
+    );
   });
-  const settled = await Promise.allSettled(tasks);
-  const all = [];
-  for (const r of settled) if (r.status === 'fulfilled') all.push(...r.value);
+}
+
+// слияние+ранжирование без изменений
+function finishSearch(all, query, limit) {
   const qn = normalize(query);
   for (const it of all) it._score = scoreCandidate(qn, it) * (it._w ?? 1);
   const merged = mergeDedupe(all);
   merged.sort((x, y) => y._score - x._score || (y.plays || 0) - (x.plays || 0));
   return merged.slice(0, limit);
+}
+
+export async function searchAll(env, query, { limit = 24, perSource = 12, timeout = 2200, specific, early = false } = {}) {
+  const sources = REGISTRY.filter(s => sourceAvailable(s.id));
+  const t0 = Date.now();
+  const tasks = sources.map(s => withTimeout(
+    (async () => {
+      const items = specific?.[s.id] ? await specific[s.id](s) : await s.search(env, query, perSource);
+      return items.map(x => ({ ...x, _w: s.weight, _src: s.id }));
+    })(), timeout, s.id
+  ));
+  if (!early) {
+    const settled = await Promise.allSettled(tasks);
+    const all = [];
+    for (const r of settled) if (r.status === 'fulfilled') all.push(...r.value);
+    return finishSearch(all, query, limit);
+  }
+  // ранний выход: не ждём медленные источники, если быстрые уже дали достаточно
+  const EARLY_MIN = Math.min(8, limit);      // сколько айтемов считать достаточным
+  const EARLY_AFTER = 1300;                  // мс, после которых разрешён ранний выход
+  const HARD_STOP = 3000;                    // жёсткий предел ожидания
+  let acc = [], done = 0, finished = false;
+  return new Promise((resolve) => {
+    const finish = () => { if (!finished) { finished = true; resolve(finishSearch(acc, query, limit)); } };
+    tasks.forEach((p, i) => p.then(v => {
+      if (finished) return;
+      acc = acc.concat(v); done++;
+      const el = Date.now() - t0;
+      if (done === tasks.length || (el >= EARLY_AFTER && acc.length >= EARLY_MIN)) finish();
+    }).catch(() => { done++; if (done === tasks.length) finish(); }));
+    setTimeout(finish, HARD_STOP);
+  });
 }
 
 // resolve a playable stream for a unified track id (fallback chain handled by caller)
