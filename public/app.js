@@ -291,7 +291,7 @@
         if (op === 'down' && i < adChartItems.length - 1) { [adChartItems[i + 1], adChartItems[i]] = [adChartItems[i], adChartItems[i + 1]]; }
         if (op === 'hide') adChartItems[i].hidden = !adChartItems[i].hidden;
         if (op === 'del') adChartItems.splice(i, 1);
-        adChartDirty = true; haptic('light'); renderAdCharts();
+        adChartDirty = true; haptic('light'); renderAdCharts(); updateAdChartStatus();
       });
     });
   }
