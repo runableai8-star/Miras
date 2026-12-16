@@ -423,6 +423,17 @@
     el.appendChild(coverEl(t));
     const info = document.createElement('div'); info.className = 'tinfo';
     info.innerHTML = `<p class="ttitle">${esc(t.title)}</p><p class="tartist">${esc(t.artist)}</p>`;
+    if (opts.chartIdx != null) {
+      const rank = document.createElement('span'); rank.className = 'crank';
+      rank.textContent = String(opts.chartIdx + 1);
+      el.insertBefore(rank, el.firstChild);
+      const cm = t.chartMeta || {};
+      if (cm.delta && cm.delta !== 'same') {
+        const b = document.createElement('span'); b.className = 'cdelta ' + cm.delta;
+        b.textContent = cm.delta === 'new' ? 'NEW' : cm.delta === 'up' ? '↑' + (cm.move || '') : '↓' + (cm.move || '');
+        el.appendChild(b);
+      }
+    }
     el.appendChild(info);
     if (t.unavailable) { el.classList.add('unavail'); const b = document.createElement('span'); b.className = 'badge30'; b.textContent = 'недоступен'; el.appendChild(b); }
     else if (t.preview30) { const b = document.createElement('span'); b.className = 'badge30'; b.textContent = '30 сек'; el.appendChild(b); }
@@ -802,13 +813,25 @@
     document.querySelectorAll('[data-chart]').forEach(x => x.classList.toggle('active', x === b));
     loadCharts(b.dataset.chart); haptic('light');
   }));
-  async function loadCharts(tab) {
+  async function loadCharts(tab, cc) {
     const list = $('chartsList');
     list.innerHTML = '<div class="skel"></div>'.repeat(4);
+    $('countryRow').hidden = tab !== 'country';
+    $('chartsSrc').textContent = '';
     try {
-      const d = await api(`/charts?tab=${tab}`);
+      const d = await api(`/charts?tab=${tab}${tab === 'country' && cc ? `&country=${cc}` : ''}`);
       S.queue = d.items;
-      renderList(list, d.items.slice(0, 30));
+      const srcEl = $('chartsSrc');
+      const bits = [d.src || ''];
+      if (d.meta?.viral) bits.push('публичного TikTok-чарта нет — реальные тренды Мирай');
+      if (d.meta?.slotText) bits.push('снапшот ' + d.meta.slotText);
+      if (d.meta?.degraded) bits.push('внешний чарт временно недоступен, показан резервный');
+      srcEl.textContent = bits.filter(Boolean).join(' · ');
+      const paint = (arr) => renderList(list, arr, { chartIdx: null });
+      paint(d.items.slice(0, 30).map((t, i) => (t.chartMeta ? t : t)));
+      // renderList без индексов не даёт позицию — рисуем вручную
+      list.innerHTML = '';
+      d.items.slice(0, 30).forEach((t, i) => list.appendChild(trackRow(t, i, { chartIdx: i })));
       // windowed append (up to 100)
       let shown = 30;
       list.onscroll = null;
@@ -816,11 +839,16 @@
       view.onscroll = safe(() => {
         if (shown >= d.items.length) return;
         if (view.scrollTop + view.clientHeight > view.scrollHeight - 400) {
-          renderList(list, d.items.slice(0, shown + 24)); shown += 24;
+          d.items.slice(0, shown + 24).forEach((t, i) => list.appendChild(trackRow(t, i, { chartIdx: i })));
+          shown += 24;
         }
       });
     } catch { list.innerHTML = '<p class="hint">Не загрузилось, попробуй ещё раз</p>'; }
   }
+  document.querySelectorAll('[data-cc]').forEach(b => b.onclick = safe(() => {
+    document.querySelectorAll('[data-cc]').forEach(x => x.classList.toggle('active', x === b));
+    loadCharts('country', b.dataset.cc); haptic('light');
+  }));
 
   // ── search ──
   // ── мгновенный старт: сигнатура жеста + метрики + страж переподбора потока ──

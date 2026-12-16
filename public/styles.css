@@ -861,3 +861,13 @@ html[data-glass="liquid"] .glass::before { background: radial-gradient(120% 60% 
 .orb-pulse { position:absolute; inset:-14px; border-radius:50%; border:1.5px solid rgba(125,211,252,.55); animation:orbPulse 2.4s var(--spring-soft,ease) infinite; pointer-events:none; }
 @keyframes orbPulse { 0% { transform:scale(.75); opacity:.9; } 70% { transform:scale(1.35); opacity:0; } 100% { opacity:0; } }
 @media (prefers-reduced-motion: reduce) { .orb-pulse { animation:none; opacity:.5; } }
+
+/* M9 chart rows */
+.trow { position:relative; }
+.crank { position:absolute; left:10px; top:50%; transform:translateY(-50%); width:26px; text-align:center; font-family:'Unbounded'; font-weight:700; font-size:13px; color:rgba(125,211,252,.85); }
+.trow .tinfo { padding-left:8px; }
+.cdelta { position:absolute; right:44px; top:8px; font-size:10px; font-weight:700; padding:2px 5px; border-radius:7px; }
+.cdelta.up { color:#7DD3FC; }
+.cdelta.down { color:rgba(255,255,255,.55); }
+.cdelta.new { color:#02040A; background:#7DD3FC; }
+.trow { padding-left:30px; }
