@@ -606,13 +606,13 @@ a { color: inherit; }
   #screenHome .homesub { font-size: 13.5px; color: var(--ink3); margin-top: 10px; letter-spacing: .04em; }
   .homechips { display: flex; justify-content: center; gap: 10px; margin-top: 22px; }
   .bento { padding: 26px max(44px, calc(50% - 590px)) 0; display: grid; grid-template-columns: 1.05fr 1fr; gap: 22px; align-items: start; }
-  .bhero { grid-column: 1; min-height: 236px; }
+  .bhero { grid-column: 1; grid-row: 1 / span 3; min-height: 380px; align-self: stretch; }
   .bmood { grid-column: 2; min-height: 132px; }
   .funcrow { grid-column: 2; grid-template-columns: repeat(4, 1fr); }
   .bday { grid-column: 2; }
-  .rowhead { grid-column: 2; }
-  .controw { grid-column: 2; margin: 0; padding: 0; }
-  .bcontinue { grid-column: 2; }
+  .rowhead { grid-column: 1 / -1; padding-top: 10px; }
+  .bcontinue { grid-column: 1 / -1; }
+  .controw { margin: 0 -22px; padding: 0 22px; }
   #homeScroll > .bento { flex: none; }
   .desk-hero { grid-column: 1 / -1; text-align: center; display: block; }
   .desk-hero .searchpill { margin: 0 auto; width: min(620px, 90%); }

@@ -574,6 +574,7 @@
         $('lcTitle').textContent = last.title; $('lcArtist').textContent = last.artist;
         $('cardContinue').dataset.track = last.id;
         S.lastTrack = last;
+        const cc = $('cardContinue'); if (cc && cc.id) cc.hidden = true; // строка уже показывает трек — карточка дублирует
         warmTrack(last); // поток прогрет заранее — «Продолжить» стартует мгновенно
         S.lastPos = await api(`/progress-get?id=${encodeURIComponent(last.id)}`).catch(() => ({ sec: 0 }));
       } else $('cardContinue')?.classList.add('dim');
@@ -610,7 +611,6 @@
       case 'mystats': case 'history': openHistoryList(); break;
       case 'pls': openPlaylists(); break;
       case 'offline': openSub('scrOffline'); renderOffline(); break;
-      case 'effects': openGallery(); break;
       case 'admin': openAdmin(); break;
     }
   }
@@ -2011,68 +2011,6 @@
   $('lyrRetry').onclick = () => { if (S.cur) { haptic('light'); loadLyrics(S.cur, true); } };
   $('tPeek').onclick = () => { $('trackSnap').scrollTo({ left: $('trackSnap').clientWidth, behavior: 'smooth' }); haptic('light'); };
 
-  // ── effects gallery ──
-  let galLockTimer = 0;
-  async function openGallery() {
-    openSub('scrEffects');
-    const wrap = $('galWrap'), dots = $('galDots');
-    wrap.innerHTML = ''; dots.innerHTML = '';
-    const list = FXE.EFFECT_LIST;
-    list.forEach((e, i) => {
-      const locked = !e.free && !S.pro;
-      const card = document.createElement('div');
-      card.className = 'galcard glass';
-      card.dataset.fx = e.id;
-      card.innerHTML = `<canvas></canvas>${locked ? '<span class="lockchip">PRO</span>' : ''}
-        <div class="galinfo"><h3>${esc(e.name)}</h3><p>${esc(e.desc || '')}</p>
-        <button class="btn-primary galapply">${(S.settings.effect || 'aurora') === e.id ? 'Выбрано' : 'Применить'}</button></div>`;
-      wrap.appendChild(card);
-      const dot = document.createElement('i'); dot.className = i === 0 ? 'on' : ''; dots.appendChild(dot);
-      const canvas = card.querySelector('canvas');
-      FXE.engine.renderFrameInto(canvas, e.id);
-      card.querySelector('.galapply').onclick = safe(() => {
-        if (locked && !card.dataset.unlocked) {
-          card.dataset.unlocked = '1';
-          card.querySelector('.lockchip')?.remove();
-          FXE.engine.setEffect(e.id, S.settings.effParams);
-          FXE.engine.previewOn(canvas, e.id);
-          toast('Пробуешь 10 секунд');
-          clearTimeout(galLockTimer);
-          galLockTimer = setTimeout(() => {
-            card.querySelector('.galinfo')?.insertAdjacentHTML('beforeend', '');
-            FXE.engine.previewOff(); FXE.engine.setEffect(S.settings.effect || 'aurora');
-            toast('Это Pro, оформить можно ниже в профиле');
-          }, 10000);
-          return;
-        }
-        S.settings.effect = e.id;
-        FXE.engine.previewOff();
-        FXE.engine.setEffect(e.id, S.settings.effParams);
-        saveSettingsDebounced();
-        wrap.querySelectorAll('.galapply').forEach(x => x.textContent = 'Применить');
-        card.querySelector('.galapply').textContent = 'Выбрано';
-        const cur = $('effCur'); if (cur) cur.textContent = e.name;
-        haptic('medium');
-      });
-    });
-    // live preview only for centered card
-    const io = new IntersectionObserver((ents) => {
-      for (const en of ents) {
-        const card = en.target;
-        if (en.intersectionRatio > .6) {
-          const id = card.dataset.fx;
-          if (!(!S.pro && !FXE.META[id]?.free)) { FXE.engine.previewOn(card.querySelector('canvas'), id); }
-        } else if (FXE.engine.previewCanvas === card.querySelector('canvas')) FXE.engine.previewOff();
-        const idx = list.findIndex(e => e.id === card.dataset.fx);
-        dots.querySelectorAll('i').forEach((d, di) => d.classList.toggle('on', di === idx));
-      }
-    }, { root: wrap, threshold: [.3, .6] });
-    wrap.querySelectorAll('.galcard').forEach(c => io.observe(c));
-    // scroll to current
-    const curIdx = list.findIndex(e => e.id === (S.settings.effect || 'aurora'));
-    if (curIdx > 0) requestAnimationFrame(() => wrap.children[curIdx]?.scrollIntoView({ block: 'center' }));
-  }
-
   // ── offline ──
   const OFFCACHE = 'miras-offline-v1';
   async function loadOfflineIndex() {
@@ -2599,11 +2537,6 @@
       $('modBtn').hidden = false;
       const card = document.querySelector('[data-go="admin"]');
       if (card) card.hidden = false;
-    }
-    // effects mini live preview
-    const mini = soft('effMini');
-    if (mini && FXE?.engine.renderFrameInto) {
-      try { FXE.engine.renderFrameInto(mini, S.settings.effect || 'aurora'); } catch {}
     }
   }
   async function buy(plan) {
