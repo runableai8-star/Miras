@@ -85,9 +85,11 @@
     tNote._t = setTimeout(() => { el.hidden = true; }, 3200);
   }
   function haptic(kind) { if (S.settings.haptics === false) return; try { tg?.HapticFeedback?.impactOccurred(kind || 'light'); } catch {} }
+  let guestSess = localStorage.getItem('m_gsess') || '';
   async function api(path, opts = {}) {
     const headers = {};
     if (tg && tg.initData) headers['X-Init-Data'] = tg.initData;
+    else if (guestSess) headers['X-Guest-Sess'] = guestSess;
     if (opts.body) headers['Content-Type'] = 'application/json';
     const r = await fetch('/api' + path, { method: opts.method || 'GET', headers, body: opts.body ? JSON.stringify(opts.body) : undefined, signal: opts.signal });
     const j = await r.json().catch(() => ({ error: { code: r.status, msg: 'Сеть недоступна' } }));
@@ -228,7 +230,9 @@
   }
   function renderMods(mods) {
     const w = $('adMods'); w.innerHTML = '';
-    (mods || []).forEach(m => {
+    (mods || []).forEach(m0 => {
+      const m = typeof m0 === 'string' ? m0 : String(m0?.uid ?? m0?.name ?? '');
+      if (!m) return;
       const b = document.createElement('button');
       b.className = 'chipbtn active';
       b.textContent = `${m} ✕`;
@@ -240,6 +244,139 @@
     });
     if (!(mods || []).length) w.innerHTML = '<p class="tartist" style="margin:0">Пока только основатель</p>';
   }
+
+  // ── Модерация: чарты / обои / журнал ──
+  let adChartTab = 'ru', adChartItems = null, adWallsArr = null, adWallsDirty = false, adChartSearchT = 0;
+  function chartRowHtml(it, i, n) {
+    return `<div class="adchrow" data-i="${i}">
+      <img class="adcov" src="${esc(it.cover || '')}" alt="" onerror="this.style.visibility='hidden'">
+      <div class="adfields">
+        <input class="glass-input adT" value="${esc(it.title || '')}" maxlength="80" placeholder="Название">
+        <input class="glass-input adA" value="${esc(it.artist || '')}" maxlength="60" placeholder="Исполнитель">
+      </div>
+      <div class="adbtns">
+        <button class="adbtn" data-op="up" ${i === 0 ? 'disabled' : ''} aria-label="Вверх">↑</button>
+        <button class="adbtn" data-op="down" ${i === n - 1 ? 'disabled' : ''} aria-label="Вниз">↓</button>
+        <button class="adbtn ${it.hidden ? 'off' : ''}" data-op="hide" aria-label="Скрыть">${it.hidden ? '◌' : '👁'}</button>
+        <button class="adbtn danger" data-op="del" aria-label="Удалить">✕</button>
+      </div>
+    </div>`;
+  }
+  function renderAdCharts() {
+    const box = $('adChartList');
+    if (!adChartItems) { box.innerHTML = '<p class="tartist" style="margin:0;padding:6px 0">Загрузка…</p>'; return; }
+    if (!adChartItems.length) { box.innerHTML = '<p class="tartist" style="margin:0;padding:6px 0">Пусто — опубликуется живой чарт</p>'; return; }
+    box.innerHTML = adChartItems.map((it, i) => chartRowHtml(it, i, adChartItems.length)).join('');
+    box.querySelectorAll('.adchrow').forEach(row => {
+      const i = +row.dataset.i;
+      row.querySelector('.adT').oninput = (e) => { adChartItems[i].title = e.target.value; };
+      row.querySelector('.adA').oninput = (e) => { adChartItems[i].artist = e.target.value; };
+      row.querySelectorAll('.adbtn').forEach(b => b.onclick = () => {
+        const op = b.dataset.op;
+        if (op === 'up' && i > 0) { [adChartItems[i - 1], adChartItems[i]] = [adChartItems[i], adChartItems[i - 1]]; }
+        if (op === 'down' && i < adChartItems.length - 1) { [adChartItems[i + 1], adChartItems[i]] = [adChartItems[i], adChartItems[i + 1]]; }
+        if (op === 'hide') adChartItems[i].hidden = !adChartItems[i].hidden;
+        if (op === 'del') adChartItems.splice(i, 1);
+        haptic('light'); renderAdCharts();
+      });
+    });
+  }
+  async function loadAdCharts() {
+    adChartItems = null; renderAdCharts();
+    try {
+      const d = await api(`/admin/charts?tab=${adChartTab}`);
+      adChartItems = d.items || [];
+    } catch (e) { toast(e.message || 'Ошибка чартов'); adChartItems = []; }
+    renderAdCharts();
+  }
+  function bindAdminCharts() {
+    $('adChartTabs').querySelectorAll('.chipbtn').forEach(b => b.onclick = () => {
+      $('adChartTabs').querySelectorAll('.chipbtn').forEach(x => x.classList.remove('active'));
+      b.classList.add('active'); adChartTab = b.dataset.ctab; loadAdCharts(); haptic('light');
+    });
+    $('adChartReload').onclick = () => { loadAdCharts(); haptic('light'); };
+    $('adChartPublish').onclick = async () => {
+      if (!adChartItems) return;
+      const btn = $('adChartPublish'); btn.disabled = true; btn.textContent = 'Публикую…';
+      try {
+        await api('/admin/charts', { method: 'POST', body: JSON.stringify({ tab: adChartTab, items: adChartItems, publish: true }) });
+        toast('Опубликовано — пользователи увидят в течение минуты'); haptic('success');
+        await loadAdCharts();
+      } catch (e) { toast(e.message || 'Не опубликовалось'); }
+      btn.disabled = false; btn.textContent = 'Опубликовать';
+    };
+    $('adChartRevert').onclick = async () => {
+      if (!confirm('Вернуть живой чарт (убрать редакторскую версию)?')) return;
+      try { await api(`/admin/charts?tab=${adChartTab}`, { method: 'DELETE' }); toast('Живой чарт возвращён'); loadAdCharts(); } catch (e) { toast(e.message || 'Ошибка'); }
+    };
+  }
+  function renderAdWalls() {
+    const box = $('adWalls');
+    if (!adWallsArr) { box.innerHTML = '<p class="tartist" style="margin:0">Загрузка…</p>'; return; }
+    box.innerHTML = adWallsArr.map((w0, i) => `<div class="adwall ${w0.def ? 'def' : ''}" data-i="${i}">
+      <img src="${esc(w0.src || '')}" alt="" onerror="this.style.opacity=.2">
+      <div class="adwallbtns">
+        <button class="adbtn ${w0.def ? 'def' : ''}" data-op="def" aria-label="По умолчанию">${w0.def ? '★' : '☆'}</button>
+        <button class="adbtn" data-op="up" ${i === 0 ? 'disabled' : ''} aria-label="Вверх">↑</button>
+        <button class="adbtn" data-op="down" ${i === adWallsArr.length - 1 ? 'disabled' : ''} aria-label="Вниз">↓</button>
+        <button class="adbtn danger" data-op="del" aria-label="Удалить">✕</button>
+      </div>
+      <input class="glass-input adW" value="${esc(w0.name || '')}" maxlength="24" placeholder="Название">
+    </div>`).join('');
+    box.querySelectorAll('.adwall').forEach(el => {
+      const i = +el.dataset.i;
+      el.querySelector('.adW').oninput = (e) => { adWallsArr[i].name = e.target.value; adWallsDirty = true; };
+      el.querySelectorAll('.adbtn').forEach(b => b.onclick = () => {
+        const op = b.dataset.op;
+        if (op === 'def') { adWallsArr.forEach(w0 => w0.def = false); adWallsArr[i].def = true; }
+        if (op === 'up' && i > 0) { [adWallsArr[i - 1], adWallsArr[i]] = [adWallsArr[i], adWallsArr[i - 1]]; }
+        if (op === 'down' && i < adWallsArr.length - 1) { [adWallsArr[i + 1], adWallsArr[i]] = [adWallsArr[i], adWallsArr[i + 1]]; }
+        if (op === 'del') { if (!confirm('Удалить обои «' + (adWallsArr[i].name || '') + '»?')) return; adWallsArr.splice(i, 1); }
+        adWallsDirty = true; haptic('light'); renderAdWalls();
+      });
+    });
+  }
+  async function loadAdWalls() {
+    try { const d = await api('/admin/uiwalls'); adWallsArr = d.walls || []; } catch (e) { adWallsArr = []; }
+    renderAdWalls();
+  }
+  function bindAdminWalls() {
+    $('adWallAdd').onclick = () => $('adWallFile').click();
+    $('adWallFile').onchange = async (e) => {
+      const f = e.target.files?.[0]; if (!f) return;
+      if (!/^image\//.test(f.type)) { toast('Это не фото'); return; }
+      try {
+        const bmp = await createImageBitmap(f);
+        const MAX = 900; const k = Math.min(1, MAX / Math.max(bmp.width, bmp.height));
+        const c = document.createElement('canvas');
+        c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+        c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+        const dataUrl = c.toDataURL('image/jpeg', 0.72);
+        if (dataUrl.length > 420000) { toast('Фото слишком тяжёлое, возьми поменьше'); return; }
+        adWallsArr.push({ id: 'w' + Date.now().toString(36), name: 'Обои', src: dataUrl, def: !adWallsArr.length });
+        adWallsDirty = true; renderAdWalls(); toast('Добавлено — не забудь «Опубликовать»');
+      } catch { toast('Не удалось прочитать фото'); }
+      e.target.value = '';
+    };
+    $('adWallResetDef').onclick = () => { adWallsArr?.forEach(w0 => w0.def = false); adWallsDirty = true; renderAdWalls(); };
+    $('adWallPublish').onclick = async () => {
+      if (!adWallsArr) return;
+      const btn = $('adWallPublish'); btn.disabled = true;
+      try {
+        await api('/admin/uiwalls', { method: 'POST', body: JSON.stringify({ walls: adWallsArr }) });
+        S._uiWalls = null; toast('Обои опубликованы'); haptic('success');
+      } catch (e) { toast(e.message || 'Ошибка публикации'); }
+      btn.disabled = false;
+    };
+  }
+  async function loadAdLog() {
+    const box = $('adModLog');
+    try {
+      const d = await api('/admin/modlog');
+      box.innerHTML = (d.log || []).map(x => `<div style="padding:7px 0;border-bottom:1px solid rgba(255,255,255,.05)"><span style="font-size:11.5px;color:var(--ink3);font-variant-numeric:tabular-nums">${new Date(x.t).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</span> <span style="font-size:13px">${esc(x.text)}</span></div>`).join('') || '<p class="tartist" style="margin:0">Пока пусто</p>';
+    } catch { box.innerHTML = '<p class="tartist" style="margin:0">Нет доступа</p>'; }
+  }
+
   async function openAdmin() {
     openSub('scrAdmin');
     try {
@@ -275,6 +412,8 @@
       if (!(ov.top || []).length) tl.innerHTML = '<p class="tartist" style="margin:0">Пока пусто</p>';
       renderMods(mods.mods);
       loadAdminUsers('');
+      bindAdminCharts(); bindAdminWalls();
+      loadAdCharts(); loadAdWalls(); loadAdLog();
     } catch (e) { toast(e.message || 'Нет доступа'); }
   }
   async function loadAdminUsers(q) {
@@ -285,13 +424,17 @@
       (d.users || []).forEach(u => {
         const el = document.createElement('div');
         el.className = 'auser glass';
-        const nick = u.nickname || u.tg_name || u.id;
-        const until = u.pro_until && u.pro_until > Date.now() ? new Date(u.pro_until).toLocaleDateString('ru-RU') : '';
+        const uid0 = u.id || u.uid || '';
+        const nick = u.nickname || u.nick || u.tg_name || uid0;
+        const untilMs = typeof u.pro_until === 'number' ? u.pro_until * 1000 : Date.parse(u.pro_until || '');
+        const until = untilMs && untilMs > Date.now() ? new Date(untilMs).toLocaleDateString('ru-RU') : '';
+        const createdMs = typeof u.created === 'number' ? u.created * 1000 : Date.parse(u.created || '');
+        const createdStr = createdMs ? new Date(createdMs).toLocaleDateString('ru-RU') : '';
         el.innerHTML = `<div class="au-top"><b>${esc(nick)}</b>
             <span class="pbadge ${u.pro ? '' : 'off'}">${u.pro ? 'PRO' : 'FREE'}</span>
-            <span class="auid">${u.id}</span>
+            <span class="auid">${uid0}</span>
             ${until ? `<span class="aupt">до ${until}</span>` : ''}</div>
-          <div class="au-stats"><span>▶ ${u.plays || 0}</span><span>поиск ${u.searches || 0}/день</span><span>♥ ${u.favs || 0}</span><span>с ${new Date(u.created * 1000).toLocaleDateString('ru-RU')}</span></div>
+          <div class="au-stats"><span>▶ ${u.plays || 0}</span><span>поиск ${u.searches || 0}/день</span><span>♥ ${u.favs || 0}</span>${createdStr ? `<span>с ${createdStr}</span>` : ''}</div>
           <div class="au-act">
             <button class="chipbtn" data-a="p30">Pro 30д</button>
             <button class="chipbtn" data-a="p365">Pro 365д</button>
@@ -330,8 +473,17 @@
   // ── boot ──
   async function boot() {
     try {
-      if (!tg?.initData) throw new Error('notg');
-      tg.ready(); tg.expand();
+      if (!tg?.initData) {
+        // веб-версия: гостевая сессия (тот же проект, тот же функционал)
+        S.webMode = true;
+        document.body.classList.add('webmode');
+        const g = await api('/guest-start', { method: 'POST', body: { s: guestSess } });
+        guestSess = g.sess;
+        localStorage.setItem('m_gsess', guestSess);
+        const otg = document.getElementById('openTg');
+        if (otg) otg.hidden = false;
+      }
+      tg?.ready?.(); tg?.expand?.();
       try { tg.disableVerticalSwipes?.(); } catch {}
       try { tg.requestFullscreen?.(); } catch {}
       try { tg.setHeaderColor('#000000'); tg.setBackgroundColor('#000000'); } catch {}
@@ -340,6 +492,7 @@
       S.pro = me.pro; S.owner = me.owner; S.mod = !!me.mod;
       S.freeLimit = me.free_limit; S.used = me.used_searches; S.offLimit = me.offline_limit || OFFLINE_LIMIT_FREE;
       S.settings = st.settings || {};
+      if (S.settings.effect) { delete S.settings.effect; delete S.settings.effParams; saveSettingsDebounced(); } // fx-фоны по умолчанию выключены (галерея удалена)
       detectTier();
       applySettings();
       renderProfile();
@@ -357,7 +510,7 @@
       const l = $('loader'); l.classList.add('hide'); setTimeout(() => l.remove(), 400);
     } catch (e) {
       $('loader')?.remove();
-      document.body.innerHTML = `<div style="height:100vh;display:grid;place-items:center;color:#fff;font-family:sans-serif;text-align:center;padding:24px">Открой Miras из Telegram, кнопка в боте @MirasApp_bot</div>`;
+      document.body.innerHTML = `<div style="height:100vh;display:grid;place-items:center;color:#fff;font-family:sans-serif;text-align:center;padding:24px">Не удалось открыть Miras. Попробуй перезагрузить страницу или зайти через бота @MirasApp_bot</div>`;
       logErr('boot: ' + (e.message || e));
     }
   }
@@ -946,13 +1099,33 @@
     try { const h = searchHistory().filter(x => x !== q); h.unshift(q); localStorage.setItem('mSrh', JSON.stringify(h.slice(0, 10))); } catch {}
   }
   function renderSuggest() {
-    const box = $('suggestRow');
-    if (!box) return;
+    const box = $('suggestRow'), inp = $('searchInput');
+    if (!box || !inp) return;
     const h = searchHistory().slice(0, 6);
-    box.innerHTML = h.map(x => `<button class="sugchip glass" data-q="${esc(x)}">${esc(x)}</button>`).join('');
-    box.hidden = !h.length;
-    box.querySelectorAll('.sugchip').forEach(b => b.onclick = () => { $('searchInput').value = b.dataset.q; runSearch(); });
+    if (!h.length) { box.hidden = true; box.innerHTML = ''; return; }
+    box.innerHTML = `<div class="sughead"><span>Недавние запросы</span><button class="sugclear" id="sugClear">Очистить</button></div>`
+      + h.map(x => `<div class="sugrow"><button class="sugitem" data-q="${esc(x)}"><svg viewBox="0 0 24 24" width="14" height="14"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="m20 20-3.5-3.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span>${esc(x)}</span></button><button class="sugdel" data-q="${esc(x)}" aria-label="Удалить"><svg viewBox="0 0 24 24" width="13" height="13"><path d="M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button></div>`).join('');
+    box.hidden = false;
+    box.querySelector('#sugClear').onclick = (e) => { e.stopPropagation(); try { localStorage.removeItem('mSrh'); } catch {} renderSuggest(); haptic('light'); };
+    box.querySelectorAll('.sugitem').forEach(b => b.onclick = (e) => { e.stopPropagation(); inp.value = b.dataset.q; closeSuggest(); runSearch(); });
+    box.querySelectorAll('.sugdel').forEach(b => b.onclick = (e) => {
+      e.stopPropagation();
+      try { localStorage.setItem('mSrh', JSON.stringify(searchHistory().filter(x => x !== b.dataset.q))); } catch {}
+      renderSuggest(); haptic('light');
+    });
   }
+  function closeSuggest() { const box = $('suggestRow'); if (box) box.hidden = true; }
+  // открытие по фокусу/вводу, закрытие по Escape, клику вне и уходу со страницы
+  document.addEventListener('focusin', (e) => {
+    if (e.target && e.target.id === 'searchInput') { renderSuggest(); }
+    else if (!$('suggestRow')?.contains(e.target)) closeSuggest();
+  });
+  document.addEventListener('click', (e) => {
+    if (!$('searchWrap')?.contains(e.target)) closeSuggest();
+  });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeSuggest(); });
+  const _openSub0 = openSub;
+  openSub = function (id) { closeSuggest(); return _openSub0(id); };
   const MASCOT = (mood) => `<svg class="mascot ${mood || 'idle'}" viewBox="0 0 80 70" width="74" height="66"><path d="M40 5C40 5 20 30 20 45a20 20 0 0 0 40 0C60 30 40 5 40 5z" fill="rgba(125,211,252,.10)" stroke="#7DD3FC" stroke-width="1.75" stroke-linejoin="round"/><circle class="m-eye1" cx="33" cy="44" r="3" fill="#fff"/><circle class="m-eye2" cx="47" cy="44" r="3" fill="#fff"/><path class="m-arc" d="M12 52q28 12 56 0" stroke="rgba(190,210,255,.4)" stroke-width="1.4" fill="none" stroke-linecap="round"/></svg>`;
   async function runSearch() {
     const qRaw = $('searchInput').value.trim();
@@ -1731,13 +1904,13 @@
   function paintSeekUI(p, dur, t) {
     const fill = $('pProgFill'), dot = $('pProgDot');
     if (fill) fill.style.transform = `scaleX(${p})`;
-    if (dot) dot.style.transform = `translateX(${p * (S._barW || 1)}px) scale(var(--knobS,1))`;
+    if (dot) dot.style.transform = `translateX(${p * (S._barW || 1)}px) translateY(-50%) scale(var(--knobS,1))`;
     $('pCur').textContent = fmt(Math.min(t ?? 0, dur ?? 0));
     $('pDur').textContent = fmt(dur ?? 0);
     // зеркала на странице текста
     const lF = $('lProgFill'), lD = $('lProgDot');
     if (lF) lF.style.transform = `scaleX(${p})`;
-    if (lD) lD.style.transform = `translateX(${p * (S._lbarW || 1)}px)`;
+    if (lD) lD.style.transform = `translateX(${p * (S._lbarW || 1)}px) translateY(-50%)`;
     const lc = $('lCur'), ld = $('lDur');
     if (lc) lc.textContent = fmt(Math.min(t ?? 0, dur ?? 0));
     if (ld) ld.textContent = fmt(dur ?? 0);
@@ -1772,7 +1945,7 @@
     const bub = $('pScrub');
     if (!bub.hidden) { bub.textContent = fmt(p * (dur || 0)); bub.style.left = (p * S._barW) + 'px'; }
     $('pProgFill').style.transform = `scaleX(${p})`;
-    $('pProgDot').style.transform = `translateX(${p * (S._barW || 1)}px) scale(var(--knobS,1))`;
+    $('pProgDot').style.transform = `translateX(${p * (S._barW || 1)}px) translateY(-50%) scale(var(--knobS,1))`;
     updateDial(p, preview ? p * dur : t, dur);
     prog.classList.toggle('scrubbing', !!preview);
     if (dur) $('pDur').textContent = fmt(dur);
@@ -2163,6 +2336,16 @@
     const d = await wallDb();
     await new Promise((res) => { const q = d.transaction(WALL_STORE, 'readwrite').objectStore(WALL_STORE).delete('main'); q.onsuccess = res; q.onerror = res; });
   }
+  async function wallGetKey(key) {
+    try {
+      const d = await wallDb();
+      return await new Promise((res) => { const q = d.transaction(WALL_STORE, 'readonly').objectStore(WALL_STORE).get('st:' + key); q.onsuccess = () => res(q.result || null); q.onerror = () => res(null); });
+    } catch { return null; }
+  }
+  async function wallPutKey(key, dataUrl) {
+    const d = await wallDb();
+    await new Promise((res, rej) => { const q = d.transaction(WALL_STORE, 'readwrite').objectStore(WALL_STORE).put(dataUrl, 'st:' + key); q.onsuccess = res; q.onerror = () => rej(q.error); });
+  }
   function paintWall(dataUrl) {
     const img = $('wallImg'), box = $('wallpaper');
     if (!img) return;
@@ -2208,6 +2391,7 @@
   async function applyWall() {
     const w = S.settings.wall;
     wallClass(w);
+    if (w && w.startsWith('st:')) { paintWall(await wallGetKey(w.slice(3))); return; }
     if (w === 'photo') { paintWall(await wallGet()); return; }
     if (w === 'collage') {
       const c = await buildCollageWall();
@@ -2228,7 +2412,36 @@
     const wp = $('wallPhoto');
     if (wp.id) wp.classList.toggle('has', !!S._wallHasPhoto);
   }
-  function openWallSheet() { const sh = $('wallSheet'); syncWallTiles(); sh.hidden = false; requestAnimationFrame(() => sh.classList.add('open')); haptic('light'); }
+  S._uiWalls = null; S._uiWallsAt = 0;
+  async function uiWalls() {
+    if (S._uiWalls && Date.now() - S._uiWallsAt < 300000) return S._uiWalls;
+    try { S._uiWalls = await api('/ui'); S._uiWallsAt = Date.now(); } catch { S._uiWalls = { walls: [] }; }
+    return S._uiWalls;
+  }
+  async function renderUiWallTiles() {
+    const d = await uiWalls();
+    const box = $('wallTiles');
+    if (!box || !d.walls?.length) return;
+    box.querySelectorAll('.wtile[data-wall^="st:"]').forEach(b => b.remove());
+    const frag = document.createDocumentFragment();
+    d.walls.forEach((w0) => {
+      if (!w0.src) return;
+      const b = document.createElement('button');
+      b.className = 'wtile'; b.dataset.wall = 'st:' + w0.id;
+      b.innerHTML = `<span class="wprev"><img src="${esc(w0.src)}" alt=""></span><i>${esc(w0.name || 'Обои')}</i>`;
+      b.onclick = async () => {
+        haptic('medium');
+        try { await wallPutKey(w0.id, w0.src); } catch {}
+        S.settings.wall = 'st:' + w0.id; saveSettingsDebounced(); syncWallTiles();
+        paintWall(w0.src); wallClass(null);
+        closeWallSheet(); toast('Обои обновлены');
+      };
+      frag.appendChild(b);
+    });
+    box.insertBefore(frag, box.firstChild);
+    syncWallTiles();
+  }
+  function openWallSheet() { const sh = $('wallSheet'); syncWallTiles(); sh.hidden = false; requestAnimationFrame(() => sh.classList.add('open')); haptic('light'); renderUiWallTiles(); }
   function closeWallSheet() { const sh = $('wallSheet'); sh.classList.remove('open'); setTimeout(() => { sh.hidden = true; }, 220); }
   $('wallBtn').onclick = openWallSheet;
   $('wallBtnTop').onclick = openWallSheet;

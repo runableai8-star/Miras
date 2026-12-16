@@ -14,6 +14,14 @@ const json = (data, status = 200, headers = {}) => new Response(JSON.stringify(d
   status, headers: { 'Content-Type': 'application/json; charset=utf-8', ...headers },
 });
 const ru = (msg, code = 400) => json({ error: { code, msg } }, code);
+const isImgSrc = (v) => typeof v === 'string' && (v.startsWith('http://') || v.startsWith('https://') || v.startsWith('data:image/'));
+async function modLog(env, uid, text) {
+  try {
+    const log = (await db.kvGet(env, 'modlog')) || [];
+    log.unshift({ t: Date.now(), uid: String(uid).slice(0, 20), text: String(text).slice(0, 160) });
+    await db.kvSet(env, 'modlog', log.slice(0, 80));
+  } catch {}
+}
 
 function cors(req, extra = {}) {
   const o = req.headers.get('origin') || '';
@@ -32,6 +40,37 @@ function publicTrack(t) {
   if (!t) return t;
   const { streamHint, sid, _src, _w, _score, ia, ...rest } = t;
   return rest; // never expose internal source names or raw stream hints
+}
+
+// ── guest web-session helpers (HMAC на STREAM_SECRET; токен бота не участвует) ──
+function b64uFromBytes(buf) {
+  let bin = '';
+  const b = new Uint8Array(buf);
+  for (let i = 0; i < b.length; i++) bin += String.fromCharCode(b[i]);
+  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+function bytesFromB64u(str) {
+  const pad = str.replace(/-/g, '+').replace(/_/g, '/');
+  const bin = atob(pad + '='.repeat((4 - (pad.length % 4)) % 4));
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+async function guestHmac(env, payload) {
+  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode('guest::' + env.STREAM_SECRET), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  return b64uFromBytes(await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(payload)));
+}
+async function guestUidFromSess(env, sess) {
+  try {
+    const m = /^g\.([a-z0-9]{4,20})\.([A-Za-z0-9_-]+)$/.exec(String(sess || ''));
+    if (!m) return null;
+    const sig = await guestHmac(env, 'guest:' + m[1]);
+    // constant-time-ish compare
+    if (sig.length !== m[2].length) return null;
+    let diff = 0;
+    for (let i = 0; i < sig.length; i++) diff |= sig.charCodeAt(i) ^ m[2].charCodeAt(i);
+    return diff === 0 ? m[1] : null;
+  } catch { return null; }
 }
 
 export async function onRequest({ request, env, params, waitUntil }) {
@@ -95,8 +134,28 @@ export async function onRequest({ request, env, params, waitUntil }) {
       return json({ ok: true });
     }
 
+    if (route === 'guest-start' && method === 'POST') {
+      // веб-версия: выдать/подтвердить гостевую сессию (в Telegram не используется)
+      const body = await request.json().catch(() => ({}));
+      let uid = await guestUidFromSess(env, body?.s);
+      if (!uid) {
+        const rnd = new Uint8Array(9);
+        crypto.getRandomValues(rnd);
+        uid = 'g' + Array.from(rnd, b => b.toString(36).padStart(2, '0')).join('').slice(0, 14);
+      }
+      const sess = 'g.' + uid + '.' + (await guestHmac(env, 'guest:' + uid));
+      await db.kvPut(env, `guest:${uid}`, { at: Date.now(), ua: String(request.headers.get('user-agent') || '').slice(0, 120) }, 2592000);
+      return json({ ok: true, sess, uid, guest: true });
+    }
+
     const initData = request.headers.get('X-Init-Data') || url.searchParams.get('init') || '';
-    const user = await validateInitData(initData, env.OLD_BOT_TOKEN ? [env.BOT_TOKEN, env.OLD_BOT_TOKEN] : env.BOT_TOKEN);
+    let user = null;
+    if (initData) {
+      user = await validateInitData(initData, env.OLD_BOT_TOKEN ? [env.BOT_TOKEN, env.OLD_BOT_TOKEN] : env.BOT_TOKEN);
+    } else {
+      const gUid = await guestUidFromSess(env, request.headers.get('X-Guest-Sess'));
+      if (gUid) user = { id: gUid, username: '', first_name: 'Гость', guest: true };
+    }
     if (!user) return ru('Сессия недействительна, открой приложение заново', 401);
     const uid = String(user.id);
     const owner = String(uid) === OWNER(env);
@@ -230,6 +289,10 @@ export async function onRequest({ request, env, params, waitUntil }) {
         const country = (url.searchParams.get('country') || '').toLowerCase();
         const tab = ['tiktok', 'ru', 'world', 'new', 'country'].includes(tabRaw) ? tabRaw : 'tiktok';
         try {
+          const modOv = await db.kvGet(env, `chartsmod:${tab}`);
+          if (modOv && Array.isArray(modOv.items) && modOv.items.length) {
+            return json({ items: modOv.items.filter(x => !x.hidden).slice(0, 100), tab, src: modOv.src || 'Модерация Miras', meta: { source: 'Miras editorial', at: modOv.at } });
+          }
           if (tab === 'tiktok') {
             // честность: надёжного публичного TikTok-чарта нет → реальные данные Мирас, подписываем источник
             const seeded = await db.kvGet(env, 'trending:main');
@@ -257,7 +320,7 @@ export async function onRequest({ request, env, params, waitUntil }) {
       case 'track': {
         if (method !== 'GET') break;
         const id = url.searchParams.get('id');
-        if (!id || !( /^(au_|sc_|it_|dz_|vs_)[\w|.~%-]{1,180}$/i.test(id) || (id.startsWith('ia_') && id.length <= 200 && !/[<>"\\]/.test(id)) )) return ru('Трек не найден');
+        if (!id || !( /^(au_|sc_|it_|dz_|vs_|cu_)[\w|.~%-]{1,180}$/i.test(id) || (id.startsWith('ia_') && id.length <= 200 && !/[<>"\\]/.test(id)) )) return ru('Трек не найден');
         let t = await db.cacheGet(env, `track:${id}`);
         if (!t) {
           t = await resolveUnified(env, id);
@@ -383,7 +446,7 @@ export async function onRequest({ request, env, params, waitUntil }) {
         if (method !== 'POST') break;
         const body0 = await request.json().catch(() => ({}));
         const id0 = String(body0.id || '');
-        if (!id0 || !/^(au_|sc_|it_|dz_|ia_|vs_)[\w|.~%-]{1,180}$/i.test(id0)) return ru('Трек не найден');
+        if (!id0 || !/^(au_|sc_|it_|dz_|ia_|vs_|cu_)[\w|.~%-]{1,180}$/i.test(id0)) return ru('Трек не найден');
         let t0 = await db.cacheGet(env, `track:${id0}`);
         if (!t0) { t0 = await resolveUnified(env, id0).catch(() => null); if (t0) await db.cachePut(env, `track:${id0}`, t0, TTL.search); }
         if (!t0 || t0.unavailable) return ru('Полная версия недоступна для отправки');
@@ -554,6 +617,75 @@ export async function onRequest({ request, env, params, waitUntil }) {
           if (await botSend(env, row.id, `${text}\n\n— Miras`)) sent++;
         }
         return json({ ok: true, sent, total: (r.results || []).length });
+      }
+      case 'ui': {
+        if (method !== 'GET') break;
+        const walls = (await db.kvGet(env, 'ui:walls')) || [];
+        return json({ walls: walls.map(({ id, name, src, def }) => ({ id, name, src, def: !!def })) });
+      }
+      case 'admin/charts': {
+        if (!isMod) return ru('Нет доступа', 403);
+        const ctab = ['ru', 'world', 'new'].includes(url.searchParams.get('tab')) ? url.searchParams.get('tab') : 'ru';
+        if (method === 'GET') {
+          const ov = await db.kvGet(env, `chartsmod:${ctab}`);
+          if (ov && Array.isArray(ov.items)) return json({ items: ov.items, published: true, at: ov.at });
+          const draft = await db.kvGet(env, `chartsdraft:${ctab}`);
+          if (draft && Array.isArray(draft.items)) return json({ items: draft.items, published: false });
+          const live = await chartsV2(env, db, ctab, '').catch(() => null);
+          const items = (live?.items || []).slice(0, 50).map(t => ({ id: t.id, title: t.title || '', artist: t.artist || '', cover: t.cover || '', dur: t.dur || 0, hidden: false }));
+          return json({ items, published: false });
+        }
+        if (method === 'DELETE') {
+          await db.kvSet(env, `chartsmod:${ctab}`, null);
+          await modLog(env, uid, `Чарт «${ctab}»: возвращён живой источник`);
+          return json({ ok: true });
+        }
+        if (method !== 'POST') break;
+        const body = await request.json().catch(() => ({}));
+        if (!Array.isArray(body.items)) return ru('Нужен массив items');
+        const clean = [];
+        for (const t of body.items.slice(0, 100)) {
+          if (!t || typeof t !== 'object' || t.hidden) continue;
+          const it = {
+            id: String(t.id || '').slice(0, 60) || 'cu_' + Math.abs([...(String(t.url || '') + String(t.title || ''))].reduce((a, c) => (a * 31 + c.charCodeAt(0)) | 0, 7)).toString(36),
+            title: String(t.title || '').slice(0, 80), artist: String(t.artist || '').slice(0, 60),
+            cover: isImgSrc(String(t.cover || '')) ? String(t.cover).slice(0, 600000) : '',
+            dur: Math.max(0, Math.round(+t.dur || 0)) || 0, hidden: false,
+          };
+          if (it.id.startsWith('cu_') && t.url && /^https?:\/\//.test(String(t.url))) {
+            await db.kvSet(env, `cu:${it.id}`, { url: String(t.url).slice(0, 800), title: it.title, artist: it.artist, cover: it.cover, dur: it.dur });
+          }
+          clean.push(it);
+        }
+        if (!clean.length) return ru('Все треки скрыты или список пуст');
+        if (body.publish === false) {
+          await db.kvSet(env, `chartsdraft:${ctab}`, { items: clean, at: Date.now() });
+          return json({ ok: true, draft: true, count: clean.length });
+        }
+        await db.kvSet(env, `chartsmod:${ctab}`, { items: clean, src: 'Модерация Miras', at: Date.now() });
+        await db.kvSet(env, `chartsdraft:${ctab}`, null);
+        await modLog(env, uid, `Чарт «${ctab}» опубликован (${clean.length} треков)`);
+        return json({ ok: true, count: clean.length });
+      }
+      case 'admin/uiwalls': {
+        if (!isMod) return ru('Нет доступа', 403);
+        if (method === 'GET') return json({ walls: (await db.kvGet(env, 'ui:walls')) || [] });
+        if (method !== 'POST') break;
+        const body = await request.json().catch(() => ({}));
+        if (!Array.isArray(body.walls)) return ru('Нужен массив walls');
+        const walls = [];
+        for (const w0 of body.walls.slice(0, 12)) {
+          if (!w0 || typeof w0 !== 'object' || !isImgSrc(String(w0.src || ''))) continue;
+          if (!w0 || typeof w0 !== 'object' || !isImgSrc(String(w0.src || ''))) continue;
+          walls.push({ id: String(w0.id || 'w' + walls.length).slice(0, 24), name: String(w0.name || 'Обои').slice(0, 24), src: String(w0.src), def: !!w0.def });
+        }
+        await db.kvSet(env, 'ui:walls', walls);
+        await modLog(env, uid, `Стандартные обои обновлены (${walls.length})`);
+        return json({ ok: true, count: walls.length });
+      }
+      case 'admin/modlog': {
+        if (!isMod) return ru('Нет доступа', 403);
+        return json({ log: (await db.kvGet(env, 'modlog')) || [] });
       }
       case 'admin/mods': {
         if (!isMod) return ru('Нет доступа', 403);
@@ -827,6 +959,11 @@ async function resolveUnified(env, id) {
     }
     return { id, title, artist, dur: dur && dur < 45 ? dur : (dur || 30), cover, genre, plays: 0, full: false, preview30: false, unavailable: true };
   }
+  if (id.startsWith('cu_')) {
+    const m = await db.kvGet(env, `cu:${id}`);
+    if (!m) return null;
+    return { id, title: m.title || 'Трек', artist: m.artist || 'Miras', dur: m.dur || 0, cover: m.cover || '', plays: 0, full: true, preview30: false };
+  }
   if (id.startsWith('ia_')) {
     const rest = id.slice(3), cut = rest.indexOf('_');
     const ident = rest.slice(0, cut), file = rest.slice(cut + 1);
@@ -849,6 +986,16 @@ async function streamRoute(request, env, url) {
   let origin = null;
   if (id.startsWith('sc_')) return await scStream(env, id.slice(3), request, url.searchParams.get('q') || '', Number(url.searchParams.get('alt') || 0));
   if (id.startsWith('vs_')) return await vsbStream(request, env, id);
+  if (id.startsWith('cu_')) {
+    const m = await db.kvGet(env, `cu:${id}`);
+    if (!m || !m.url) return new Response('no origin', { status: 404 });
+    const upc = await fetch(m.url, { headers: range ? { Range: range } : {}, redirect: 'follow' });
+    const hc = new Headers();
+    for (const k of ['content-type', 'content-length', 'content-range', 'accept-ranges']) { const v = upc.headers.get(k); if (v) hc.set(k, v); }
+    if (!hc.has('accept-ranges')) hc.set('accept-ranges', 'bytes');
+    hc.set('Access-Control-Allow-Origin', '*'); hc.set('Cache-Control', 'no-store');
+    return new Response(upc.body, { status: upc.status, headers: hc });
+  }
   if (id.startsWith('au_')) {
     origin = `https://discoveryprovider.audius.co/v1/tracks/${encodeURIComponent(id.slice(3))}/stream?app_name=mirai`;
   } else if (id.startsWith('ia_')) {

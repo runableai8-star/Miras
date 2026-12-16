@@ -14,7 +14,7 @@
 <link rel="preload" href="/fonts/onest-600.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/onest-700.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/marck-script-cyr.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/styles.css?v=42">
+<link rel="stylesheet" href="/styles.css?v=44">
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <script>/* Service Worker отключён: кэшировал устаревший shell. public/sw.js — самоуничтожающийся стейбл. */</script>
 </head>
@@ -45,12 +45,14 @@
     </header>
 
     <main class="view" id="homeScroll">
-      <div class="searchpill glass" id="searchPill">
-        <div class="pillgrad" aria-hidden="true"></div>
-        <svg viewBox="0 0 24 24" class="ic" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="m20 20-3.5-3.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-        <div id="suggestRow" hidden></div>
-        <input id="searchInput" type="search" autocomplete="off" spellcheck="false" enterkeyhint="search" placeholder="Найти трек, артиста или настроение">
-        <button id="searchGo" class="pillgo"><span id="goIc">Найти</span></button>
+      <div class="searchwrap" id="searchWrap">
+        <div class="searchpill glass" id="searchPill">
+          <div class="pillgrad" aria-hidden="true"></div>
+          <svg viewBox="0 0 24 24" class="ic" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="m20 20-3.5-3.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+          <input id="searchInput" type="search" autocomplete="off" spellcheck="false" enterkeyhint="search" placeholder="Найти трек, артиста или настроение">
+          <button id="searchGo" class="pillgo"><span id="goIc">Найти</span></button>
+        </div>
+        <div id="suggestRow" class="suggestdrop" hidden></div>
       </div>
 
       <div class="bento" id="bento">
@@ -414,6 +416,37 @@
       <h2 class="h2">Пользователи</h2>
       <div style="padding:0 18px 8px"><input id="adSearch" class="glass-input" style="width:100%" placeholder="Поиск по нику, uid, имени"></div>
       <div class="list" id="adUsersList" style="padding-top:2px"></div>
+
+      <h2 class="h2">Чарты · редактор</h2>
+      <div class="pcard glass">
+        <div class="chips" id="adChartTabs" style="margin-bottom:10px">
+          <button class="chipbtn active" data-ctab="ru">Россия</button>
+          <button class="chipbtn" data-ctab="world">Мир</button>
+          <button class="chipbtn" data-ctab="new">Новинки</button>
+        </div>
+        <p class="bs" style="margin:0 0 8px;color:var(--ink3)">Порядок = позиции в чарте. Изменения видны пользователям после «Опубликовать».</p>
+        <div class="list" id="adChartList" style="padding:0"></div>
+        <div style="display:flex;gap:8px;margin-top:10px">
+          <button class="btn-ghost" id="adChartReload" style="flex:1">Обновить</button>
+          <button class="btn-ghost" id="adChartRevert" style="flex:1">Вернуть живой чарт</button>
+          <button class="btn-primary" id="adChartPublish" style="flex:1.4">Опубликовать</button>
+        </div>
+      </div>
+
+      <h2 class="h2">Стандартные обои</h2>
+      <div class="pcard glass">
+        <p class="bs" style="margin:0 0 10px;color:var(--ink3)">Появляются всем пользователям в выборе фона. Свой выбор и своё фото пользователей не затрагиваются.</p>
+        <div class="walltiles" id="adWalls" style="padding:0"></div>
+        <div style="display:flex;gap:8px;margin-top:12px;align-items:center">
+          <button class="btn-ghost" id="adWallAdd">＋ Загрузить фото</button>
+          <button class="btn-ghost" id="adWallResetDef">Сброс «по умолчанию»</button>
+          <button class="btn-primary" id="adWallPublish" style="margin-left:auto">Опубликовать</button>
+          <input type="file" id="adWallFile" accept="image/*" hidden>
+        </div>
+      </div>
+
+      <h2 class="h2">Журнал модерации</h2>
+      <div class="pcard glass"><div class="list" id="adModLog" style="padding:0"></div></div>
       <div style="height:20px"></div>
     </main>
   </section>
@@ -523,11 +556,11 @@
     </div>
   </div>
 
-  <nav class="island glass-real" id="island">
-    <button class="tabbtn ibtn active" data-tab="home" aria-label="Главная">
+  <nav class="island" id="island">
+    <button class="tabbtn ibtn-round glass-real active" data-tab="home" aria-label="Главная">
       <svg viewBox="0 0 24 24"><path d="M4 11.2 12 4l8 7.2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M6.5 10.5V19a1 1 0 0 0 1 1H10v-5h4v5h2.5a1 1 0 0 0 1-1v-8.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
     </button>
-    <button class="mini glass" id="islandMini" aria-label="Мини-плеер">
+    <button class="mini glass-real" id="islandMini" aria-label="Мини-плеер">
       <span class="miniava"><img id="miniImg" alt="" hidden></span>
       <span class="minitext"><b id="miniTitle">Miras</b><i id="miniArtist">музыка, которая рядом</i></span>
       <span class="miniplay" id="miniPlay">
@@ -535,16 +568,20 @@
         <svg class="pic pic-pause" viewBox="0 0 24 24"><rect class="pb1" x="7.4" y="5.6" width="3.6" height="12.8" rx="1.6" fill="#0a0a0c"/><rect class="pb2" x="13" y="5.6" width="3.6" height="12.8" rx="1.6" fill="#0a0a0c"/></svg>
       </span>
     </button>
-    <button class="tabbtn ibtn" data-tab="profile" aria-label="Профиль">
+    <button class="tabbtn ibtn-round glass-real" data-tab="profile" aria-label="Профиль">
       <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.6" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M5 20c.8-3.6 3.6-5.6 7-5.6s6.2 2 7 5.6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
     </button>
   </nav>
 
   <div id="toast" class="toast glass" hidden></div>
   <div id="loader" class="loader"><p class="introword">Miras</p></div>
+  <a id="openTg" class="opentg" href="https://t.me/MirasApps_bot" target="_blank" rel="noopener" hidden>
+    <svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor"><path d="M21.9 3.2 2.7 10.6c-1 .4-1 1.5.1 1.9l4.6 1.5 1.8 5.5c.3.8 1 .9 1.6.3l2.6-2.5 4.7 3.5c.7.5 1.6.1 1.8-.8l3.1-15.4c.2-1-.5-1.7-1.1-1.4zM8.3 13.7l9.2-5.9c.4-.2.8.3.4.6l-7.6 6.9-.3 3.3-1.7-4.9z"/></svg>
+    Открыть в Telegram
+  </a>
 </div>
-<script>window.__MV="33"</script>
+<script>window.__MV="34"</script>
 <script src="/fx/engine.js"></script>
-<script src="/app.js?v=54"></script>
+<script src="/app.js?v=56"></script>
 </body>
 </html>

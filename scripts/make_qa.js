@@ -28,6 +28,7 @@ setInterval(function () {
 window.__MV = "31";
 window.__errs = [];
 function qaShow() {
+  if (new URLSearchParams(location.search).has('clean')) return;
   var d = document.getElementById('qaerr');
   if (!d) { d = document.createElement('div'); d.id = 'qaerr'; d.style.cssText = 'position:fixed;top:2px;left:2px;z-index:99999;color:#ff9;font:11px monospace;max-width:92vw;white-space:pre-wrap;background:rgba(0,0,0,.6);padding:4px'; (document.documentElement || document.body).appendChild(d); }
   d.textContent = ('QA ' + window.__errs.join(' | ')).slice(0, 900);
@@ -60,6 +61,8 @@ window.fetch = function (url, opts) {
     var qs = (u.split('?')[1] || '');
     var ok = function (d) { return Promise.resolve(new Response(JSON.stringify(d), { status: 200, headers: { 'Content-Type': 'application/json' } })); };
     var lrc = { status: 'synced', lines: [[0,'Тихий город засыпает'],[12,'Фонари качает медленно'],[24,'Мы с тобой не спим — мы просто ждём'],[36,'Как этот свет в ночи'],[48,'Тихий город слышит нас'],[60,'Каждый шаг оставит след'],[72,'Между строк живёт ответ'],[84,'И он светит сквозь туман']] };
+    var GRAD1 = 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="300" height="212"><defs><radialGradient id="g" cx="20%" cy="15%" r="90%"><stop offset="0%" stop-color="#5a5a66"/><stop offset="55%" stop-color="#22222a"/><stop offset="100%" stop-color="#0c0c10"/></radialGradient></defs><rect width="300" height="212" fill="url(#g)"/></svg>');
+    var GRAD2 = 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="300" height="212"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#e8e8ee"/><stop offset="45%" stop-color="#77778a"/><stop offset="100%" stop-color="#101014"/></linearGradient></defs><rect width="300" height="212" fill="url(#g)"/></svg>');
     var M = {
       '/me': { user: { id: 8304189375, nickname: 'artem_test', name: 'Artem', first_name: 'Artem' }, has_avatar: false, has_tg_photo: false, pro: false, owner: false, mod: true, free_limit: 15, used_searches: 3, offline_limit: 15, stats: { played: 128, hours: 46, favs: 12 } },
       '/settings': { settings: {} },
@@ -78,8 +81,16 @@ window.fetch = function (url, opts) {
       '/search': { items: MT.slice(0, 5), took: 12 },
       '/admin/overview': { users: 128, newToday: 9, pro: 12, plays: 5400, hours: 902, searchesToday: 320, errors: 0, plays7: [0,1,2,3,4,5,6].map(function (i) { return { d: '2026-12-' + (27 + i), n: [12, 30, 22, 44, 38, 61, 47][i] }; }), top: MT.slice(0, 4).map(function (t, i) { return { title: t.title, artist: t.artist, plays: 400 - i * 60 }; }) },
       '/admin/mods': { mods: [ { uid: 8304189375, name: 'Artem' } ] },
-      '/admin/users': { users: [ { uid: 8304189375, name: 'Artem', nick: 'artem_test', pro: false, plays: 412 }, { uid: 5998789596, name: 'Матвей', nick: 'matvey', pro: true, plays: 900 } ] }
+      '/admin/users': { users: [ { id: 8304189375, nickname: 'artem_test', name: 'Artem', pro: false, plays: 412, searches: 7, favs: 12, created: 1797432000 }, { id: 5998789596, nickname: 'matvey', name: 'Матвей', pro: true, plays: 900, searches: 15, favs: 34, pro_until: 1831300800, created: 1797367800 } ] },
+      '/admin/charts': { items: MT.slice(0, 8).map(function (t, i) { return { id: t.id, title: t.title, artist: t.artist, cover: t.cover, dur: t.dur || 180, hidden: i === 7 }; }), published: false },
+      '/admin/uiwalls': { walls: [ { id: 'w1', name: 'Ночь', src: GRAD1, def: true }, { id: 'w2', name: 'Волна', src: GRAD2, def: false } ] },
+      '/admin/modlog': { log: [ { t: Date.now() - 3600000, uid: '8304189375', text: 'Чарт «ru» опубликован (8 треков)' }, { t: Date.now() - 7200000, uid: '8304189375', text: 'Стандартные обои обновлены (2)' } ] },
+      '/guest-start': { ok: true, sess: 'g.gtest1234.' + 'x'.repeat(43), uid: 'gtest1234', guest: true },
+      '/ui': { walls: [ { id: 'w1', name: 'Ночь', src: GRAD1, def: true }, { id: 'w2', name: 'Волна', src: GRAD2, def: false } ] }
     };
+    if (route === '/admin/charts' && (opts || {}).method === 'POST') return ok({ ok: true, count: 8 });
+    if (route === '/admin/uiwalls' && (opts || {}).method === 'POST') return ok({ ok: true, count: 2 });
+    if (route === '/admin/charts' && (opts || {}).method === 'DELETE') return ok({ ok: true });
     if (route === '/pl' && qs.indexOf('items=') === 0) return ok({ items: MT.slice(0, 4) });
     if (route === '/pl' && (opts || {}).body) {
       var b = JSON.parse((opts || {}).body || '{}');
@@ -94,6 +105,31 @@ window.fetch = function (url, opts) {
   }
   return realFetch(url, opts);
 };
+  if (new URLSearchParams(location.search).get('autopl')) {
+    function qaTryOpen(n) {
+      var wrap = document.getElementById('recentList');
+      if (wrap && wrap.children.length) { wrap.children[0].click(); return; }
+      if (n < 40) setTimeout(function () { qaTryOpen(n + 1); }, 250);
+    }
+    setTimeout(function () { qaTryOpen(0); }, 1200);
+  }
+  if (new URLSearchParams(location.search).get('autosearch')) {
+    setTimeout(function () {
+      var inp = document.querySelector('input[type=search]');
+      if (!inp) return;
+      inp.value = 'кукла колдуна';
+      inp.dispatchEvent(new Event('input', { bubbles: true }));
+      inp.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', bubbles: true }));
+      var f = document.querySelector('#searchForm, .searchpill form, form');
+      if (f && f.requestSubmit) f.requestSubmit(); else if (f) f.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    }, 2500);
+  }
+  if (new URLSearchParams(location.search).has('clean')) {
+    setInterval(function () {
+      var b = document.getElementById('qamockboot'); if (b) b.remove();
+      var e = document.getElementById('qaerr'); if (e) e.textContent = '';
+    }, 300);
+  }
 </script>`;
 
 const qaBust = 'qa' + Date.now();
@@ -104,5 +140,10 @@ const out = html
   .replace('/fx/engine.js', '/fx/engine.js?' + qaBust)
   .replace('<script src="https://telegram.org/js/telegram-web-app.js"></script>', '<div id="qaerr" style="position:fixed;bottom:4px;left:6px;z-index:99999;color:#ff9;font:11px monospace;max-width:80vw;white-space:pre-wrap"></div><script src="https://telegram.org/js/telegram-web-app.js"></script>' + mock);
 if (!out.includes('qaerr') || out === html) { console.error('INJECT FAILED'); process.exit(1); }
+const outWeb = out.replace('window.Telegram = { WebApp: {', 'window.__qaTgMock = { WebApp: {').replace(
+    'var t = document.getElementById(\'qamockboot\'); if (!t) return;',
+    'window.Telegram = {}; var t = document.getElementById(\'qamockboot\'); if (!t) return;'
+  );
+fs.writeFileSync('public/qa_web.html', outWeb);
 fs.writeFileSync('public/qa_redesign.html', out); // локальный тест; перед деплоем public/qa_*.html удаляются (в git не хранятся)
 console.log('qa_redesign.html written, bytes:', out.length);
