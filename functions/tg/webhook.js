@@ -12,7 +12,7 @@ const tg = async (env, method, body) => {
   } catch { return null; }
 };
 const deepLink = (env, id) => `https://t.me/${env.BOT_USERNAME || 'MirasApp_bot'}?startapp=track_${encodeURIComponent(id)}`;
-const mini = (env) => env.MINI_APP_URL || `https://t.me/${env.BOT_USERNAME || 'MirasApp_bot'}/miras`;
+const mini = (env) => env.MINI_APP_URL || 'https://mirai-ach.pages.dev';
 
 function trackKeyboard(env, items) {
   const rows = items.slice(0, 5).map(t => [{
@@ -136,6 +136,17 @@ async function handleMessage(env, msg) {
       [{ text: '🎧 Открыть Miras', web_app: { url: mini(env) } }],
       [{ text: 'Что умеет Miras', callback_data: 'about' }, { text: 'Miras Pro ✦', callback_data: 'pro_info' }],
     ] };
+    if (first) {
+      // бренд-посты в нашем стиле (3 карточки, тихо пропускаются при любой ошибке)
+      try {
+        const B = (f, c) => ({ type: 'photo', media: `https://mirai-ach.pages.dev/brand/${f}`, caption: c, parse_mode: 'HTML' });
+        await tg(env, 'sendMediaGroup', { chat_id: cid, media: [
+          B('post_launch.jpg', '❄️ <b>Miras</b> — музыка, которая рядом\nИщи трек по строчке из текста — плеер, чарты и избранное в одном месте'),
+          B('post_search.jpg', '🔎 Одна строчка из припева — и трек найден\nТочно в цель, без лишних шагов'),
+          B('post_web.jpg', '🌐 Работает в Telegram и в браузере\nТот же аккаунт, та же библиотека — mirai-ach.pages.dev'),
+        ] });
+      } catch {}
+    }
     await tg(env, 'sendMessage', {
       chat_id: cid,
       text: first

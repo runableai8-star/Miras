@@ -144,7 +144,7 @@ export async function onRequest({ request, env, params, waitUntil }) {
         uid = 'g' + Array.from(rnd, b => b.toString(36).padStart(2, '0')).join('').slice(0, 14);
       }
       const sess = 'g.' + uid + '.' + (await guestHmac(env, 'guest:' + uid));
-      await db.kvPut(env, `guest:${uid}`, { at: Date.now(), ua: String(request.headers.get('user-agent') || '').slice(0, 120) }, 2592000);
+      await db.kvSet(env, `guest:${uid}`, { at: Date.now(), ua: String(request.headers.get('user-agent') || '').slice(0, 120) }, 2592000);
       return json({ ok: true, sess, uid, guest: true });
     }
 
