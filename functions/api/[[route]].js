@@ -173,7 +173,16 @@ export async function onRequest({ request, env, params, waitUntil }) {
 
     switch (route) {
       case 'me': {
-        const rec = await db.getUser(env, uid);
+        let rec = await db.getUser(env, uid);
+        if ((!rec || !rec.nickname) && user) {
+          // авто-профиль: ник — из юзернейма Telegram, имя/фото — из профиля. Регистрация не нужна.
+          try {
+            let nick = String(user.username || '').replace(/[^a-zA-Z0-9_.]/g, '').slice(0, 20);
+            if (nick.length < 3) nick = 'user_' + String(uid).slice(-6);
+            if (await db.nickTaken(env, nick.toLowerCase(), uid)) nick = nick.slice(0, 15) + '_' + String(uid).slice(-4);
+            rec = await db.saveUser(env, uid, { nickname: nick, tg_name: user.first_name || user.username || '', tg_photo: user.photo_url || '' });
+          } catch (e) { console.log('me: autoprofile failed', e?.message || e); }
+        }
         const pro = (await db.isPro(env, uid)) || owner;
         const used = await db.searchUsed(env, uid);
         const hist = await db.listHistory(env, uid, 'play', 3);

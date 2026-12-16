@@ -568,7 +568,7 @@
       applySettings();
       renderProfile();
       bindAdmin();
-      if (!S.user.nickname) showOnboarding(); else showMain();
+      showMain();
       const sp = (tg.initDataUnsafe?.start_param) || '';
       if (sp.startsWith('track_')) setTimeout(() => openTrackById(sp.slice(6)), 350);
       else if (sp.startsWith('lt')) setTimeout(async () => {
@@ -596,38 +596,6 @@
     loadHomeData();
     loadOfflineIndex();
     uiBlocks().then(applyBlocks).catch(() => {});
-  }
-
-  // ── onboarding ──
-  function showOnboarding() {
-    $('screenHome').hidden = true;
-    const sec = document.createElement('section');
-    sec.id = 'obScreen'; sec.className = 'screen';
-    sec.innerHTML = `<div class="ob-center">
-      <svg viewBox="0 0 120 120" class="ob-logo"><g fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round">
-        <circle cx="60" cy="60" r="46" opacity=".28"/><path d="M60 14 A46 46 0 0 1 106 60"/><path d="M106 60 A46 46 0 0 1 60 106"/><circle cx="60" cy="60" r="28"/><path d="M60 32 A28 28 0 0 1 88 60"/><circle cx="60" cy="60" r="6" fill="#fff" stroke="none"/></g></svg>
-      <img class="ob-logo" src="/brand/logo_w44.png" alt="Miras" width="129" height="44">
-      <p class="ob-sub">Музыка, где текст живёт вместе со звуком</p>
-      <div class="glass ob-card">
-        <input id="nickInput2" class="glass-input" type="text" maxlength="20" autocomplete="off" spellcheck="false" placeholder="Придумай ник, 3–20 символов">
-        <button id="nickBtn2" class="btn-primary">Начать</button>
-        <p id="nickErr2" class="ob-err" hidden></p>
-      </div></div>`;
-    document.getElementById('app').prepend(sec);
-    const go = safe(async () => {
-      const nick = $('nickInput2').value.trim();
-      const err = $('nickErr2');
-      if (!/^[a-zA-Z0-9_.]{3,20}$/.test(nick)) { err.textContent = 'Ник: 3-20 символов, латиница, цифры, _ и точка'; err.hidden = false; return; }
-      try {
-        const r = await api('/register', { method: 'POST', body: { nickname: nick } });
-        S.user = { ...S.user, ...r.user };
-        haptic('medium');
-        sec.remove();
-        showMain();
-      } catch (e) { err.textContent = e.message; err.hidden = false; }
-    });
-    $('nickBtn2').onclick = go;
-    $('nickInput2').addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });
   }
 
   // ── track row rendering ──
@@ -2703,8 +2671,8 @@
     // pro
     $('buyMonth').onclick = () => buy('month');
     $('buyYear').onclick = () => buy('year');
-    // edit nickname (avatar mirrors Telegram, not editable)
-    $('editBtn').onclick = openEdit;
+    // ник и аватар берутся из профиля Telegram — ручное редактирование убрано
+    try { $('editBtn').hidden = true; } catch {}
     $('editClose').onclick = () => { $('editSheet').classList.remove('open'); setTimeout(() => $('editSheet').hidden = true, 220); };
     const liveNick = () => {
       const nick = $('editNick').value.trim();

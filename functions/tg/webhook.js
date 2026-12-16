@@ -136,23 +136,25 @@ async function handleMessage(env, msg) {
       [{ text: '🎧 Открыть Miras', web_app: { url: mini(env) } }],
       [{ text: 'Что умеет Miras', callback_data: 'about' }, { text: 'Miras Pro ✦', callback_data: 'pro_info' }],
     ] };
+    const hello = (msg.from.first_name || msg.from.username || 'друг').replace(/[<>&]/g, '');
     if (first) {
-      // бренд-посты в нашем стиле (3 карточки, тихо пропускаются при любой ошибке)
+      // винил-постер — единое приветствие (тихо пропускается при ошибке)
       try {
-        const B = (f, c) => ({ type: 'photo', media: `https://mirai-ach.pages.dev/brand/${f}`, caption: c, parse_mode: 'HTML' });
-        await tg(env, 'sendMediaGroup', { chat_id: cid, media: [
-          B('post_launch.jpg', '❄️ <b>Miras</b> — музыка, которая рядом\nИщи трек по строчке из текста — плеер, чарты и избранное в одном месте'),
-          B('post_search.jpg', '🔎 Одна строчка из припева — и трек найден\nТочно в цель, без лишних шагов'),
-          B('post_web.jpg', '🌐 Работает в Telegram и в браузере\nТот же аккаунт, та же библиотека — mirai-ach.pages.dev'),
-        ] });
+        await tg(env, 'sendPhoto', {
+          chat_id: cid,
+          photo: `https://mirai-ach.pages.dev/brand/post_welcome.jpg`,
+          caption: `❄️ <b>Miras</b> — музыка, которая звучит как ты\n\nПривет, ${hello}! Здесь одна строчка из припева находит трек, тексты поют вместе с битом, а плеер крутится, как винил на обложке.\n\nЖми «Открыть Miras» — и пусть заиграет то самое.`,
+          parse_mode: 'HTML',
+          reply_markup: kb,
+        });
       } catch {}
     }
     await tg(env, 'sendMessage', {
       chat_id: cid,
       text: first
-        ? '❄️ Привет! Я Miras — музыка с живыми текстами и визуалом, который дышит в такт биту\n\nКак играть:\n• просто напиши название песни — найду и вставлю карточку\n• открой приложение — там полный плеер, аналоговый циферблат и слова, которые поют вместе с тобой'
+        ? 'А если просто напишешь название песни — найду её и вставлю прямо в чат ❄️'
         : 'С возвращением ❄️\n\nНапиши название трека — или открой приложение, там всё играет',
-      reply_markup: kb,
+      reply_markup: first ? undefined : kb,
     });
     if (first) {
       try { await db.saveUser(env, uid, { tg_name: msg.from.first_name || msg.from.username || '' }); } catch {}
