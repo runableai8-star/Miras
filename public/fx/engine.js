@@ -21,6 +21,7 @@
     eclipse:   { name: 'Eclipse Corona',     tx: 'neon',        desc: 'Затмение с пульсирующей короной' },
     silk:      { name: 'Silk Ribbons',       tx: 'slide',       desc: 'Шёлковые ленты плывут по ветру' },
     halo:      { name: 'Halo Spectrum',      tx: 'mono',        desc: 'Спектр-нимб вокруг центра, бьёт с басом' },
+    glyph:     { name: 'Glyph Mosaic',       tx: 'chrome',      desc: 'Сине-белая мозаика глифов как на генеративных обоях' },
   };
 
   // pre-rendered glow sprite (radial falloff) — no ctx.shadowBlur anywhere
