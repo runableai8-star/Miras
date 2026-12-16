@@ -12,12 +12,9 @@ async function gram() {
   if (gramMods) return gramMods;
   // минимальные глобалы, которых ждёт gramjs вне ноды
   try { if (!globalThis.process) globalThis.process = { env: {}, version: 'v20.0.0', browser: true, nextTick: (f) => setTimeout(f, 0), argv: [], platform: 'browser' }; else if (!globalThis.process.env) globalThis.process.env = {}; } catch {}
-  try { if (!globalThis.Buffer) globalThis.Buffer = (await import('node:buffer')).Buffer; } catch {}
-  const [{ TelegramClient }, { StringSession }] = await Promise.all([
-    import('telegram'),
-    import('telegram/sessions/index.js'),
-  ]);
-  gramMods = { TelegramClient, StringSession };
+  try { if (!globalThis.Buffer) globalThis.Buffer = (await import('buffer')).Buffer; } catch {}
+  const m = await import('./_gramjs.bundle.js');
+  gramMods = { TelegramClient: m.TelegramClient, StringSession: m.StringSession };
   return gramMods;
 }
 

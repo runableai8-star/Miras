@@ -13,5 +13,9 @@
     "telegram": "^2.26.22",
     "wrangler": "^3.114.17"
   },
-  "description": ""
+  "description": "",
+  "devDependencies": {
+    "esbuild": "^0.28.2"
+  },
+  "type": "module"
 }
