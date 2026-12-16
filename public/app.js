@@ -541,6 +541,7 @@
     } catch (e) { list.innerHTML = `<p class="hint">${esc(e.message)}</p>`; }
   }
   // ── boot ──
+  let _bootTries = 0;
   async function boot() {
     try {
       if (!tg?.initData) {
@@ -579,8 +580,10 @@
       tg.BackButton?.onClick(() => { if (S.trackOpen) closeTrack(); else if (S.sub) closeSub(); });
       const l = $('loader'); l.classList.add('hide'); setTimeout(() => l.remove(), 400);
     } catch (e) {
+      const netFail = /Network|Failed to fetch|Сеть|Timeout|socket/i.test((e.message || '') + ' ' + (e.name || ''));
+      if (_bootTries < 2 && netFail) { _bootTries++; setTimeout(() => boot(), 1600 * _bootTries); return; }
       $('loader')?.remove();
-      document.body.innerHTML = `<div style="height:100vh;display:grid;place-items:center;color:#fff;font-family:sans-serif;text-align:center;padding:24px">Не удалось открыть Miras. Попробуй перезагрузить страницу или зайти через бота @MirasApp_bot</div>`;
+      document.body.innerHTML = `<div style="height:100vh;display:grid;place-items:center;color:#fff;font-family:sans-serif;text-align:center;padding:24px"><div><p style="margin:0 0 18px">Не удалось открыть Miras. Проверь интернет и попробуй ещё раз, или зайти через бота @MirasApps_bot</p><button onclick="location.reload()" style="background:#fff;color:#0a0a0c;border:0;border-radius:999px;padding:12px 26px;font-weight:600;font-size:14px">Повторить</button></div></div>`;
       logErr('boot: ' + (e.message || e));
     }
   }
@@ -603,7 +606,7 @@
     sec.innerHTML = `<div class="ob-center">
       <svg viewBox="0 0 120 120" class="ob-logo"><g fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round">
         <circle cx="60" cy="60" r="46" opacity=".28"/><path d="M60 14 A46 46 0 0 1 106 60"/><path d="M106 60 A46 46 0 0 1 60 106"/><circle cx="60" cy="60" r="28"/><path d="M60 32 A28 28 0 0 1 88 60"/><circle cx="60" cy="60" r="6" fill="#fff" stroke="none"/></g></svg>
-      <h1 class="ob-title">Miras</h1>
+      <img class="ob-logo" src="/brand/logo_w44.png" alt="Miras" width="129" height="44">
       <p class="ob-sub">Музыка, где текст живёт вместе со звуком</p>
       <div class="glass ob-card">
         <input id="nickInput2" class="glass-input" type="text" maxlength="20" autocomplete="off" spellcheck="false" placeholder="Придумай ник, 3–20 символов">
