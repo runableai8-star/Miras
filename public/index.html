@@ -14,7 +14,7 @@
 <link rel="preload" href="/fonts/onest-600.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/onest-700.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/marck-script-cyr.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/styles.css?v=44">
+<link rel="stylesheet" href="/styles.css?v=45">
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <script>/* Service Worker отключён: кэшировал устаревший shell. public/sw.js — самоуничтожающийся стейбл. */</script>
 </head>
@@ -445,6 +445,17 @@
         </div>
       </div>
 
+      <h2 class="h2">Блоки интерфейса</h2>
+      <div class="pcard glass">
+        <p class="bs" style="margin:0 0 8px;color:var(--ink3)">Порядок блоков на главной, названия и скрытие. Пользователи видят после «Опубликовать».</p>
+        <div class="list" id="adBlocksList" style="padding:0"></div>
+        <div style="display:flex;gap:8px;margin-top:10px">
+          <button class="btn-ghost" id="adBlocksReload" style="flex:1">Обновить</button>
+          <button class="btn-ghost" id="adBlocksRevert" style="flex:1">Вернуть живой</button>
+          <button class="btn-white" id="adBlocksPublish" style="flex:1">Опубликовать</button>
+        </div>
+      </div>
+
       <h2 class="h2">Журнал модерации</h2>
       <div class="pcard glass"><div class="list" id="adModLog" style="padding:0"></div></div>
       <div style="height:20px"></div>
@@ -582,6 +593,6 @@
 </div>
 <script>window.__MV="34"</script>
 <script src="/fx/engine.js"></script>
-<script src="/app.js?v=56"></script>
+<script src="/app.js?v=57"></script>
 </body>
 </html>

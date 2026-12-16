@@ -86,10 +86,12 @@ window.fetch = function (url, opts) {
       '/admin/uiwalls': { walls: [ { id: 'w1', name: 'Ночь', src: GRAD1, def: true }, { id: 'w2', name: 'Волна', src: GRAD2, def: false } ] },
       '/admin/modlog': { log: [ { t: Date.now() - 3600000, uid: '8304189375', text: 'Чарт «ru» опубликован (8 треков)' }, { t: Date.now() - 7200000, uid: '8304189375', text: 'Стандартные обои обновлены (2)' } ] },
       '/guest-start': { ok: true, sess: 'g.gtest1234.' + 'x'.repeat(43), uid: 'gtest1234', guest: true },
-      '/ui': { walls: [ { id: 'w1', name: 'Ночь', src: GRAD1, def: true }, { id: 'w2', name: 'Волна', src: GRAD2, def: false } ] }
+      '/ui': { walls: [ { id: 'w1', name: 'Ночь', src: GRAD1, def: true }, { id: 'w2', name: 'Волна', src: GRAD2, def: false } ], blocks: [ { id: 'recent', name: 'Продолжить слушать', sub: '', hidden: false, order: 0 }, { id: 'hero', name: 'Мой поток', sub: 'Музыка, которая рядом', hidden: false, order: 1 }, { id: 'mood', name: 'Пульс настроения', sub: 'Как ты себя чувствуешь?', hidden: false, order: 2 }, { id: 'tiles', name: '', sub: '', hidden: false, order: 3 }, { id: 'day', name: 'Трек дня', sub: '', hidden: false, order: 4 }, { id: 'continue', name: '', sub: '', hidden: false, order: 5 } ] },
+      '/admin/uiblocks': { items: [ { id: 'hero', name: 'Мой поток', sub: 'Музыка, которая рядом', hidden: false, order: 0 }, { id: 'mood', name: 'Пульс настроения', sub: 'Как ты себя чувствуешь?', hidden: false, order: 1 }, { id: 'tiles', name: '', sub: '', hidden: false, order: 2 }, { id: 'day', name: 'Трек дня', sub: '', hidden: true, order: 3 }, { id: 'recent', name: 'Недавнее', sub: '', hidden: false, order: 4 }, { id: 'continue', name: '', sub: '', hidden: false, order: 5 } ], published: true }
     };
     if (route === '/admin/charts' && (opts || {}).method === 'POST') return ok({ ok: true, count: 8 });
     if (route === '/admin/uiwalls' && (opts || {}).method === 'POST') return ok({ ok: true, count: 2 });
+    if (route === '/admin/uiblocks' && (opts || {}).method === 'POST') return ok({ ok: true, count: 6 });
     if (route === '/admin/charts' && (opts || {}).method === 'DELETE') return ok({ ok: true });
     if (route === '/pl' && qs.indexOf('items=') === 0) return ok({ items: MT.slice(0, 4) });
     if (route === '/pl' && (opts || {}).body) {

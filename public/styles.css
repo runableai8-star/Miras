@@ -747,3 +747,8 @@ body.webmode .opentg {
   transform: translateZ(0);
 }
 body.webmode .opentg:active { transform: translateZ(0) scale(.97); }
+
+/* редактор блоков: подписи полей */
+.adfields-col { display: flex; flex-direction: column; gap: 3px; min-width: 0; flex: 1; }
+.adfields-col label { font-size: 11px; color: var(--ink3); padding-left: 2px; }
+.adfields-col .glass-input { height: 32px; font-size: 13px; padding: 0 10px; border-radius: 9px; }

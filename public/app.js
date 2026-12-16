@@ -299,7 +299,7 @@
       if (!adChartItems) return;
       const btn = $('adChartPublish'); btn.disabled = true; btn.textContent = 'Публикую…';
       try {
-        await api('/admin/charts', { method: 'POST', body: JSON.stringify({ tab: adChartTab, items: adChartItems, publish: true }) });
+        await api('/admin/charts', { method: 'POST', body: { tab: adChartTab, items: adChartItems, publish: true } });
         toast('Опубликовано — пользователи увидят в течение минуты'); haptic('success');
         await loadAdCharts();
       } catch (e) { toast(e.message || 'Не опубликовалось'); }
@@ -363,7 +363,7 @@
       if (!adWallsArr) return;
       const btn = $('adWallPublish'); btn.disabled = true;
       try {
-        await api('/admin/uiwalls', { method: 'POST', body: JSON.stringify({ walls: adWallsArr }) });
+        await api('/admin/uiwalls', { method: 'POST', body: { walls: adWallsArr } });
         S._uiWalls = null; toast('Обои опубликованы'); haptic('success');
       } catch (e) { toast(e.message || 'Ошибка публикации'); }
       btn.disabled = false;
@@ -412,9 +412,79 @@
       if (!(ov.top || []).length) tl.innerHTML = '<p class="tartist" style="margin:0">Пока пусто</p>';
       renderMods(mods.mods);
       loadAdminUsers('');
-      bindAdminCharts(); bindAdminWalls();
-      loadAdCharts(); loadAdWalls(); loadAdLog();
+      bindAdminCharts(); bindAdminWalls(); bindAdminBlocks();
+      loadAdCharts(); loadAdWalls(); loadAdBlocks(); loadAdLog();
     } catch (e) { toast(e.message || 'Нет доступа'); }
+  }
+  // ── админ: блоки интерфейса ──
+  function renderAdBlocks(items) {
+    const w = $('adBlocksList'); if (!w) return;
+    w.innerHTML = '';
+    const LABELS = { hero: 'Подборка (Мой поток)', mood: 'Пульс настроения', tiles: 'Плитки функций', day: 'Трек дня', recent: 'Продолжить слушать', continue: 'Карточка «Пусто»' };
+    (items || []).slice().sort((a, b) => (a.order || 0) - (b.order || 0)).forEach((it, idx) => {
+      const row = document.createElement('div');
+      row.className = 'adchrow' + (it.hidden ? ' off' : '');
+      row.dataset.id = it.id;
+      const needSub = it.id === 'hero' || it.id === 'mood';
+      row.innerHTML = `<div class="adfields">
+          <div class="adfields-col"><label>Название</label><input class="glass-input abname" maxlength="60" placeholder="Как на макете" value="${esc(it.name || '')}"></div>
+          ${needSub ? '<div class="adfields-col"><label>Подзаголовок</label><input class="glass-input absub" maxlength="80" placeholder="Как на макете" value="' + esc(it.sub || '') + '"></div>' : ''}
+        </div>
+        <div class="adbtns">
+          <button class="adbtn" data-a="up" ${idx === 0 ? 'disabled' : ''}>↑</button>
+          <button class="adbtn" data-a="down">↓</button>
+          <button class="adbtn ${it.hidden ? 'off' : ''}" data-a="hide">👁</button>
+        </div>`;
+      w.appendChild(row);
+    });
+    if (!(items || []).length) w.innerHTML = '<p class="tartist" style="margin:0">Пока пусто</p>';
+  }
+  function readAdBlocks() {
+    const w = $('adBlocksList'); if (!w) return [];
+    return [...w.querySelectorAll('.adchrow')].map((row, i) => ({
+      id: row.dataset.id,
+      name: row.querySelector('.abname')?.value.trim() || '',
+      sub: row.querySelector('.absub')?.value.trim() || '',
+      hidden: row.querySelector('[data-a="hide"]')?.classList.contains('off') || false,
+      order: i,
+    }));
+  }
+  async function loadAdBlocks() {
+    try {
+      const d = await api('/admin/uiblocks');
+      renderAdBlocks(d.items);
+      const pub = $('adBlocksPublish');
+      if (pub) pub.textContent = d.published ? 'Опубликовать' : 'Опубликовать (есть черновик)';
+    } catch (e) { toast(e.message || 'Блоки: нет доступа'); }
+  }
+  function bindAdminBlocks() {
+    const w = $('adBlocksList'); if (!w || w.dataset.bound) return;
+    w.dataset.bound = '1';
+    w.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-a]'); if (!b) return;
+      const row = b.closest('.adchrow');
+      if (b.dataset.a === 'up' && row.previousElementSibling) w.insertBefore(row, row.previousElementSibling);
+      if (b.dataset.a === 'down' && row.nextElementSibling) w.insertBefore(row.nextElementSibling, row);
+      if (b.dataset.a === 'hide') b.classList.toggle('off');
+    });
+    const rel = $('adBlocksReload'); if (rel) rel.onclick = () => { loadAdBlocks(); haptic('light'); };
+    const pub = $('adBlocksPublish');
+    if (pub) pub.onclick = async () => {
+      const items = readAdBlocks();
+      pub.disabled = true; pub.textContent = 'Публикую…';
+      try {
+        await api('/admin/uiblocks', { method: 'POST', body: { items, publish: true } });
+        toast('Блоки опубликованы'); haptic('success'); loadAdBlocks();
+      } catch (e) { toast(e.message || 'Не опубликовалось'); }
+      pub.disabled = false; pub.textContent = 'Опубликовать';
+    };
+    const rev = $('adBlocksRevert');
+    if (rev) rev.onclick = async () => {
+      try {
+        await api('/admin/uiblocks', { method: 'DELETE' });
+        toast('Черновик сброшен, показан живой вариант'); loadAdBlocks();
+      } catch (e) { toast(e.message || 'Ошибка'); }
+    };
   }
   async function loadAdminUsers(q) {
     const list = $('adUsersList');
@@ -522,6 +592,7 @@
     renderProfile();
     loadHomeData();
     loadOfflineIndex();
+    uiBlocks().then(applyBlocks).catch(() => {});
   }
 
   // ── onboarding ──
@@ -2440,6 +2511,52 @@
     });
     box.insertBefore(frag, box.firstChild);
     syncWallTiles();
+  }
+  // ── UI-менеджмент: конфигурация блоков главной (только с сервера) ──
+  let _uiBlocksCache = { d: null, at: 0 };
+  async function uiBlocks() {
+    if (_uiBlocksCache.d && Date.now() - _uiBlocksCache.at < 300000) return _uiBlocksCache.d;
+    try {
+      const d = await api('/ui');
+      _uiBlocksCache = { d: d.blocks || [], at: Date.now() };
+    } catch { _uiBlocksCache = { d: [], at: Date.now() }; }
+    return _uiBlocksCache.d;
+  }
+  function uiBlockEls(id) {
+    const g = [];
+    if (id === 'hero') { const e = $('heroStream'); if (e) g.push(e); }
+    else if (id === 'mood') { const e = $('heroMood'); if (e) g.push(e); }
+    else if (id === 'tiles') { const e = document.querySelector('.funcrow'); if (e) g.push(e); }
+    else if (id === 'day') { const e = $('cardTrackDay'); if (e) g.push(e); }
+    else if (id === 'recent') { ['contHead', 'recentWrap'].forEach(i => { const e = $(i); if (e) g.push(e); }); }
+    else if (id === 'continue') { const e = $('cardContinue'); if (e) g.push(e); }
+    return g;
+  }
+  function applyBlocks(blocks) {
+    const bento = $('bento');
+    if (!bento || !Array.isArray(blocks) || !blocks.length) return;
+    const items = blocks.slice(0, 12);
+    // 1) скрытие и переименование
+    for (const it of items) {
+      const els = uiBlockEls(it.id);
+      if (!els.length) continue;
+      els.forEach(e => { e.hidden = !!it.hidden; });
+      if (it.name) {
+        const h = els[0].querySelector('.btitle, h3');
+        if (h) h.textContent = it.name;
+      }
+      if (it.sub) {
+        const sb = els[0].querySelector('.bsub');
+        if (sb) sb.textContent = it.sub;
+      }
+    }
+    // 2) порядок: все дети bento принадлежат группам — полная перестановка
+    const groups = ['hero', 'mood', 'tiles', 'day', 'recent', 'continue'];
+    const ordered = items.filter(it => groups.includes(it.id)).sort((a, b) => (a.order || 0) - (b.order || 0));
+    const seen = new Set(ordered.map(it => it.id));
+    const rest = groups.filter(g => !seen.has(g));
+    const seq = ordered.map(it => it.id).concat(rest);
+    seq.forEach(id => uiBlockEls(id).forEach(e => bento.appendChild(e)));
   }
   function openWallSheet() { const sh = $('wallSheet'); syncWallTiles(); sh.hidden = false; requestAnimationFrame(() => sh.classList.add('open')); haptic('light'); renderUiWallTiles(); }
   function closeWallSheet() { const sh = $('wallSheet'); sh.classList.remove('open'); setTimeout(() => { sh.hidden = true; }, 220); }

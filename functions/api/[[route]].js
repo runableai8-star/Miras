@@ -621,7 +621,11 @@ export async function onRequest({ request, env, params, waitUntil }) {
       case 'ui': {
         if (method !== 'GET') break;
         const walls = (await db.kvGet(env, 'ui:walls')) || [];
-        return json({ walls: walls.map(({ id, name, src, def }) => ({ id, name, src, def: !!def })) });
+        const blocks = (await db.kvGet(env, 'ui:blocks')) || [];
+        return json({
+          walls: walls.map(({ id, name, src, def }) => ({ id, name, src, def: !!def })),
+          blocks: blocks.map(({ id, name, sub, hidden, order }) => ({ id, name: String(name || '').slice(0, 60), sub: String(sub || '').slice(0, 80), hidden: !!hidden, order: Number(order) || 0 })),
+        });
       }
       case 'admin/charts': {
         if (!isMod) return ru('Нет доступа', 403);
@@ -682,6 +686,39 @@ export async function onRequest({ request, env, params, waitUntil }) {
         await db.kvSet(env, 'ui:walls', walls);
         await modLog(env, uid, `Стандартные обои обновлены (${walls.length})`);
         return json({ ok: true, count: walls.length });
+      }
+      case 'admin/uiblocks': {
+        if (!isMod) return ru('Нет доступа', 403);
+        const ALLOWED = ['hero', 'mood', 'tiles', 'day', 'recent', 'continue'];
+        if (method === 'GET') {
+          const live = (await db.kvGet(env, 'ui:blocks')) || [];
+          const draft = (await db.kvGet(env, 'ui:blocksdraft')) || [];
+          return json({ items: draft.length ? draft : live, published: !draft.length, liveCount: live.length });
+        }
+        if (method === 'POST') {
+          const b = await request.json().catch(() => ({}));
+          const items = Array.isArray(b?.items) ? b.items.slice(0, 12) : null;
+          if (!items) return ru('Некорректный список', 400);
+          for (const it of items) {
+            if (!ALLOWED.includes(it?.id)) return ru('Неизвестный блок: ' + String(it?.id).slice(0, 20), 400);
+            if (typeof it.name !== 'string' || it.name.length > 60 || typeof it.sub !== 'string' || it.sub.length > 80) return ru('Слишком длинное название', 400);
+          }
+          const norm = items.map((it, i) => ({ id: it.id, name: String(it.name || '').slice(0, 60), sub: String(it.sub || '').slice(0, 80), hidden: !!it.hidden, order: Number.isInteger(it.order) ? Math.max(0, Math.min(11, it.order)) : i }));
+          const publish = b?.publish !== false;
+          if (publish) {
+            await db.kvSet(env, 'ui:blocks', norm);
+            await db.kvSet(env, 'ui:blocksdraft', []);
+            await modLog(env, uid, 'Блоки интерфейса опубликованы (' + norm.length + ')');
+          } else {
+            await db.kvSet(env, 'ui:blocksdraft', norm);
+          }
+          return json({ ok: true, count: norm.length });
+        }
+        if (method === 'DELETE') {
+          await db.kvSet(env, 'ui:blocksdraft', []);
+          return json({ ok: true });
+        }
+        break;
       }
       case 'admin/modlog': {
         if (!isMod) return ru('Нет доступа', 403);
