@@ -1,4 +1,4 @@
-// Mirai source registry — one adapter per source, parallel search with short timeouts.
+// Miras source registry — one adapter per source, parallel search with short timeouts.
 // Only public/official APIs and freely provided streams. No DRM circumvention, no paid access.
 import { normalize, scoreCandidate, mergeDedupe } from './rank.js';
 import { scSearch } from './sc.js';

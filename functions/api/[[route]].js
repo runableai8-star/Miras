@@ -1,4 +1,4 @@
-// Mirai API router — Pages Function /api/* (D1 storage, Workers AI voice, source registry)
+// Miras API router — Pages Function /api/* (D1 storage, Workers AI voice, source registry)
 import { validateInitData, streamToken, verifyStreamToken } from '../lib/auth.js';
 import * as db from '../lib/db.js';
 import { searchAll, resolveStream, charts as chartsFn, audiusTrack, audiusSearch } from '../lib/sources.js';
@@ -210,10 +210,10 @@ export async function onRequest({ request, env, params, waitUntil }) {
         const tab = ['tiktok', 'ru', 'world', 'new', 'country'].includes(tabRaw) ? tabRaw : 'tiktok';
         try {
           if (tab === 'tiktok') {
-            // честность: надёжного публичного TikTok-чарта нет → реальные данные Мирай, подписываем источник
+            // честность: надёжного публичного TikTok-чарта нет → реальные данные Мирас, подписываем источник
             const seeded = await db.kvGet(env, 'trending:main');
             const items = (seeded && Array.isArray(seeded.items) && seeded.items.length) ? seeded.items : await chartsFn(env, 'world');
-            return json({ items: items.slice(0, 100), tab, src: 'Данные Мирай · trending', meta: { source: 'Mirai trending', viral: true } });
+            return json({ items: items.slice(0, 100), tab, src: 'Данные Мирас · trending', meta: { source: 'Miras trending', viral: true } });
           }
           const v2 = await chartsV2(env, db, tab, country);
           if (!v2 || !v2.items?.length) throw new Error('no chart data');
@@ -377,14 +377,14 @@ export async function onRequest({ request, env, params, waitUntil }) {
           await db.kvSet(env, rk, used + 1);
         }
         const durS = Math.max(1, Math.round(+t0.dur || 0));
-        const cap = `🖤 ${String(t0.title || 'Трек').slice(0, 60)}\nСлушать в Mirai: ${new URL(request.url).origin}/?t=${encodeURIComponent(id0)}`;
+        const cap = `🖤 ${String(t0.title || 'Трек').slice(0, 60)}\nСлушать в Miras: ${new URL(request.url).origin}/?t=${encodeURIComponent(id0)}`;
         const fidKey = `tfid:${uid}:${id0}`;
         const fid = await db.kvGet(env, fidKey);
         if (fid) {
           const rep = await tgApi(env, 'sendAudio', {
             chat_id: Number(uid), audio: fid,
             title: String(t0.title || 'Трек').slice(0, 60),
-            performer: String(t0.artist || 'Mirai').slice(0, 60),
+            performer: String(t0.artist || 'Miras').slice(0, 60),
             duration: durS, caption: cap,
           });
           if (rep && rep.ok) return json({ ok: true, instant: true });
@@ -392,7 +392,7 @@ export async function onRequest({ request, env, params, waitUntil }) {
         const aud = await tgApi(env, 'sendAudio', {
           chat_id: Number(uid), audio: fileUrl,
           title: String(t0.title || 'Трек').slice(0, 60),
-          performer: String(t0.artist || 'Mirai').slice(0, 60),
+          performer: String(t0.artist || 'Miras').slice(0, 60),
           duration: durS, caption: cap,
         });
         if (aud && aud.ok) {
@@ -400,7 +400,7 @@ export async function onRequest({ request, env, params, waitUntil }) {
           if (fidNew) { try { await db.kvSet(env, fidKey, fidNew); } catch {} }
           return json({ ok: true });
         }
-        const doc = await tgApi(env, 'sendDocument', { chat_id: Number(uid), document: fileUrl, caption: `🖤 ${t0.title || 'Трек'} — ${t0.artist || 'Mirai'}` });
+        const doc = await tgApi(env, 'sendDocument', { chat_id: Number(uid), document: fileUrl, caption: `🖤 ${t0.title || 'Трек'} — ${t0.artist || 'Miras'}` });
         if (doc && doc.ok) return json({ ok: true });
         const why = (aud && aud.description) || (doc && doc.description) || 'Telegram не принял файл';
         if (/chat not found/i.test(why)) return ru('Сначала напиши боту /start, тогда файл придёт в чат');
@@ -510,12 +510,12 @@ export async function onRequest({ request, env, params, waitUntil }) {
         if (!target) return ru('Нужен uid пользователя');
         if (body.revoke) {
           await env.DB.prepare('DELETE FROM pro WHERE uid=?').bind(target).run();
-          botSend(env, target, 'Pro отключён модератором Mirai');
+          botSend(env, target, 'Pro отключён модератором Miras');
           return json({ ok: true, until: 0 });
         }
         const days = Math.min(730, Math.max(1, parseInt(body.days, 10) || 30));
         const until = await db.grantPro(env, target, days);
-        botSend(env, target, `🖤 Модератор выдал тебе Mirai Pro на ${days} дн. — все эффекты и безлимит уже открыты`);
+        botSend(env, target, `🖤 Модератор выдал тебе Miras Pro на ${days} дн. — все эффекты и безлимит уже открыты`);
         return json({ ok: true, until });
       }
       case 'admin/broadcast': {
@@ -530,7 +530,7 @@ export async function onRequest({ request, env, params, waitUntil }) {
         const r = await env.DB.prepare('SELECT id FROM users ORDER BY created DESC LIMIT 400').all();
         let sent = 0;
         for (const row of (r.results || [])) {
-          if (await botSend(env, row.id, `${text}\n\n— Mirai`)) sent++;
+          if (await botSend(env, row.id, `${text}\n\n— Miras`)) sent++;
         }
         return json({ ok: true, sent, total: (r.results || []).length });
       }
@@ -548,7 +548,7 @@ export async function onRequest({ request, env, params, waitUntil }) {
           if (!target) return ru('Нужен uid');
           const mods = [...new Set([...(((await db.kvGet(env, 'mods')) || []).map(String)), target])];
           await db.kvSet(env, 'mods', mods);
-          botSend(env, target, 'Тебе выдали доступ модератора Mirai 🛡');
+          botSend(env, target, 'Тебе выдали доступ модератора Miras 🛡');
           return json({ mods });
         }
         break;
@@ -1119,7 +1119,7 @@ async function coverRoute(env, url, route) {
   if (/t\d+x\d+\.(jpg|png|webp)/i.test(up)) {
     up = up.replace(/t\d+x\d+\.(jpg|png|webp)/i, `${want}.$1`);
   } else if (up.includes('-large')) up = up.replace('-large', want);
-  const UA = { 'User-Agent': 'Mozilla/5.0 (compatible; MiraiCover/1.0)' };
+  const UA = { 'User-Agent': 'Mozilla/5.0 (compatible; MirasCover/1.0)' };
   let resp = null;
   for (const candidate of [up, cover]) {
     if (!candidate) continue;
@@ -1130,7 +1130,7 @@ async function coverRoute(env, url, route) {
     } catch {}
   }
   if (!resp) {
-    // deterministic gradient placeholder from the track id + Mirai mark
+    // deterministic gradient placeholder from the track id + Miras mark
     let h = 0; for (const ch of tid) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
     const h1 = h % 360, h2 = (h1 + 80 + (h % 90)) % 360;
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${s}" height="${s}" viewBox="0 0 100 100"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="hsl(${h1},34%,14%)"/><stop offset="1" stop-color="hsl(${h2},40%,26%)"/></linearGradient></defs><rect width="100" height="100" rx="14" fill="url(#g)"/><path d="M44 68V36l16-3v29" stroke="rgba(255,255,255,.75)" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/><circle cx="41" cy="68" r="4" fill="rgba(255,255,255,.75)"/><circle cx="57" cy="62" r="4" fill="rgba(255,255,255,.75)"/></svg>`;

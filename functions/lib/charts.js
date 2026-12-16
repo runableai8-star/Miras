@@ -1,9 +1,9 @@
-// MIRAI charts v2 — ТОЛЬКО реальные источники (спека Master Build)
+// MIRAS charts v2 — ТОЛЬКО реальные источники (спека Master Build)
 // Россия = Apple Music RU RSS (fallback: Deezer RU editorial → Audius ru-фильтр)
 // Мир    = Deezer chart/0 (global) → Apple Music global RSS
 // Новое  = Apple Music «New releases» RSS (альбомы/синглы ≤30 дней по построению подборки)
 // Страна = Apple Music RSS по коду страны (реальный чарт страны)
-// TikTok = надёжного публичного API НЕТ → блок «Вирусное» строится из реальных данных Мирай (trending:main) и подписывается «данные Мирай»
+// TikTok = надёжного публичного API НЕТ → блок «Вирусное» строится из реальных данных Мирас (trending:main) и подписывается «данные Мирас»
 // Снапшоты: слоты 06:00/15:00 UTC (= 09:00/18:00 МСК), lazy-lock в kvstore, движение по prev-снапшоту
 import { audiusTrending } from './sources.js';
 

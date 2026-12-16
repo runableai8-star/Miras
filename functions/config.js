@@ -1,5 +1,5 @@
-// Mirai — single source of truth for constants (server side)
-export const APP_NAME = 'Mirai';
+// Miras — single source of truth for constants (server side)
+export const APP_NAME = 'Miras';
 export const FREE_SEARCH_LIMIT = 15;
 export const FREE_OFFLINE_LIMIT = 15;
 export const FREE_EFFECTS = ['aurora', 'softglow'];
@@ -10,8 +10,8 @@ export const ALL_EFFECTS = [
   'grid', 'silk', 'veins', 'radial', 'ripple'
 ];
 export const PRO_PLANS = {
-  month: { label: 'Mirai Pro — месяц', price: 250, days: 30, payload: 'pro_month' },
-  year:  { label: 'Mirai Pro — год',   price: 2000, days: 365, payload: 'pro_year' },
+  month: { label: 'Miras Pro — месяц', price: 250, days: 30, payload: 'pro_month' },
+  year:  { label: 'Miras Pro — год',   price: 2000, days: 365, payload: 'pro_year' },
 };
 export const NICK_RE = /^[a-zA-Z0-9_.]{3,20}$/;
 export const TTL = { search: 900, lyrics: 604800, lyricsMiss: 21600, hosts: 3600, trending: 86400 };

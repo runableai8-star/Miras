@@ -1,4 +1,4 @@
-// Mirai text pipeline: normalization, translit, wrong keyboard layout, fuzzy ranking
+// Miras text pipeline: normalization, translit, wrong keyboard layout, fuzzy ranking
 const RU_LAYOUT = 'йцукенгшщзхъфывапролджэячсмитьбю.ё';
 const EN_LAYOUT = 'qwertyuiop[]asdfghjkl;\'zxcvbnm,./`';
 const ruArr = [...RU_LAYOUT], enArr = [...EN_LAYOUT];

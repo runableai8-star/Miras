@@ -1,4 +1,4 @@
-// MIRAI offline DB (G6): Cache API для shell + IndexedDB для треков
+// MIRAS offline DB (G6): Cache API для shell + IndexedDB для треков
 const DB_NAME = 'mirai_offline';
 const STORE = 'tracks';
 let _db = null;

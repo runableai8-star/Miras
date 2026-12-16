@@ -11,15 +11,15 @@ const tg = async (env, method, body) => {
     }).then(x => x.json());
   } catch { return null; }
 };
-const deepLink = (env, id) => `https://t.me/${env.BOT_USERNAME || 'MiraiMus_bot'}?startapp=track_${encodeURIComponent(id)}`;
-const mini = (env) => env.MINI_APP_URL || `https://t.me/${env.BOT_USERNAME || 'MiraiMus_bot'}/mirai`;
+const deepLink = (env, id) => `https://t.me/${env.BOT_USERNAME || 'Mirassai_bot'}?startapp=track_${encodeURIComponent(id)}`;
+const mini = (env) => env.MINI_APP_URL || `https://t.me/${env.BOT_USERNAME || 'Mirassai_bot'}/miras`;
 
 function trackKeyboard(env, items) {
   const rows = items.slice(0, 5).map(t => [{
     text: `${t.title.slice(0, 42)} — ${t.artist.slice(0, 28)}`,
     url: deepLink(env, t.id),
   }]);
-  return { inline_keyboard: rows.length ? rows : [[{ text: 'Открыть Mirai', web_app: { url: mini(env) } }]] };
+  return { inline_keyboard: rows.length ? rows : [[{ text: 'Открыть Miras', web_app: { url: mini(env) } }]] };
 }
 
 async function doSearch(env, uid, q) {
@@ -68,7 +68,7 @@ export async function onRequest({ request, env }) {
       if (res.limit || !res.items || !res.items.length) {
         await tg(env, 'answerInlineQuery', {
           inline_query_id: upd.inline_query.id, cache_time: 0,
-          results: [{ type: 'article', id: 'mirai0', title: 'Открыть Mirai', description: res.limit ? 'Лимит поисков на сегодня исчерпан' : 'Ничего не нашлось', input_message_content: { message_text: '🎧 Mirai' } }],
+          results: [{ type: 'article', id: 'mirai0', title: 'Открыть Miras', description: res.limit ? 'Лимит поисков на сегодня исчерпан' : 'Ничего не нашлось', input_message_content: { message_text: '🎧 Miras' } }],
         });
         return new Response('ok');
       }
@@ -79,7 +79,7 @@ export async function onRequest({ request, env }) {
         thumbnail_url: t.cover || undefined,
         url: deepLink(env, t.id),
         hide_url: false,
-        input_message_content: { message_text: `🎧 ${t.title} — ${t.artist}\nСлушать в Mirai: ${deepLink(env, t.id)}` },
+        input_message_content: { message_text: `🎧 ${t.title} — ${t.artist}\nСлушать в Miras: ${deepLink(env, t.id)}` },
       }));
       await tg(env, 'answerInlineQuery', { inline_query_id: upd.inline_query.id, results, cache_time: 60 });
       return new Response('ok');
@@ -87,12 +87,12 @@ export async function onRequest({ request, env }) {
     if (upd.callback_query) {
       const cb = upd.callback_query; const cid = cb.message?.chat?.id || String(cb.from.id);
       if (cb.data === 'about') {
-        await tg(env, 'sendMessage', { chat_id: cid, text: 'Что умеет Mirai:\n\n• Поиск по 5 источникам, полные треки\n• Слова песни в 4 режимах — вплоть до «созвездий»\n• Аналоговый плеер-циферблат и 19 визуальных эффектов\n• Офлайн до 100 треков и свои обои\n• Чарты только из реальных источников' });
+        await tg(env, 'sendMessage', { chat_id: cid, text: 'Что умеет Miras:\n\n• Поиск по 5 источникам, полные треки\n• Слова песни в 4 режимах — вплоть до «созвездий»\n• Аналоговый плеер-циферблат и 19 визуальных эффектов\n• Офлайн до 100 треков и свои обои\n• Чарты только из реальных источников' });
       } else if (cb.data === 'pro_info') {
         const plans = `${PRO_PLANS.month.label}: ${PRO_PLANS.month.price} ⭐\n${PRO_PLANS.year.label}: ${PRO_PLANS.year.price} ⭐`;
         await tg(env, 'sendMessage', {
           chat_id: cid,
-          text: `✦ Mirai Pro\n\n${plans}\n\nОплата — Telegram Stars, активация мгновенная.`,
+          text: `✦ Miras Pro\n\n${plans}\n\nОплата — Telegram Stars, активация мгновенная.`,
           reply_markup: { inline_keyboard: [[{ text: 'Купить месяц ⭐', callback_data: 'pro_buy_month' }, { text: 'Купить год ⭐', callback_data: 'pro_buy_year' }]] },
         });
       } else if (String(cb.data || '').startsWith('pro_buy_')) {
@@ -128,13 +128,13 @@ async function handleMessage(env, msg) {
   if (cmd === '/start') {
     const first = !(await db.getUser(env, uid));
     const kb = { inline_keyboard: [
-      [{ text: '🎧 Открыть Mirai', web_app: { url: mini(env) } }],
-      [{ text: 'Что умеет Mirai', callback_data: 'about' }, { text: 'Mirai Pro ✦', callback_data: 'pro_info' }],
+      [{ text: '🎧 Открыть Miras', web_app: { url: mini(env) } }],
+      [{ text: 'Что умеет Miras', callback_data: 'about' }, { text: 'Miras Pro ✦', callback_data: 'pro_info' }],
     ] };
     await tg(env, 'sendMessage', {
       chat_id: cid,
       text: first
-        ? '❄️ Привет! Я Mirai — музыка с живыми текстами и визуалом, который дышит в такт биту\n\nКак играть:\n• просто напиши название песни — найду и вставлю карточку\n• открой приложение — там полный плеер, аналоговый циферблат и слова, которые поют вместе с тобой'
+        ? '❄️ Привет! Я Miras — музыка с живыми текстами и визуалом, который дышит в такт биту\n\nКак играть:\n• просто напиши название песни — найду и вставлю карточку\n• открой приложение — там полный плеер, аналоговый циферблат и слова, которые поют вместе с тобой'
         : 'С возвращением ❄️\n\nНапиши название трека — или открой приложение, там всё играет',
       reply_markup: kb,
     });
@@ -185,8 +185,8 @@ async function handleMessage(env, msg) {
   if (cmd === '/help') {
     await tg(env, 'sendMessage', {
       chat_id: cid,
-      text: 'Что умеет Mirai:\n\n• /search и просто текст, найду трек\n• /trending, что сейчас слушают\n• /profile, твой профиль\n• /pro, про подписку\n• Напиши @MiraiMus_bot и запрос в любом чате, вставлю трек туда\n\nПока ищу, пишу только «Идёт поиск трека…», аудио в чат не отправляю, всё играет внутри приложения',
-      reply_markup: { inline_keyboard: [[{ text: 'Открыть Mirai', web_app: { url: mini(env) } }]] },
+      text: 'Что умеет Miras:\n\n• /search и просто текст, найду трек\n• /trending, что сейчас слушают\n• /profile, твой профиль\n• /pro, про подписку\n• Напиши @Mirassai_bot и запрос в любом чате, вставлю трек туда\n\nПока ищу, пишу только «Идёт поиск трека…», аудио в чат не отправляю, всё играет внутри приложения',
+      reply_markup: { inline_keyboard: [[{ text: 'Открыть Miras', web_app: { url: mini(env) } }]] },
     });
     return;
   }
@@ -208,7 +208,7 @@ async function handleMessage(env, msg) {
     const used = await db.searchUsed(env, uid);
     await tg(env, 'sendMessage', {
       chat_id: cid,
-      text: `Профиль Mirai\n\nНик: ${u && u.nickname ? u.nickname : 'не задан'}\nСтатус: ${pro ? 'Pro 🖤' : 'Free'}\nПоисков сегодня: ${used}${pro ? '' : ` из ${FREE_SEARCH_LIMIT}`}`,
+      text: `Профиль Miras\n\nНик: ${u && u.nickname ? u.nickname : 'не задан'}\nСтатус: ${pro ? 'Pro 🖤' : 'Free'}\nПоисков сегодня: ${used}${pro ? '' : ` из ${FREE_SEARCH_LIMIT}`}`,
       reply_markup: { inline_keyboard: [[{ text: 'Открыть профиль', web_app: { url: mini(env) } }]] },
     });
     return;
@@ -218,7 +218,7 @@ async function handleMessage(env, msg) {
     if (pro) { await tg(env, 'sendMessage', { chat_id: cid, text: 'Pro уже активен ❄️ все возможности открыты' }); return; }
     await tg(env, 'sendMessage', {
       chat_id: cid,
-      text: `✦ Mirai Pro\n\nБезлимитный поиск, все эффекты с настройками, полная кастомизация\n\nМесяц, ${PRO_PLANS.month.price} ⭐\nГод, ${PRO_PLANS.year.price} ⭐\n\nОплата — Telegram Stars, чек пришлю сюда`,
+      text: `✦ Miras Pro\n\nБезлимитный поиск, все эффекты с настройками, полная кастомизация\n\nМесяц, ${PRO_PLANS.month.price} ⭐\nГод, ${PRO_PLANS.year.price} ⭐\n\nОплата — Telegram Stars, чек пришлю сюда`,
       reply_markup: { inline_keyboard: [[{ text: 'Купить месяц ⭐', callback_data: 'pro_buy_month' }, { text: 'Купить год ⭐', callback_data: 'pro_buy_year' }]] },
     });
     return;
@@ -252,7 +252,7 @@ async function handleMessage(env, msg) {
     return;
   }
 
-  // видео-ссылка из чата → сохранить и отдать кнопку «Искать в Mirai» (мини-апп подхватит ?startapp=lt_…)
+  // видео-ссылка из чата → сохранить и отдать кнопку «Искать в Miras» (мини-апп подхватит ?startapp=lt_…)
   const um = text.match(/https?:\/\/[^\s]+/i);
   if (um && !cmd.startsWith('/')) {
     const url0 = um[0].slice(0, 500);
@@ -260,8 +260,8 @@ async function handleMessage(env, msg) {
     await db.kvSet(env, `linktok:${tok}`, { url: url0, uid, at: Date.now() });
     await tg(env, 'sendMessage', {
       chat_id: cid,
-      text: '🎬 Вижу видео-ссылку, открой Mirai — вытащу из неё трек',
-      reply_markup: { inline_keyboard: [[{ text: 'Искать в Mirai', url: `https://t.me/${env.BOT_USERNAME || 'MiraiMus_bot'}?startapp=${tok}` }]] },
+      text: '🎬 Вижу видео-ссылку, открой Miras — вытащу из неё трек',
+      reply_markup: { inline_keyboard: [[{ text: 'Искать в Miras', url: `https://t.me/${env.BOT_USERNAME || 'Mirassai_bot'}?startapp=${tok}` }]] },
     });
     return;
   }
@@ -277,7 +277,7 @@ async function handleMessage(env, msg) {
     await tg(env, 'sendMessage', {
       chat_id: cid,
       text: `Бесплатные ${FREE_SEARCH_LIMIT} поисков на сегодня закончились, Pro снимает лимит полностью`,
-      reply_markup: { inline_keyboard: [[{ text: 'Открыть Mirai', web_app: { url: mini(env) } }]] },
+      reply_markup: { inline_keyboard: [[{ text: 'Открыть Miras', web_app: { url: mini(env) } }]] },
     });
     return;
   }
@@ -287,7 +287,7 @@ async function handleMessage(env, msg) {
   }
   await tg(env, 'sendMessage', {
     chat_id: cid,
-    text: 'Нашёл, тапни по треку, он откроется в Mirai:',
+    text: 'Нашёл, тапни по треку, он откроется в Miras:',
     reply_markup: trackKeyboard(env, res.items),
   });
 }

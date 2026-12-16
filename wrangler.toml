@@ -4,7 +4,7 @@ compatibility_date = "2024-12-01"
 
 [vars]
 MINI_APP_URL = "https://mirai-ach.pages.dev"
-BOT_USERNAME = "MiraiMus_bot"
+BOT_USERNAME = "Mirassai_bot"
 TELEGRAM_OWNER_ID = "7458935193"
 LYRICS_GROK_ENABLED = "true"
 

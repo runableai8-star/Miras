@@ -1,4 +1,4 @@
-/* MIRAI — Liquid Glass, perf-first (fake glass everywhere; real blur only bottombar+one sheet) */
+/* MIRAS — Liquid Glass, perf-first (fake glass everywhere; real blur only bottombar+one sheet) */
 @font-face { font-family:'Unbounded'; src:url(/fonts/unbounded-500.woff2) format('woff2'); font-weight:500; font-display:swap; }
 @font-face { font-family:'Unbounded'; src:url(/fonts/unbounded-700.woff2) format('woff2'); font-weight:700; font-display:swap; }
 @font-face { font-family:'Onest'; src:url(/fonts/onest-400.woff2) format('woff2'); font-weight:400; font-display:swap; }
@@ -879,7 +879,7 @@ html[data-glass="liquid"] .glass::before { background: radial-gradient(120% 60% 
 .cdelta.new { color:#02040A; background:#7DD3FC; }
 .trow { padding-left:30px; }
 
-/* Выбор Мирай */
+/* Выбор Мирас */
 .picksrow { margin:4px 0 14px; }
 .picksh { font-family:'Marck Script', cursive; font-size:24px; color:var(--ice); margin:6px 0 2px; }
 .pickssub { font-size:12px; opacity:.6; margin:0 0 8px; }

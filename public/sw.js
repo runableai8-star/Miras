@@ -1,5 +1,5 @@
-// MIRAI Service Worker (G6): app-shell cache + GET-API network-first fallback
-const SHELL = 'mirai-shell-v1';
+// MIRAS Service Worker (G6): app-shell cache + GET-API network-first fallback
+const SHELL = 'miras-shell-v1';
 const SHELL_ASSETS = [
   '/', '/index.html', '/styles.css', '/app.js', '/icons.svg', '/manifest.webmanifest',
   '/fonts/onest-400.woff2', '/fonts/onest-600.woff2', '/fonts/unbounded-500.woff2', '/fonts/unbounded-700.woff2',
@@ -28,7 +28,7 @@ self.addEventListener('fetch', (e) => {
       try {
         const fresh = await fetch(e.request);
         if (fresh.ok) {
-          const c = await caches.open('mirai-api-v1');
+          const c = await caches.open('miras-api-v1');
           c.put(e.request, fresh.clone());
         }
         return fresh;
