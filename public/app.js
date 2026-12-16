@@ -1168,6 +1168,7 @@
     initDial();
     try { $('tBlurImg').src = t.cover || ''; } catch {}
     paintDeck();
+    paintHalo('#1746C7'); // fallback-ореол до прихода палитры обложки
     if (t.cover) { setCoverImg(img, t, 640); img.hidden = false; ph.style.display = 'none'; } else { img.hidden = true; ph.style.display = 'grid'; }
     $('pFav').classList.remove('faved');
     $('track').hidden = false; $('track').classList.add('open');
