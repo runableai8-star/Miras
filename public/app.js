@@ -1743,15 +1743,24 @@
     $('lyrNone').hidden = true;
     $('lyrScroll').innerHTML = '';
   }
+  // watchdog: интро никогда не может висеть вечно (спека: ни одного битого экрана)
+  function armLyrWatchdog() {
+    clearTimeout(S._lyrWd);
+    S._lyrWd = setTimeout(() => {
+      if (!$('lyrIntro').hidden) { $('lyrIntro').hidden = true; $('lyrNone').hidden = false; $('tPeek').hidden = false; $('tPeekLine').textContent = 'Слова не подгрузились, можно повторить'; }
+    }, 15000);
+  }
   async function loadLyrics(t, force) {
     const rid = S.reqId;
     S.lrc = null; S.curLrcIdx = -1;
     lyricsIntro();
+    armLyrWatchdog();
     $('lyrRing').style.strokeDashoffset = 144.5;
     $('tPeekLine').textContent = 'Текст подгрузится';
     try {
-      const d = await api(`/lyrics?id=${encodeURIComponent(t.id)}&title=${encodeURIComponent(t.title)}&artist=${encodeURIComponent(t.artist)}&dur=${t.dur || 0}${force ? '&force=1' : ''}`);
+      const d = await api(`/lyrics?id=${encodeURIComponent(t.id)}&title=${encodeURIComponent(t.title)}&artist=${encodeURIComponent(t.artist)}&dur=${t.dur || 0}${force ? '&force=1' : ''}`, { signal: AbortSignal.timeout(12000) });
       if (rid !== S.reqId || S.cur?.id !== t.id) return; // stale — another track already opened
+      clearTimeout(S._lyrWd);
       S.lrc = d;
       if (d.status === 'synced') {
         renderSynced(d.lines);
@@ -1782,7 +1791,8 @@
         $('tPeek').hidden = false; $('tPeekLine').textContent = 'Слов не нашли, но музыка играет';
       }
     } catch {
-      if (rid === S.reqId) {
+      clearTimeout(S._lyrWd);
+      if (rid === S.reqId && S.cur?.id === t.id) {
         $('lyrIntro').hidden = true;
         $('lyrNone').hidden = false;
       }
