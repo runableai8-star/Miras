@@ -849,3 +849,9 @@ html[data-glass="liquid"] .glass::before { background: radial-gradient(120% 60% 
 .fxlyr[data-draw="constellations"] .lyr-line .lword:last-child::after { display:none; }
 .fxlyr[data-draw="constellations"] .lyr-line.active .lword.lit::before { background:#fff; box-shadow:0 0 12px rgba(125,211,252,.95), 0 0 26px rgba(59,130,246,.55); }
 .fxlyr[data-draw="constellations"] .lyr-line.active .lword.lit { color:#fff; text-shadow:none; }
+
+/* card sheet */
+#cardSheet { position:fixed; inset:0; z-index:900; display:flex; align-items:flex-end; justify-content:center; background:rgba(2,4,10,.6); opacity:0; transition:opacity .2s; }
+#cardSheet.open { opacity:1; }
+#cardSheet .sheetin { width:100%; max-width:560px; border-radius:22px 22px 0 0; padding:14px 18px calc(var(--sab,0px) + 20px); background:rgba(7,20,51,.96); }
+#cardSheet .grab { width:44px; height:4px; border-radius:2px; background:rgba(255,255,255,.25); margin:0 auto 10px; }

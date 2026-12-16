@@ -226,6 +226,7 @@
       <h2 class="h2">О приложении</h2>
       <div class="pcard glass" style="text-align:center">
         <p class="tartist" style="margin:0 0 8px">Mirai v2.0</p>
+        <button class="btn-ghost" id="cardBtn" style="margin-bottom:8px">Карточка слушателя ✦</button>
         <button class="btn-ghost" id="supportBtn">Написать в поддержку</button>
         <p class="freeline" style="margin-top:8px">Эффекты Silk Ribbons и Halo Spectrum адаптированы из open-source визуализаций (MIT). Полные тексты: <a href="/licenses.txt" style="color:#8FA8FF">licenses.txt</a></p>
         <p class="freeline" id="freeLine">Поисков сегодня 0 из 15</p>
@@ -282,7 +283,18 @@
   </section>
 
   <!-- TRACK SCREEN (2 snap pages) -->
-  <section id="track" hidden>
+  <div class="sheet" id="cardSheet" hidden>
+  <div class="sheetin glass-real">
+    <div class="grab"></div>
+    <h3 class="sheet-title">Карточка слушателя</h3>
+    <canvas id="cardCanvas" width="720" height="900" style="width:min(76%,320px);border-radius:18px;display:block;margin:10px auto"></canvas>
+    <div class="chips" style="justify-content:center;margin:6px 0 14px">
+      <button class="chipbtn" id="cardSave">Сохранить PNG</button>
+      <button class="chipbtn" id="cardClose">Закрыть</button>
+    </div>
+  </div>
+</div>
+<section id="track" hidden>
     <div class="tblurbg" id="tBlurBg" aria-hidden="true"><img id="tBlurImg" alt=""></div>
     <div class="snap" id="trackSnap">
       <div class="tpage" id="tpage1">
@@ -491,6 +503,6 @@
 </div>
 <script>window.__MV="29"</script>
 <script src="/fx/engine.js"></script>
-<script src="/app.js?v=33"></script>
+<script src="/app.js?v=34"></script>
 </body>
 </html>

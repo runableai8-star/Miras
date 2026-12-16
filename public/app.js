@@ -2085,6 +2085,75 @@
     const fl = document.querySelector('.fxlyr'); if (fl) fl.dataset.draw = S.settings.lyrDraw || 'verse';
     document.querySelectorAll('.lyr-plain, .fxlyr').forEach(el => el.style.fontFamily = S.settings.lyrFont === 'unbounded' ? "'Unbounded','Onest',sans-serif" : "'Onest',sans-serif");
   }
+  // ── G4 M10: экспорт-карточка слушателя ──
+  function renderCard() {
+    const cv = $('cardCanvas'); if (!cv) return;
+    const cx = cv.getContext('2d');
+    const W = cv.width, H = cv.height;
+    cx.clearRect(0, 0, W, H);
+    cx.fillStyle = '#02040A'; cx.fillRect(0, 0, W, H);
+    const grd = cx.createRadialGradient(W/2, H*0.32, 40, W/2, H*0.32, W*0.8);
+    grd.addColorStop(0, 'rgba(23,70,199,.35)'); grd.addColorStop(1, 'rgba(2,4,10,0)');
+    cx.fillStyle = grd; cx.fillRect(0, 0, W, H);
+    cx.strokeStyle = 'rgba(255,255,255,.16)'; cx.lineWidth = 2; cx.strokeRect(14, 14, W-28, H-28);
+    cx.textAlign = 'center';
+    // avatar
+    const img = $('hdAvaImg');
+    const fallback = $('hdAvaFall');
+    const AV = 120, AX = W/2, AY = 190;
+    cx.save();
+    cx.beginPath(); cx.arc(AX, AY, AV/2, 0, Math.PI*2); cx.clip();
+    if (img && !img.hidden && img.src) {
+      try { cx.drawImage(img, AX-AV/2, AY-AV/2, AV, AV); } catch {}
+    } else {
+      cx.fillStyle = '#0A1530'; cx.fillRect(AX-AV/2, AY-AV/2, AV, AV);
+      cx.fillStyle = '#fff'; cx.font = '700 52px Unbounded, sans-serif';
+      cx.fillText((S.user?.nickname || 'M')[0].toUpperCase(), AX, AY+18);
+    }
+    cx.restore();
+    cx.beginPath(); cx.arc(AX, AY, AV/2+2, 0, Math.PI*2); cx.strokeStyle = 'rgba(125,211,252,.5)'; cx.lineWidth = 2; cx.stroke();
+    // title
+    cx.fillStyle = '#fff'; cx.font = "600 44px Cormorant, Georgia, serif";
+    cx.fillText(S.user?.nickname || 'mirai', W/2, 300);
+    cx.fillStyle = 'rgba(125,211,252,.85)'; cx.font = "400 24px 'Marck Script', cursive";
+    cx.fillText('ON REPEAT · слушает с ' + (S.user?.created ? new Date(S.user.created*1000).toLocaleDateString('ru-RU', {month:'long', year:'numeric'}) : 'Mirai'), W/2, 336);
+    // stats
+    const played = $('stPlayed')?.textContent || '0', hours = $('stHours')?.textContent || '0', favs = $('stFavs')?.textContent || '0';
+    const cells = [[played, 'треков'], [hours, 'часов'], [favs, 'в избранном']];
+    const CW = (W-120)/3;
+    cells.forEach(([v, l], i) => {
+      const x = 60 + CW*i + CW/2;
+      cx.fillStyle = '#fff'; cx.font = '700 40px Unbounded, sans-serif'; cx.fillText(v, x, 470);
+      cx.fillStyle = 'rgba(255,255,255,.6)'; cx.font = '400 19px Onest, sans-serif'; cx.fillText(l, x, 500);
+    });
+    // wordmark
+    cx.fillStyle = '#fff'; cx.font = "400 46px 'Marck Script', cursive";
+    cx.fillText('Mirai', W/2, 640);
+    const rects = [[W/2-88, 610, 8, 8], [W/2+78, 668, 7, 7], [W/2+10, 606, 6, 6]];
+    cx.fillStyle = '#fff';
+    rects.forEach(([x, y, w2, h2]) => cx.fillRect(x, y, w2, h2));
+    cx.fillStyle = 'rgba(255,255,255,.45)'; cx.font = '400 15px Onest, sans-serif';
+    cx.fillText('MIRAI · MUSIC · ' + new Date().getFullYear(), W/2, 720);
+  }
+  function openCard() {
+    const sh = $('cardSheet'); if (!sh) return;
+    renderCard();
+    sh.hidden = false; requestAnimationFrame(() => sh.classList.add('open'));
+    haptic('light');
+  }
+  function closeCard() { const sh = $('cardSheet'); sh?.classList.remove('open'); setTimeout(() => { if (sh) sh.hidden = true; }, 220); }
+  $('cardBtn') && ($('cardBtn').onclick = openCard);
+  $('cardClose') && ($('cardClose').onclick = closeCard);
+  $('cardSave') && ($('cardSave').onclick = () => {
+    try {
+      $('cardCanvas').toBlob(b => {
+        const url = URL.createObjectURL(b);
+        const a = document.createElement('a'); a.href = url; a.download = 'mirai_card.png'; a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 4000);
+        toast('Карточка сохранена');
+      });
+    } catch { toast('Не вышло сохранить'); }
+  });
   function openEdit() {
     const sh = $('editSheet');
     $('editNick').value = S.user?.nickname || '';
