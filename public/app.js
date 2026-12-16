@@ -1460,6 +1460,41 @@
   $('chipOffline').onclick = () => { if (S.cur) saveOffline(S.cur); };
   $('tMenu').onclick = () => { if (S.cur) trackMenu(S.cur); };
 
+  // табы на странице плеера: Текст / Похожие / Об альбоме — только реальные данные
+  document.querySelectorAll('[data-ttab]').forEach(b => b.onclick = safe(() => {
+    const kind = b.dataset.ttab;
+    document.querySelectorAll('[data-ttab]').forEach(x => x.classList.toggle('active', x === b));
+    haptic('light');
+    if (kind === 'text') { const pk = $('tPeek'); pk.hidden = false; }
+    if (kind === 'similar') {
+      openSub('scrResults'); $('resultsTitle').textContent = 'Похожие';
+      const list = $('resultsList'), hint = $('resultsHint');
+      list.innerHTML = '<div class="skel"></div>'.repeat(3); hint.hidden = true;
+      api('/charts?tab=world').then(d => {
+        list.innerHTML = '';
+        (d.items || []).forEach((t, i) => list.appendChild(trackRow(t, i, { menu: false })));
+        if (!(d.items || []).length) { hint.hidden = false; hint.textContent = 'Пока не нашлось похожих'; }
+      }).catch(() => { list.innerHTML = '<p class="hint">Не загрузилось, попробуй ещё раз</p>'; });
+    }
+    if (kind === 'about') {
+      const t = S.cur; if (!t) return;
+      $('aboutTitle').textContent = 'О треке';
+      const rows = [['Исполнитель', t.artist], ['Жанр', t.genre], ['Длительность', t.dur ? fmt(t.dur) : ''], ['Версия', (t.full === false && t.preview30) ? 'фрагмент 30 с' : 'полный трек']].filter(r => r[1]);
+      $('aboutBody').innerHTML = rows.map(r => `<div class="arow"><span>${esc(r[0])}</span><b>${esc(String(r[1]))}</b></div>`).join('');
+      const sh = $('aboutSheet'); sh.hidden = false; requestAnimationFrame(() => sh.classList.add('open'));
+    }
+  }));
+  $('aboutClose').onclick = () => { const sh = $('aboutSheet'); sh.classList.remove('open'); setTimeout(() => { sh.hidden = true; }, 220); };
+  // Очередь — реальный текущий список
+  $('chipQueue').onclick = () => {
+    openSub('scrResults'); $('resultsTitle').textContent = 'Очередь';
+    const list = $('resultsList'), hint = $('resultsHint');
+    hint.hidden = true; list.innerHTML = '';
+    const q = S.queue || [];
+    q.forEach((t, i) => list.appendChild(trackRow(t, i, { menu: false })));
+    if (!q.length) { hint.hidden = false; hint.textContent = 'Очередь пуста'; }
+  };
+
   // ── нижний островок: вкладки уже в .tabbtn; мини-плеер ──
   function paintMini(t) {
     if (!t) return;
