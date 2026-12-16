@@ -3,7 +3,7 @@
   'use strict';
   const tg = window.Telegram?.WebApp;
   try {
-    if (String(window.__MV || '') !== '29' && !sessionStorage.getItem('mvHeal')) {
+    if (String(window.__MV || '') !== '32' && !sessionStorage.getItem('mvHeal')) {
       sessionStorage.setItem('mvHeal', '1');
       location.reload();
       throw new Error('mv reload');
@@ -16,6 +16,7 @@
     if (!el) { if (!_missing.has(id)) { _missing.add(id); logErr('missing #' + id); } return document.createElement('div'); }
     return el;
   };
+  const soft = (id) => document.getElementById(id); // тихая проба: без лога missing (элемент может быть сознательно убран)
   const FXE = window.MirasFX;
   const FXMETA = FXE?.META || {};
   const FREE_EFFECTS = ['aurora', 'softglow'];
@@ -166,8 +167,11 @@
     $('screenProfile').hidden = tab !== 'profile';
     if (tab === 'profile') { const sp = $('screenProfile'); sp.classList.remove('anim'); void sp.offsetWidth; sp.classList.add('anim'); }
     document.querySelectorAll('.tabbtn').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
-    $('tabInd').style.transform = tab === 'profile' ? 'translateX(100%)' : 'translateX(0)';
   }
+  // нижний островок вместо старого bottombar: прячется на подэкранах и в плеере
+  const islandEl = document.getElementById('island');
+  function barHide() { if (islandEl) islandEl.classList.add('hidden'); }
+  function barShow() { if (islandEl && !S.trackOpen && !S.sub) islandEl.classList.remove('hidden'); }
   function openSub(id) {
     const el = $(id);
     if (!el || S.sub === id) return;
@@ -175,7 +179,7 @@
     S.sub = id;
     el.hidden = false;
     requestAnimationFrame(() => el.classList.add('open'));
-    document.querySelector('.bottombar').style.display = 'none';
+    barHide();
     tg?.BackButton?.show(); tg?.BackButton?.onClick(closeSub);
   }
   function closeSub(silent) {
@@ -183,7 +187,7 @@
     const el = $(S.sub);
     S.sub = null;
     if (el) { el.classList.remove('open'); setTimeout(() => { el.hidden = true; }, 300); }
-    if (!S.trackOpen) { tg?.BackButton?.hide(); document.querySelector('.bottombar').style.display = ''; }
+    if (!S.trackOpen) { tg?.BackButton?.hide(); barShow(); }
     if (!silent) haptic('light');
   }
   document.querySelectorAll('[data-back]').forEach(b => b.onclick = () => closeSub());
@@ -507,7 +511,7 @@
   function syncActFav(t, faved) {
     $('actFav').classList.toggle('active', !!faved);
     $('actFavLbl').textContent = faved ? 'В избранном' : 'В избранное';
-    if (t && S.cur?.id === t.id) $('pFav').classList.toggle('faved', !!faved);
+    if (t && S.cur?.id === t.id) { $('pFav').classList.toggle('faved', !!faved); const f2 = $('pFav2'); if (f2.id) f2.classList.toggle('faved', !!faved); }
   }
   function actStatus(msg, err) {
     const st = $('actStatus');
@@ -524,7 +528,7 @@
     try {
       const r = await api('/favorites', { method: 'POST', body: { track: t } });
       if (r.fav) { S._favSet = S._favSet || new Set(); S._favSet.add(t.id); } else { S._favSet?.delete?.(t.id); }
-      if (S.cur?.id === t.id) $('pFav').classList.toggle('faved', r.fav);
+      if (S.cur?.id === t.id) { $('pFav').classList.toggle('faved', r.fav); const f2 = $('pFav2'); if (f2.id) f2.classList.toggle('faved', r.fav); }
       if (!silent) syncActFav(t, r.fav);
       haptic('medium');
       refreshFavCount();
@@ -541,14 +545,13 @@
     $('searchInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); runSearch(); $('searchInput').blur(); } });
     document.querySelectorAll('[data-go]').forEach(c => c.onclick = safe(() => bentoGo(c.dataset.go)));
     $('hdAva').onclick = () => showScreen('profile');
-    $('playerBtn').onclick = () => { if (S.cur) { haptic('light'); openTrack(S.cur, false); } };
   }
   async function loadHomeData() {
     try {
       const ch = await api('/charts?tab=tiktok');
       const top = ch.items.slice(0, 3);
-      [['fan1', top[0]], ['fan2', top[1]], ['fan3', top[2]]].forEach(([id, t]) => {
-        const img = $(id);
+      [['fan1', top[0]]].forEach(([id, t]) => {
+        const img = soft(id); if (!img) return;
         if (t?.cover) { img.src = t.cover; img.hidden = false; img.style.background = 'none'; }
         else { img.hidden = true; }
         img.onerror = () => { img.hidden = true; };
@@ -590,20 +593,21 @@
   function updateOffRing() {
     const C = 151, n = S.offline.length, lim = S.offLimit;
     const off = C * (1 - Math.min(1, n / lim));
-    const ring = $('offRing'); if (ring) ring.style.strokeDashoffset = off;
+    const ring = soft('offRing'); if (ring) ring.style.strokeDashoffset = off;
   }
 
   // ── bento routing ──
   function bentoGo(key) {
     haptic('light');
     switch (key) {
-      case 'charts': openSub('scrCharts'); loadCharts($('scrCharts').querySelector('.chipbtn.active')?.dataset.chart || 'tiktok'); break;
+      case 'charts': openSub('scrCharts'); loadCharts($('scrCharts').querySelector('.tablink.active')?.dataset.chart || 'ru'); break;
       case 'link': openLink(); break;
       case 'mood': openSub('scrMood'); break;
       case 'tiktok': openSub('scrCharts'); loadCharts('tiktok'); break;
       case 'continue': if (S.lastTrack) { warmTrack(S.lastTrack); openTrackById(S.lastTrack.id); } else toast('Слушай что-нибудь, и тут появится трек'); break;
       case 'surprise': surprise(); break;
       case 'favs': openFavorites(); break;
+      case 'mystats': case 'history': openHistoryList(); break;
       case 'pls': openPlaylists(); break;
       case 'offline': openSub('scrOffline'); renderOffline(); break;
       case 'effects': openGallery(); break;
@@ -795,6 +799,14 @@
   $('plPickClose').onclick = () => closePlPick();
   $('chipPl').onclick = () => { if (S.cur) openPlPick(S.cur); };
 
+  async function openHistoryList() {
+    try {
+      const d = await api('/history?kind=play');
+      openSub('scrResults'); $('resultsTitle').textContent = 'История';
+      S.queue = d.items || [];
+      renderList($('resultsList'), d.items || []);
+    } catch (e) { toast(e.message); }
+  }
   async function openFavorites() {
     try {
       const d = await api('/favorites');
@@ -846,6 +858,24 @@
     try {
       const d = await api(`/charts?tab=${tab}${tab === 'country' && cc ? `&country=${cc}` : ''}`);
       S.queue = d.items;
+      // «На вершине» — топ-3 карточки (desktop-макет)
+      const topBox = soft('chartTop');
+      if (topBox) {
+        topBox.innerHTML = '';
+        (d.items || []).slice(0, 3).forEach((t, i) => {
+          const c = document.createElement('button');
+          c.className = 'topcard glass';
+          const cm = t.chartMeta || {};
+          c.innerHTML = `<span class="tc-rank">${String(i + 1).padStart(2, '0')}</span>
+            ${cm.delta && cm.delta !== 'same' ? `<span class="cdelta ${cm.delta}">${cm.delta === 'new' ? 'NEW' : cm.delta === 'up' ? '↑' + (cm.move || '') : '↓' + (cm.move || '')}</span>` : ''}
+            <img src="${esc(t.cover || coverUrl(t, 160))}" alt="" onerror="this.style.display='none'">
+            <p class="ttitle">${esc(t.title)}</p><p class="tartist">${esc(t.artist)}</p>
+            <span class="tcplay"><svg viewBox="0 0 24 24" width="16" height="16"><path d="M9 6.5v11l9.5-5.5z" fill="#0a0a0c"/></svg></span>`;
+          c.onclick = () => { try { warmTrack(t); openTrackById(t.id); } catch {} };
+          topBox.appendChild(c);
+        });
+        topBox.hidden = !(d.items || []).length;
+      }
       const srcEl = $('chartsSrc');
       const bits = [d.src || ''];
       if (d.meta?.viral) bits.push('публичного TikTok-чарта нет — реальные тренды Мирас');
@@ -1168,14 +1198,19 @@
     initDial();
     try { $('tBlurImg').src = t.cover || ''; } catch {}
     paintDeck();
-    paintHalo('#1746C7'); // fallback-ореол до прихода палитры обложки
+    paintHalo('#8e8e96'); // нейтральный ореол до прихода палитры обложки
     if (t.cover) { setCoverImg(img, t, 640); img.hidden = false; ph.style.display = 'none'; } else { img.hidden = true; ph.style.display = 'grid'; }
     $('pFav').classList.remove('faved');
+    $('pFav2') && $('pFav2').classList.remove('faved');
+    paintMini(t);
+    $('lTitle').textContent = t.title || '—';
+    $('lArtist').textContent = t.artist || '—';
+    const lc = $('lCover');
+    if (lc) { if (t.cover) { lc.onerror = () => { lc.hidden = true; }; lc.src = t.cover; lc.hidden = false; } else lc.hidden = true; }
     $('track').hidden = false; $('track').classList.add('open');
     S.trackOpen = true;
     const tN = $('tNotice'); if (tN) tN.hidden = true;
-    $('playerBtn').hidden = true;
-    document.querySelector('.bottombar').style.display = 'none';
+    barHide();
     $('trackSnap').scrollTop = 0;
     requestAnimationFrame(() => { measureBar(); paintProgress(true); });
     tg?.BackButton?.show(); tg?.BackButton?.onClick(closeTrack);
@@ -1200,13 +1235,18 @@
     const btn = $('pPlay');
     const was = btn.classList.contains('playing');
     btn.classList.toggle('playing', !!playing);
+    // зеркала: страница текста + мини-плеер островка
+    const p2 = $('pPlay2'); if (p2.id) p2.classList.toggle('playing', !!playing);
+    const mp = $('miniPlay'); if (mp.id) mp.classList.toggle('playing', !!playing);
+    const trk = document.getElementById('track');
+    if (trk) trk.classList.toggle('paused', !playing);
     if (was !== !!playing) { // мягкая пружина при смене состояния
       btn.classList.remove('morph'); void btn.offsetWidth; btn.classList.add('morph');
     }
   }
   function page2Visible() {
     const p2 = $('tpage2'), r = $('trackSnap').getBoundingClientRect();
-    return Math.min(1, Math.max(0, (r.bottom - p2.getBoundingClientRect().top) / r.height)) > .5;
+    return Math.min(1, Math.max(0, (r.right - p2.getBoundingClientRect().left) / r.width)) > .5;
   }
   async function startRun(posP) {
     const rid = ++S.reqId;
@@ -1349,11 +1389,9 @@
     setTimeout(() => { $('track').hidden = true; }, 260);
     FXE?.engine.stop();
     tg?.BackButton?.hide();
-    document.querySelector('.bottombar').style.display = S.sub ? 'none' : '';
-    $('playerBtn').hidden = !(S.playing && S.cur);
+    barShow();
     saveProgress();
   }
-  $('playerBtn').onclick = () => { if (S.cur) openTrack(S.cur, false); };
   document.querySelectorAll('[data-trackback]').forEach(b => b.onclick = () => { haptic('light'); closeTrack(); });
 
   // transport
@@ -1387,6 +1425,10 @@
     rp.dataset.mode = S.repeat;
     const one = rp.querySelector('.rep1');
     if (one) one.hidden = S.repeat !== 'one';
+    // зеркала: главные кнопки транспорта + страница текста
+    const psh = $('pShuffle'); if (psh.id) psh.classList.toggle('on', !!S.shuffle);
+    const psh2 = $('pShuffle2'); if (psh2.id) psh2.classList.toggle('on', !!S.shuffle);
+    const prp2 = $('pRepeat2'); if (prp2.id) { prp2.classList.toggle('on', S.repeat !== 'off'); prp2.dataset.mode = S.repeat; }
     try { localStorage.setItem('mirai_transport', JSON.stringify({ shuffle: !!S.shuffle, repeat: S.repeat })); } catch {}
   }
   (function restoreTransport() { try { const v = JSON.parse(localStorage.getItem('mirai_transport') || '{}'); S.shuffle = !!v.shuffle; S.repeat = v.repeat === 'one' ? 'one' : v.repeat === 'all' ? 'all' : 'off'; } catch {} })();
@@ -1417,6 +1459,61 @@
   $('chipShuffle').onclick = () => { S.shuffle = !S.shuffle; if (S.shuffle && S.queue.length > 1) { for (let i = S.queue.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [S.queue[i], S.queue[j]] = [S.queue[j], S.queue[i]]; } } $('chipShuffle').classList.toggle('on', S.shuffle); haptic('light'); };
   $('chipOffline').onclick = () => { if (S.cur) saveOffline(S.cur); };
   $('tMenu').onclick = () => { if (S.cur) trackMenu(S.cur); };
+
+  // ── нижний островок: вкладки уже в .tabbtn; мини-плеер ──
+  function paintMini(t) {
+    if (!t) return;
+    $('miniTitle').textContent = t.title || 'Miras';
+    $('miniArtist').textContent = t.artist || '';
+    const mi = $('miniImg');
+    if (mi) {
+      if (t.cover) { mi.src = coverUrl(t, 96); mi.hidden = false; }
+      else { mi.removeAttribute('src'); mi.hidden = true; }
+    }
+    $('islandMini').dataset.has = '1';
+  }
+  $('islandMini').onclick = () => { if (S.cur && !S.trackOpen) { haptic('light'); openTrack(S.cur, false); } };
+  $('miniPlay').onclick = (e) => { e.stopPropagation(); if (!S.cur) { surprise(); return; } $('pPlay').click(); };
+
+  // зеркала транспорта на странице текста и в островке
+  $('pShuffle').onclick = () => $('chipShuffle').click();
+  [['pPlay2', 'pPlay'], ['pPrev2', 'pPrev'], ['pNext2', 'pNext'], ['pRepeat2', 'pRepeat'], ['pShuffle2', 'pShuffle']].forEach(([a, b]) => {
+    const A = $(a), B = $(b);
+    if (A && B) A.onclick = (e) => { e.preventDefault(); B.click(); };
+  });
+  $('pFav2').onclick = () => { if (S.cur) { toggleFav(S.cur); const b = $('pFav2'); b.classList.remove('burst'); void b.offsetWidth; b.classList.add('burst'); } };
+
+  // ── режимы страницы текста: Строки / Созвездия / Рукопись / Пластинка ──
+  const LMODES = ['lines', 'const', 'script', 'vinyl'];
+  function setLMode(m, save) {
+    if (!LMODES.includes(m)) m = 'lines';
+    S._lmode = m;
+    const page = $('tpage2');
+    if (!page.id) return;
+    page.dataset.mode = m;
+    document.getElementById('track')?.classList.add('page2on');
+    [...$('lyrTabs').children].forEach(b => b.classList.toggle('active', b.dataset.lmode === m));
+    const scr = $('lyrScroll');
+    scr.classList.toggle('script', m === 'script');
+    const vwrap = $('vinylWrap');
+    if (vwrap) vwrap.hidden = m !== 'vinyl';
+    const csvg = $('constSvg');
+    if (csvg) csvg.style.display = m === 'const' ? '' : 'none';
+    // созвездия рисуются по позициям слов — это lyrDraw-режим движка
+    if (m === 'const') { if ((S.settings.lyrDraw || 'verse') !== 'constellations') { S.settings.lyrDraw = 'constellations'; applyLyrStyle(); } }
+    else if (S.settings.lyrDraw === 'constellations') { S.settings.lyrDraw = 'verse'; applyLyrStyle(); }
+    const vi = $('vinylImg');
+    if (vi && S.cur?.cover) { vi.src = coverUrl(S.cur, 320); vi.hidden = false; }
+    if (save) { try { localStorage.setItem('miras_ltab', m); } catch {} }
+  }
+  [...$('lyrTabs').children].forEach(b => b.onclick = () => { haptic('light'); setLMode(b.dataset.lmode, true); });
+  (function restoreLMode() { let m = 'lines'; try { m = localStorage.getItem('miras_ltab') || 'lines'; } catch {} setLMode(m, false); })();
+
+  // «Слушать» на баннере чартов → список «Выбор Miras»
+  $('bannerGo').onclick = () => { document.querySelector('#chartTabs [data-chart="tiktok"]')?.click(); haptic('light'); };
+
+  // четвёртое действие в меню трека — в плейлист
+  $('actPl').onclick = safe(() => { const t = S._actTrack; if (!t) return; closeActSheet(); openPlPick(t); });
   // ── action sheet: 3 действия, всё обратной связи — текст внутри окна ──
   $('actClose').onclick = closeActSheet;
   $('actSheet').addEventListener('click', (e) => { if (e.target === $('actSheet')) closeActSheet(); });
@@ -1465,7 +1562,6 @@
     }
     S.playing = false; setState('idle');
     syncPlayIcon(false); clearInterval(S.progTimer); FXE?.engine.stop();
-    $('playerBtn').hidden = true;
     paintProgress(true);
   }
   S.audio.addEventListener('ended', onEnded);
@@ -1517,7 +1613,7 @@
   }
   // ── G4: аналоговый dial v2 (реф 415: 60 делений, дуга прогресса, чипы-иконки на дуге, светящаяся стрелка с противовесом) ──
   function initDial() {
-    const svg = $('tDial'); if (!svg || svg.dataset.init) return; svg.dataset.init = '1';
+    const svg = soft('tDial'); if (!svg || svg.dataset.init) return; svg.dataset.init = '1';
     const NS = 'http://www.w3.org/2000/svg';
     const ticks = $('dialTicks'), icons = $('dialIcons');
     const CX = 150, CY = 150, R = 104, RI = 120;
@@ -1548,7 +1644,7 @@
     });
   }
   function updateDial(p, t, dur) {
-    const hand = $('dialHand'); if (!hand || !$('tDial').dataset.init) return;
+    const hand = soft('dialHand'), dialSvg = soft('tDial'); if (!hand || !dialSvg || !dialSvg.dataset.init) return;
     const pc = Math.max(0, Math.min(1, p));
     const deg = -120 + pc * 240;
     hand.setAttribute('transform', `rotate(${deg.toFixed(2)} 150 150)`);
@@ -1558,7 +1654,7 @@
     $('dialLeft').textContent = '−' + fmt(Math.max(0, (dur ?? 0) - (t ?? 0)));
   }
   function dialSeek(ev) {
-    const svg = $('tDial'); const r = svg.getBoundingClientRect();
+    const svg = soft('tDial'); if (!svg) return; const r = svg.getBoundingClientRect();
     const cx = r.left + r.width / 2, cy = r.top + (150 / 168) * r.height;
     let ang = Math.atan2(ev.clientX - cx, cy - ev.clientY) * 180 / Math.PI;
     ang = Math.max(-120, Math.min(120, ang));
@@ -1567,7 +1663,7 @@
   }
   // ── G4: halo (M4) + deck (M3) + blur-bg (M5) ──
   function paintDeck() {
-    const L = $('tDeckL'), R = $('tDeckR'); if (!L) return;
+    const L = soft('tDeckL'), R = soft('tDeckR'); if (!L || !R) return;
     const q = S.queue || [], i = S.qIndex ?? 0;
     const prev = i > 0 ? q[i - 1] : null, next = i < q.length - 1 ? q[i + 1] : null;
     const paint = (btn, tr) => {
@@ -1579,7 +1675,7 @@
     paint(L, prev); paint(R, next);
   }
   function paintHalo(color) {
-    const h = $('tHalo'); if (!h || !color) return;
+    const h = soft('tHalo'); if (!h || !color) return;
     h.style.background = `radial-gradient(circle at 50% 45%, ${color}66, ${color}33 45%, transparent 70%)`;
   }
   function paintProgress(force) {
@@ -1601,11 +1697,20 @@
     if (dot) dot.style.transform = `translateX(${p * (S._barW || 1)}px) scale(var(--knobS,1))`;
     $('pCur').textContent = fmt(Math.min(t ?? 0, dur ?? 0));
     $('pDur').textContent = fmt(dur ?? 0);
+    // зеркала на странице текста
+    const lF = $('lProgFill'), lD = $('lProgDot');
+    if (lF) lF.style.transform = `scaleX(${p})`;
+    if (lD) lD.style.transform = `translateX(${p * (S._lbarW || 1)}px)`;
+    const lc = $('lCur'), ld = $('lDur');
+    if (lc) lc.textContent = fmt(Math.min(t ?? 0, dur ?? 0));
+    if (ld) ld.textContent = fmt(dur ?? 0);
     updateDial(p, t, dur);
   }
   function measureBar() {
     const r = prog.getBoundingClientRect();
     S._barW = Math.max(1, r.width);
+    const lb = document.getElementById('lProgBar');
+    S._lbarW = lb ? Math.max(1, lb.getBoundingClientRect().width) : S._barW;
   }
   function startProgLoop() {
     if (S._progRaf) return;
@@ -1637,7 +1742,7 @@
     return dur;
   };
   // dial seek
-  const dialEl = $('tDial');
+  const dialEl = soft('tDial');
   if (dialEl) {
     let dialScrub = false;
     dialEl.addEventListener('pointerdown', (e) => { dialScrub = true; dialEl.setPointerCapture?.(e.pointerId); dialSeek(e); });
@@ -1731,6 +1836,7 @@
     FXE.engine.setPalette(rgb(lum), rgb(Math.min(72, lum + 26)));
   }
   async function coverPalette(url) {
+    if (!FXE?.engine) return;
     if (url && /archive\.org\/services\/img/i.test(url)) { synthPalette(S.cur?.id || url); return; }
     try {
       if (!url) throw 0;
@@ -1868,6 +1974,9 @@
         const w = $('lyrScroll');
         w.style.transform = `translateY(${-target}px)`;
         requestAnimationFrame(() => drawConstellation(idx));
+        // пластинка: текст текущей строки под диском
+        const vline = $('vinylLine');
+        if (vline && !(S._lmode && S._lmode !== 'vinyl')) vline.textContent = (els[idx].textContent || '—').trim();
       }
     }
     // слово-подсветка внутри активной строки (пропорционально длине слов)
@@ -1899,9 +2008,8 @@
     dots[0].classList.toggle('on', vis <= .5);
     dots[1].classList.toggle('on', vis > .5);
   }, { passive: true });
-  $('fxOpen').onclick = () => openGallery();
   $('lyrRetry').onclick = () => { if (S.cur) { haptic('light'); loadLyrics(S.cur, true); } };
-  $('tPeek').onclick = () => { $('trackSnap').scrollTo({ top: $('trackSnap').clientHeight, behavior: 'smooth' }); haptic('light'); };
+  $('tPeek').onclick = () => { $('trackSnap').scrollTo({ left: $('trackSnap').clientWidth, behavior: 'smooth' }); haptic('light'); };
 
   // ── effects gallery ──
   let galLockTimer = 0;
@@ -2083,11 +2191,82 @@
   function paintWall(dataUrl) {
     const img = $('wallImg'), box = $('wallpaper');
     if (!img) return;
-    if (dataUrl) { img.src = dataUrl; img.hidden = false; box.classList.add('on'); $('wallReset').hidden = false; }
-    else { img.removeAttribute('src'); img.hidden = true; box.classList.remove('on'); $('wallReset').hidden = true; }
+    if (dataUrl) { img.src = dataUrl; img.hidden = false; $('wallReset').hidden = false; }
+    else { img.removeAttribute('src'); img.hidden = true; $('wallReset').hidden = true; }
   }
-  async function initWall() { const w = await wallGet(); if (w) paintWall(w); }
-  $('wallBtn') && ($('wallBtn').onclick = () => $('wallFile').click());
+  function wallClass(w) {
+    const box = $('wallpaper');
+    if (!box) return;
+    box.classList.remove('wall-mono', 'wall-mosaic');
+    if (w === 'mono' || w === 'mosaic') box.classList.add('wall-' + w);
+  }
+  // коллаж-обои: 2×2 из обложек недавнего
+  let _collageData = '', _collageSig = '';
+  function buildCollageWall() {
+    const covers = [...new Set([S.lastTrack?.cover, ...Object.values(S.plCovers || {})].filter(Boolean))].slice(0, 4);
+    if (!covers.length) return Promise.resolve('');
+    const sig = covers.join('|');
+    if (sig === _collageSig) return Promise.resolve(_collageData);
+    return new Promise((res) => {
+      const W = 720, H = 1440, c = document.createElement('canvas');
+      c.width = W; c.height = H;
+      const cx = c.getContext('2d');
+      cx.fillStyle = '#0b0b0e'; cx.fillRect(0, 0, W, H);
+      let done = 0;
+      const finish = () => { try { _collageData = c.toDataURL('image/jpeg', .8); } catch { _collageData = ''; } _collageSig = sig; res(_collageData); };
+      covers.forEach((src, i) => {
+        const im = new Image();
+        im.crossOrigin = 'anonymous';
+        im.onload = () => {
+          const x = (i % 2) * W / 2, y = Math.floor(i / 2) * H / 2;
+          const k = Math.max(W / 2 / Math.max(1, im.naturalWidth), H / 2 / Math.max(1, im.naturalHeight));
+          const w2 = im.naturalWidth * k, h2 = im.naturalHeight * k;
+          cx.drawImage(im, x + (W / 2 - w2) / 2, y + (H / 2 - h2) / 2, w2, h2);
+          if (++done === covers.length) finish();
+        };
+        im.onerror = () => { if (++done === covers.length) finish(); };
+        im.src = src;
+      });
+    });
+  }
+  // обои: gradient | mono | mosaic | collage | photo (IndexedDB, старые фото подхватываются)
+  async function applyWall() {
+    const w = S.settings.wall;
+    wallClass(w);
+    if (w === 'photo') { paintWall(await wallGet()); return; }
+    if (w === 'collage') {
+      const c = await buildCollageWall();
+      if (c) { paintWall(c); return; }
+      wallClass(null); paintWall(null); return;
+    }
+    paintWall(null);
+  }
+  async function initWall() {
+    if (!S.settings.wall) { const p = await wallGet(); if (p) { S._wallHasPhoto = true; paintWall(p); return; } } // старые настройки: фото без типа
+    S._wallHasPhoto = !!(await wallGet());
+    await applyWall();
+    syncWallTiles();
+  }
+  function syncWallTiles() {
+    const cur = S.settings.wall || 'gradient';
+    document.querySelectorAll('[data-wall]').forEach(b => b.classList.toggle('sel', b.dataset.wall === cur));
+    const wp = $('wallPhoto');
+    if (wp.id) wp.classList.toggle('has', !!S._wallHasPhoto);
+  }
+  function openWallSheet() { const sh = $('wallSheet'); syncWallTiles(); sh.hidden = false; requestAnimationFrame(() => sh.classList.add('open')); haptic('light'); }
+  function closeWallSheet() { const sh = $('wallSheet'); sh.classList.remove('open'); setTimeout(() => { sh.hidden = true; }, 220); }
+  $('wallBtn').onclick = openWallSheet;
+  $('wallBtnTop').onclick = openWallSheet;
+  $('wallClose').onclick = closeWallSheet;
+  document.querySelectorAll('[data-wall]').forEach(b => b.onclick = async () => {
+    const w = b.dataset.wall;
+    haptic('medium');
+    if (w === 'photo') { if (b.closest('#wallSheet')) closeWallSheet(); $('wallFile').click(); return; }
+    S.settings.wall = w; saveSettingsDebounced(); syncWallTiles();
+    if (w === 'collage') toast('Собираю коллаж из обложек…');
+    await applyWall();
+    if (b.closest('#wallSheet')) closeWallSheet();
+  });
   $('wallFile') && ($('wallFile').onchange = async (e) => {
     const f = e.target.files?.[0]; if (!f) return;
     if (!/^image\//.test(f.type)) { toast('Это не фото'); return; }
@@ -2100,12 +2279,20 @@
       c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
       const dataUrl = c.toDataURL('image/jpeg', 0.82);
       await wallSet(dataUrl);
-      paintWall(dataUrl);
-      toast('Обои поставлены, без искажений');
+      S.settings.wall = 'photo'; saveSettingsDebounced();
+      paintWall(dataUrl); wallClass('photo'); syncWallTiles();
+      toast('Обои поставлены, без искажений'); haptic('success');
     } catch { toast('Не вышло, попробуй другое фото'); }
     e.target.value = '';
   });
-  $('wallReset') && ($('wallReset').onclick = async () => { await wallDel(); paintWall(null); toast('Обои сброшены'); });
+  const wallResetAll = async () => {
+    await wallDel();
+    S.settings.wall = 'gradient'; saveSettingsDebounced();
+    paintWall(null); wallClass(null); syncWallTiles();
+    toast('Обои сброшены'); haptic('medium');
+  };
+  $('wallReset') && ($('wallReset').onclick = wallResetAll);
+  $('wallQuickReset') && ($('wallQuickReset').onclick = wallResetAll);
   initWall();
   function buildProfileControls() {
     // quality
@@ -2115,6 +2302,7 @@
     // switches
     const bindSwitch = (id, key, after, invert) => {
       const el = $(id);
+      if (!el.id) return;
       const paint = () => { const v = invert ? S.settings[key] === false : !!S.settings[key]; el.setAttribute('aria-checked', String(v)); };
       el.onclick = () => { const v = invert ? S.settings[key] === false : !!S.settings[key]; if (invert) S.settings[key] = !v; else S.settings[key] = !v; paint(); saveSettingsDebounced(); after?.(); haptic('light'); };
       paint();
@@ -2125,12 +2313,15 @@
       if (S.settings.reduceMotion) { FXE.engine.reduced = true; FXE.engine._govern(); }
       else { FXE.engine.reduced = matchMedia('(prefers-reduced-motion: reduce)').matches; FXE.engine._govern(); }
     });
-    bindSwitch('notifyBtn', 'notify');
+    if (soft('notifyBtn')) bindSwitch('notifyBtn', 'notify');
     // smooth
-    const smChips = $('smoothChips'); smChips.innerHTML = '';
-    [['auto', 'Авто'], ['max', 'Максимум'], ['eco', 'Экономный']].forEach(([k, l], i) => chip(smChips, l, k === (S.settings.smooth || 'auto'), () => { S.settings.smooth = k; syncChipActive(smChips, i); saveSettingsDebounced(); detectTier(); }));
+    const smChips = soft('smoothChips');
+    if (smChips) {
+      smChips.innerHTML = '';
+      [['auto', 'Авто'], ['max', 'Максимум'], ['eco', 'Экономный']].forEach(([k, l], i) => chip(smChips, l, k === (S.settings.smooth || 'auto'), () => { S.settings.smooth = k; syncChipActive(smChips, i); saveSettingsDebounced(); detectTier(); }));
+    }
     // glass: Simple / Liquid (G3)
-    const gChips = $('glassChips'); if (gChips) {
+    const gChips = soft('glassChips'); if (gChips) {
       gChips.innerHTML = '';
       const cur = document.documentElement.dataset.glass || 'liquid';
       [['simple', 'Simple'], ['liquid', 'Liquid']].forEach(([k, l], i) => chip(gChips, l, k === cur, () => {
@@ -2150,7 +2341,7 @@
     const aChips = $('alignChips'); aChips.innerHTML = '';
     [['center', 'По центру'], ['left', 'Слева']].forEach(([k, l], i) => chip(aChips, l, k === (S.settings.lyrAlign || 'center'), () => { S.settings.lyrAlign = k; syncChipActive(aChips, i); applyLyrStyle(); saveSettingsDebounced(); }));
     // how lyrics are drawn (G4 M2): verse | line | word | constellations
-    const dChips = $('lyrDrawChips'); if (dChips) {
+    const dChips = soft('lyrDrawChips'); if (dChips) {
       dChips.innerHTML = '';
       [['verse', 'Строфа'], ['line', 'Строка'], ['word', 'По словам'], ['constellations', 'Созвездия']].forEach(([k, l], i) => chip(dChips, l, k === (S.settings.lyrDraw || 'verse'), () => { S.settings.lyrDraw = k; syncChipActive(dChips, i); applyLyrStyle(); saveSettingsDebounced(); haptic('light'); }));
     }
@@ -2167,8 +2358,10 @@
       ['violet', 'Аметист', 'linear-gradient(90deg,#6d3adf,#a86bff)'],
       ['ember', 'Угли', 'linear-gradient(90deg,#c2560f,#ff9a3d)'],
     ];
-    const tt = $('themeTiles'); tt.innerHTML = '';
-    THEMES.forEach(([k, l, sw], i) => {
+    const tt = soft('themeTiles');
+    if (tt) {
+      tt.innerHTML = '';
+      THEMES.forEach(([k, l, sw], i) => {
       const b = document.createElement('button');
       b.className = 'themetile' + (k === (S.settings.theme || 'midnight') ? ' active' : '');
       b.innerHTML = `<span class="swatch" style="background:${sw}"></span>${l}`;
@@ -2179,15 +2372,11 @@
         saveSettingsDebounced(); haptic('medium');
       };
       tt.appendChild(b);
-    });
+      });
+    }
     // library grid
     $('libFavs').onclick = openFavorites;
-    $('libHist').onclick = safe(async () => {
-      const d = await api('/history?kind=play');
-      openSub('scrResults'); $('resultsTitle').textContent = 'История';
-      S.queue = d.items || [];
-      renderList($('resultsList'), d.items || []);
-    });
+    $('libHist').onclick = openHistoryList;
     $('libOff').onclick = () => { openSub('scrOffline'); renderOffline(); };
     $('libClearHist').onclick = () => confirmSheet('Очистить историю?', 'Удалится вся история прослушиваний, избранное останется.', async () => {
       await api('/history/clear', { method: 'POST' });
@@ -2202,7 +2391,6 @@
       setTimeout(() => URL.revokeObjectURL(url), 3000);
       toast('Сохранила список в файл');
     });
-    $('offOpen').onclick = () => { openSub('scrOffline'); renderOffline(); };
     $('supportBtn').onclick = () => { try { tg?.openTelegramLink?.('https://t.me/MirasApp_bot'); } catch {} };
     // pro
     $('buyMonth').onclick = () => buy('month');
@@ -2232,9 +2420,14 @@
       renderProfile();
     });
     // stats tiles → history / favorites
-    $('stPlayedT').onclick = $('libHist').onclick;
-    $('stFavsT').onclick = openFavorites;
-    $('stHoursT').onclick = $('libHist').onclick;
+    $('stPlayed').onclick = openHistoryList;
+    $('stHours').onclick = openHistoryList;
+    $('stFavs').onclick = openFavorites;
+    // действия профиля: Музыка / Плейлисты / Поделиться
+    $('pactMusic').onclick = openHistoryList;
+    $('pactPls').onclick = openPlaylists;
+    $('pactShare').onclick = openCard;
+    syncWallTiles();
   }
   // ── созвездия (M2): светящиеся точки-слова, соединённые линиями ──
   function drawConstellation(idx) {
@@ -2374,7 +2567,7 @@
   function renderProfile() {
     $('pNick').textContent = S.user?.nickname || '—';
     const pro = S.pro;
-    $('pStatus').textContent = pro ? 'Pro 🖤' : 'Free';
+    const pstat = soft('pStatus'); if (pstat) pstat.textContent = pro ? 'Pro 🖤' : 'Free';
     const btns = $('proBtns'), stateLine = $('proStateLine'), restore = $('proRestore');
     if (pro) {
       btns.style.display = 'none';
@@ -2400,7 +2593,7 @@
       $('libOffCnt') && ($('libOffCnt').textContent = `${S.offline.length}/${S.offLimit}`);
       updateOffRing();
     }).catch(() => {});
-    $('effCur').textContent = FXMETA[S.settings.effect || 'aurora']?.name || 'Aurora Waves';
+    const effEl = soft('effCur'); if (effEl) effEl.textContent = FXMETA[S.settings.effect || 'aurora']?.name || 'Aurora Waves';
     // moderation entry points
     if (S.mod) {
       $('modBtn').hidden = false;
@@ -2408,7 +2601,7 @@
       if (card) card.hidden = false;
     }
     // effects mini live preview
-    const mini = $('effMini');
+    const mini = soft('effMini');
     if (mini && FXE?.engine.renderFrameInto) {
       try { FXE.engine.renderFrameInto(mini, S.settings.effect || 'aurora'); } catch {}
     }
@@ -2427,7 +2620,7 @@
   let saveT = null;
   function saveSettingsDebounced() { clearTimeout(saveT); saveT = setTimeout(() => api('/settings', { method: 'POST', body: S.settings }).catch(() => {}), 500); }
   function applySettings() {
-    applyLyrStyle(); applyVolume(); applySpeed(); applyTheme();
+    applyLyrStyle(); applyVolume(); applySpeed(); applyTheme(); applyWall();
     if (S.settings.effect) FXE?.engine.setEffect(S.settings.effect, S.settings.effParams);
   }
 

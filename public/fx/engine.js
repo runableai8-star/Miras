@@ -233,7 +233,7 @@
   }
 
   let onFps = () => {};
-  const engine = new Engine(document.getElementById('fxCanvas'));
+  const engine = new Engine(document.getElementById('lyrBg') || document.getElementById('fxCanvas'));
   window.MiraiFX = {
     engine,
     META,
@@ -241,4 +241,5 @@
     DEFAULTS: { color: 0, intensity: .7, speed: 1, sensitivity: .7, density: .7 },
     setFpsHandler(fn) { onFps = fn; },
   };
+  window.MirasFX = window.MiraiFX; // ребрендинг: app.js читает MirasFX
 })();
