@@ -258,3 +258,9 @@ _Конец handoff. Следующий шаг нового ИИ: Worker-cron (�
 ## МОСТ МИГРАЦИИ (16.12.2026)
 - Старый бот @MiraiMus_bot: webhook → `https://mirai-ach.pages.dev/tg/webhook-old` (тот же WEBHOOK_SECRET); обработчик подменяет env.BOT_TOKEN на env.OLD_BOT_TOKEN (секрет Pages `OLD_BOT_TOKEN`) — отвечает старым токеном, все кнопки/ссылки ведут на @MirasApp_bot. Файл-реэкспорт: functions/tg/webhook-old.js.
 - Аватарка нового бота (логотип miras) установлена через Bot API 9.4 setMyProfilePhoto (InputProfilePhoto static + attach://file).
+
+## MINI APP РЕГИСТРАЦИЯ (16.12.2026)
+- Root cause «зайдите через Telegram»: у нового бота Mini App не был зарегистрирован в BotFather → TG открывал вкладку без initData → app.js boot() падал и показывал заглушку.
+- Зарегистрировано через BotFather /newapp: title «Miras», описание, обложка 640×360 (логотип), URL https://mirai-ach.pages.dev, short_name **miras** → t.me/MirasApp_bot/miras.
+- Меню-кнопка бота: web_app «Открыть Miras» → https://mirai-ach.pages.dev/ (теперь валидна).
+- Auth: validateInitData принимает initData, подписанный любым из двух токенов (BOT_TOKEN + OLD_BOT_TOKEN, коммит ffcc881) — мост для юзеров старого бота.
