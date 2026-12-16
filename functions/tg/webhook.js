@@ -47,7 +47,16 @@ export async function onRequest({ request, env }) {
       const uid = String(sp.invoice_payload).split(':')[1] || String(upd.message.from.id);
       const plan = String(sp.invoice_payload).startsWith('pro_year') ? PRO_PLANS.year : PRO_PLANS.month;
       await db.grantPro(env, uid, plan.days);
-      await tg(env, 'sendMessage', { chat_id: upd.message.chat.id, text: 'Pro активирован, спасибо 🖤 безлимитный поиск и все эффекты уже включены' });
+      const receipt = [
+        '✦ Pro активирован, спасибо ❄️',
+        '',
+        'Чек:',
+        `План: ${plan.label}`,
+        `Сумма: ${sp.total_amount} ⭐ (Telegram Stars)`,
+        `Транзакция: ${sp.telegram_payment_charge_id || '—'}`,
+        `Дата: ${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC`,
+      ].join('\n');
+      await tg(env, 'sendMessage', { chat_id: upd.message.chat.id, text: receipt });
       return new Response('ok');
     }
     if (upd.inline_query) {
@@ -75,6 +84,34 @@ export async function onRequest({ request, env }) {
       await tg(env, 'answerInlineQuery', { inline_query_id: upd.inline_query.id, results, cache_time: 60 });
       return new Response('ok');
     }
+    if (upd.callback_query) {
+      const cb = upd.callback_query; const cid = cb.message?.chat?.id || String(cb.from.id);
+      if (cb.data === 'about') {
+        await tg(env, 'sendMessage', { chat_id: cid, text: 'Что умеет Mirai:\n\n• Поиск по 5 источникам, полные треки\n• Слова песни в 4 режимах — вплоть до «созвездий»\n• Аналоговый плеер-циферблат и 19 визуальных эффектов\n• Офлайн до 100 треков и свои обои\n• Чарты только из реальных источников' });
+      } else if (cb.data === 'pro_info') {
+        const plans = `${PRO_PLANS.month.label}: ${PRO_PLANS.month.price} ⭐\n${PRO_PLANS.year.label}: ${PRO_PLANS.year.price} ⭐`;
+        await tg(env, 'sendMessage', {
+          chat_id: cid,
+          text: `✦ Mirai Pro\n\n${plans}\n\nОплата — Telegram Stars, активация мгновенная.`,
+          reply_markup: { inline_keyboard: [[{ text: 'Купить месяц ⭐', callback_data: 'pro_buy_month' }, { text: 'Купить год ⭐', callback_data: 'pro_buy_year' }]] },
+        });
+      } else if (String(cb.data || '').startsWith('pro_buy_')) {
+        const planKey = cb.data === 'pro_buy_year' ? 'year' : 'month';
+        const plan = PRO_PLANS[planKey];
+        const invoice = await tg(env, 'createInvoiceLink', {
+          title: plan.label, description: 'Безлимитный поиск, все эффекты и полная настройка интерфейса',
+          payload: `${plan.payload}:${cb.from.id}`, currency: 'XTR', prices: [{ label: plan.label, amount: plan.price }],
+        });
+        if (invoice && invoice.ok && invoice.result) {
+          await tg(env, 'sendMessage', { chat_id: cid, text: 'Оплата Telegram Stars — открой счёт:', reply_markup: { inline_keyboard: [[{ text: `Оплатить ${plan.price} ⭐`, url: invoice.result }]] } });
+        } else {
+          await tg(env, 'sendMessage', { chat_id: cid, text: 'Счёт не создался, попробуй в приложении' });
+        }
+      }
+      await tg(env, 'answerCallbackQuery', { callback_query_id: cb.id }).catch?.(null);
+      try { await tg(env, 'answerCallbackQuery', { callback_query_id: cb.id }); } catch {}
+      return new Response('ok');
+    }
     if (upd.message && upd.message.text) { await handleMessage(env, upd.message); return new Response('ok'); }
   } catch {}
   return new Response('ok');
@@ -89,11 +126,21 @@ async function handleMessage(env, msg) {
   const isOwner = String(uid) === OWNER(env);
 
   if (cmd === '/start') {
+    const first = !(await db.getUser(env, uid));
+    const kb = { inline_keyboard: [
+      [{ text: '🎧 Открыть Mirai', web_app: { url: mini(env) } }],
+      [{ text: 'Что умеет Mirai', callback_data: 'about' }, { text: 'Mirai Pro ✦', callback_data: 'pro_info' }],
+    ] };
     await tg(env, 'sendMessage', {
       chat_id: cid,
-      text: '🖤 Mirai — музыка с живыми текстами и визуалом, который дышит в такт биту\n\nИщи треки прямо здесь или открой приложение, там полный плеер с синхронизированными словами и эффектами',
-      reply_markup: { inline_keyboard: [[{ text: 'Открыть Mirai', web_app: { url: mini(env) } }]] },
+      text: first
+        ? '❄️ Привет! Я Mirai — музыка с живыми текстами и визуалом, который дышит в такт биту\n\nКак играть:\n• просто напиши название песни — найду и вставлю карточку\n• открой приложение — там полный плеер, аналоговый циферблат и слова, которые поют вместе с тобой'
+        : 'С возвращением ❄️\n\nНапиши название трека — или открой приложение, там всё играет',
+      reply_markup: kb,
     });
+    if (first) {
+      try { await db.createUser(env, uid, msg.from.first_name || '', msg.from.username || ''); } catch {}
+    }
     return;
   }
   if (cmd === '/stats') {
@@ -167,10 +214,12 @@ async function handleMessage(env, msg) {
     return;
   }
   if (cmd === '/pro') {
+    const pro = (await db.isPro(env, uid)) || isOwner;
+    if (pro) { await tg(env, 'sendMessage', { chat_id: cid, text: 'Pro уже активен ❄️ все возможности открыты' }); return; }
     await tg(env, 'sendMessage', {
       chat_id: cid,
-      text: `🖤 Mirai Pro\n\nБезлимитный поиск, все 17 эффектов с настройками, полная кастомизация интерфейса\n\nМесяц, ${PRO_PLANS.month.price} ⭐\nГод, ${PRO_PLANS.year.price} ⭐\n\nКупить можно внутри приложения`,
-      reply_markup: { inline_keyboard: [[{ text: 'Открыть Mirai', web_app: { url: mini(env) } }]] },
+      text: `✦ Mirai Pro\n\nБезлимитный поиск, все эффекты с настройками, полная кастомизация\n\nМесяц, ${PRO_PLANS.month.price} ⭐\nГод, ${PRO_PLANS.year.price} ⭐\n\nОплата — Telegram Stars, чек пришлю сюда`,
+      reply_markup: { inline_keyboard: [[{ text: 'Купить месяц ⭐', callback_data: 'pro_buy_month' }, { text: 'Купить год ⭐', callback_data: 'pro_buy_year' }]] },
     });
     return;
   }
