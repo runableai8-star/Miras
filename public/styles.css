@@ -855,3 +855,9 @@ html[data-glass="liquid"] .glass::before { background: radial-gradient(120% 60% 
 #cardSheet.open { opacity:1; }
 #cardSheet .sheetin { width:100%; max-width:560px; border-radius:22px 22px 0 0; padding:14px 18px calc(var(--sab,0px) + 20px); background:rgba(7,20,51,.96); }
 #cardSheet .grab { width:44px; height:4px; border-radius:2px; background:rgba(255,255,255,.25); margin:0 auto 10px; }
+
+/* M8 pulse orb */
+.padorb { position:absolute; }
+.orb-pulse { position:absolute; inset:-14px; border-radius:50%; border:1.5px solid rgba(125,211,252,.55); animation:orbPulse 2.4s var(--spring-soft,ease) infinite; pointer-events:none; }
+@keyframes orbPulse { 0% { transform:scale(.75); opacity:.9; } 70% { transform:scale(1.35); opacity:0; } 100% { opacity:0; } }
+@media (prefers-reduced-motion: reduce) { .orb-pulse { animation:none; opacity:.5; } }

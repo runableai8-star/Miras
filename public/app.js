@@ -599,13 +599,24 @@
       case 'admin': openAdmin(); break;
     }
   }
+  // «Удиви меня» 70/30 (спека): 70% знакомое (история+избранное), 30% новинки (реальный чарт 'new')
   async function surprise() {
-    toast('Кидаем кости…');
+    toast('Собираю 70/30…');
     try {
-      const [ch, fv] = await Promise.all([api('/charts?tab=world'), api('/favorites')]);
-      const pool = [...(ch.items || []), ...(fv.items || [])];
+      const [ch, fv, hs, nw] = await Promise.all([
+        api('/charts?tab=world').catch(() => ({})),
+        api('/favorites').catch(() => ({})),
+        api('/history?kind=play').catch(() => ({})),
+        api('/charts?tab=new').catch(() => ({}))
+      ]);
+      const fam = [...(hs.items || []), ...(fv.items || []), ...(ch.items || [])];
+      const fresh = (nw.items || []);
+      let pool = fam, tag = 'знакомое';
+      const r = Math.random();
+      if (fresh.length && (r >= 0.7 || !fam.length)) { pool = fresh; tag = 'новизна'; }
       const pick = pool[Math.floor(Math.random() * pool.length)];
       if (!pick) { toast('Пул пуст, зайди позже'); return; }
+      toast(tag === 'новизна' ? '30% — держи новинку' : '70% — то, что тебе близко');
       openTrack(pick, false);
     } catch (e) { toast(e.message); }
   }
