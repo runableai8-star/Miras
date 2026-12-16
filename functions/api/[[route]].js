@@ -234,7 +234,13 @@ export async function onRequest({ request, env, params, waitUntil }) {
         if (!items && env.TG_SESSION && env.TG_API_ID) {
           // @VoiceShazamBot как основной источник: полный трек за ~1–4 с
           try {
-            const r = await vsbTrack(env, q, console.log);
+            let r = null;
+            try {
+              r = await Promise.race([
+                vsbTrack(env, q, console.log),
+                new Promise(res => setTimeout(() => res(null), 20000)),
+              ]);
+            } catch (vsbErr) { console.log('vsb: search failed', vsbErr?.message || vsbErr); }
             if (r && r.meta) {
               const { meta } = r;
               const id = 'vs_' + meta.docId.slice(0, 12) + '~' + meta.accessHash.slice(0, 8);

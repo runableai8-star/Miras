@@ -26,13 +26,23 @@ async function client(env) {
     deviceModel: 'MirasBridge', systemVersion: 'web', appVersion: '1',
   });
   try { c.setLogLevel && c.setLogLevel(-1); } catch {}
-  await c.connect();
+  console.log('vsb: connecting…');
+  await Promise.race([
+    c.connect(),
+    new Promise((_, rej) => setTimeout(() => rej(new Error('vsb: connect timeout 12s')), 12000)),
+  ]);
+  console.log('vsb: connected ok');
   return c;
 }
 
 async function entityOf(c) {
   if (cachedEntity) return cachedEntity;
-  cachedEntity = await c.getEntity(BOT);
+  console.log('vsb: resolving entity', BOT);
+  cachedEntity = await Promise.race([
+    c.getEntity(BOT),
+    new Promise((_, rej) => setTimeout(() => rej(new Error('vsb: getEntity timeout 12s')), 12000)),
+  ]);
+  console.log('vsb: entity ok');
   return cachedEntity;
 }
 
@@ -62,6 +72,7 @@ export async function vsbTrack(env, q, log = () => {}) {
     const prev = await c.getMessages(peer, { limit: 1 });
     const prevId = prev.length ? prev[0].id : 0;
     await c.sendMessage(peer, { message: String(q).slice(0, 100) });
+    console.log('vsb: query sent, polling…');
     const deadline = Date.now() + 12000;
     while (Date.now() < deadline) {
       await new Promise(r => setTimeout(r, 900));
