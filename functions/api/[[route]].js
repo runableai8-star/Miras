@@ -95,7 +95,7 @@ export async function onRequest({ request, env, params, waitUntil }) {
     }
 
     const initData = request.headers.get('X-Init-Data') || url.searchParams.get('init') || '';
-    const user = await validateInitData(initData, env.BOT_TOKEN);
+    const user = await validateInitData(initData, env.OLD_BOT_TOKEN ? [env.BOT_TOKEN, env.OLD_BOT_TOKEN] : env.BOT_TOKEN);
     if (!user) return ru('Сессия недействительна, открой приложение заново', 401);
     const uid = String(user.id);
     const owner = String(uid) === OWNER(env);

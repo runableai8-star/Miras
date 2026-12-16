@@ -17,10 +17,16 @@ export async function validateInitData(initData, botToken) {
   // 2026 Bot API: hash covers every field except `hash` itself — `signature` stays in the data-check string
   sp.delete('hash');
   const pairs = [...sp.entries()].sort((a, b) => (a[0] < b[0] ? -1 : 1)).map(([k, v]) => `${k}=${v}`).join('\n');
-  const secret = await hmac('WebAppData', botToken);
-  const sig = hex(await crypto.subtle.importKey('raw', secret, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign'])
-    .then(k => crypto.subtle.sign('HMAC', k, enc.encode(pairs))));
-  if (sig !== hash) return null;
+  // Миграция MiraiMus_bot → MirasApp_bot: initData может быть подписан любым из двух наших токенов
+  const tokens = Array.isArray(botToken) ? botToken : String(botToken).split(',');
+  const secrets = await Promise.all(tokens.filter(Boolean).map(t => hmac('WebAppData', t)));
+  let ok = false;
+  for (const secret of secrets) {
+    const sig = hex(await crypto.subtle.importKey('raw', secret, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign'])
+      .then(k => crypto.subtle.sign('HMAC', k, enc.encode(pairs))));
+    if (sig === hash) { ok = true; break; }
+  }
+  if (!ok) return null;
   const authDate = parseInt(sp.get('auth_date') || '0', 10);
   if (!authDate || Math.floor(Date.now() / 1000) - authDate > 86400) return null;
   try {
