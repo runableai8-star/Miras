@@ -8,8 +8,10 @@
   "keywords": [],
   "author": "",
   "license": "ISC",
-  "description": "",
   "dependencies": {
+    "big-integer": "^1.6.52",
+    "telegram": "^2.26.22",
     "wrangler": "^3.114.17"
-  }
+  },
+  "description": ""
 }

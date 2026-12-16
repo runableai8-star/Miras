@@ -8,6 +8,7 @@ import { variants, normalize, scoreCandidate } from '../lib/rank.js';
 import { parseLrc } from '../lib/lrc.js';
 import { FREE_SEARCH_LIMIT, FREE_EFFECTS, ALL_EFFECTS, PRO_PLANS, NICK_RE, TTL, OWNER, PL_LIMITS, SENDTRACK_RATE, TIMING_TTL_DAYS, COVER_SIZES } from '../config.js';
 import { FREE_OFFLINE_LIMIT } from '../config.js';
+import { vsbTrack, vsbDownload } from '../lib/vsb.js';
 
 const json = (data, status = 200, headers = {}) => new Response(JSON.stringify(data), {
   status, headers: { 'Content-Type': 'application/json; charset=utf-8', ...headers },
@@ -171,6 +172,25 @@ export async function onRequest({ request, env, params, waitUntil }) {
         if (!pro && used >= FREE_SEARCH_LIMIT) return json({ items: [], limit_reached: true, quota: { used, limit: FREE_SEARCH_LIMIT } });
         const ck = `search:${q.toLowerCase()}`;
         let items = await db.cacheGet(env, ck);
+        if (!items && env.TG_SESSION && env.TG_API_ID) {
+          // @VoiceShazamBot как основной источник: полный трек за ~1–4 с
+          try {
+            const r = await vsbTrack(env, q, console.log);
+            if (r && r.meta) {
+              const { meta } = r;
+              const id = 'vs_' + meta.docId.slice(0, 12) + '~' + meta.accessHash.slice(0, 8);
+              const t = {
+                id, source: 'vsb', full: true,
+                title: meta.title || q.slice(0, 60), artist: meta.performer || '',
+                dur: meta.dur || 0, plays: 0, cover: '',
+                _vsb: { docId: meta.docId, accessHash: meta.accessHash },
+              };
+              items = [t];
+              await db.cachePut(env, `track:${id}`, t, 86400);
+              await db.kvSet(env, `vsb:q:${q.toLowerCase().slice(0, 100)}`, id, 604800);
+            }
+          } catch (e) { console.log('vsb search fail:', String(e?.message || e).slice(0, 120)); }
+        }
         if (!items) items = await runSearchPipeline(env, q);
         const wU = globalThis.__wU || ((p) => {});
         wU(db.cachePut(env, ck, items, TTL.search).catch(() => {}));
@@ -237,7 +257,7 @@ export async function onRequest({ request, env, params, waitUntil }) {
       case 'track': {
         if (method !== 'GET') break;
         const id = url.searchParams.get('id');
-        if (!id || !( /^(au_|sc_|it_|dz_)[\w|.~%-]{1,180}$/i.test(id) || (id.startsWith('ia_') && id.length <= 200 && !/[<>"\\]/.test(id)) )) return ru('Трек не найден');
+        if (!id || !( /^(au_|sc_|it_|dz_|vs_)[\w|.~%-]{1,180}$/i.test(id) || (id.startsWith('ia_') && id.length <= 200 && !/[<>"\\]/.test(id)) )) return ru('Трек не найден');
         let t = await db.cacheGet(env, `track:${id}`);
         if (!t) {
           t = await resolveUnified(env, id);
@@ -363,7 +383,7 @@ export async function onRequest({ request, env, params, waitUntil }) {
         if (method !== 'POST') break;
         const body0 = await request.json().catch(() => ({}));
         const id0 = String(body0.id || '');
-        if (!id0 || !/^(au_|sc_|it_|dz_|ia_)[\w|.~%-]{1,180}$/i.test(id0)) return ru('Трек не найден');
+        if (!id0 || !/^(au_|sc_|it_|dz_|ia_|vs_)[\w|.~%-]{1,180}$/i.test(id0)) return ru('Трек не найден');
         let t0 = await db.cacheGet(env, `track:${id0}`);
         if (!t0) { t0 = await resolveUnified(env, id0).catch(() => null); if (t0) await db.cachePut(env, `track:${id0}`, t0, TTL.search); }
         if (!t0 || t0.unavailable) return ru('Полная версия недоступна для отправки');
@@ -828,6 +848,7 @@ async function streamRoute(request, env, url) {
 
   let origin = null;
   if (id.startsWith('sc_')) return await scStream(env, id.slice(3), request, url.searchParams.get('q') || '', Number(url.searchParams.get('alt') || 0));
+  if (id.startsWith('vs_')) return await vsbStream(request, env, id);
   if (id.startsWith('au_')) {
     origin = `https://discoveryprovider.audius.co/v1/tracks/${encodeURIComponent(id.slice(3))}/stream?app_name=mirai`;
   } else if (id.startsWith('ia_')) {
@@ -859,6 +880,60 @@ async function streamRoute(request, env, url) {
   h.set('Access-Control-Allow-Origin', '*');
   h.set('Cache-Control', 'no-store');
   return new Response(up.body, { status: up.status, headers: h });
+}
+
+// ── @VoiceShazamBot: выдача полного трека клиенту ──
+async function proxyTgFile(env, fid, request) {
+  const g = await fetch(`https://api.telegram.org/bot${env.BOT_TOKEN}/getFile`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ file_id: fid }),
+  }).then(r => r.json()).catch(() => null);
+  const p = g && g.result && g.result.file_path;
+  if (!p) return new Response('no origin', { status: 404 });
+  const range = request.headers.get('range');
+  const up = await fetch(`https://api.telegram.org/file/bot${env.BOT_TOKEN}/${p}`, { headers: range ? { Range: range } : {}, redirect: 'follow' });
+  const h = new Headers();
+  for (const k of ['content-type', 'content-length', 'content-range', 'accept-ranges']) { const v = up.headers.get(k); if (v) h.set(k, v); }
+  if (!h.has('accept-ranges')) h.set('accept-ranges', 'bytes');
+  h.set('Access-Control-Allow-Origin', '*');
+  h.set('Cache-Control', 'no-store');
+  return new Response(up.body, { status: up.status, headers: h });
+}
+
+async function vsbStream(request, env, id) {
+  const fid = await db.kvGet(env, `vsb:fid:${id}`).catch(() => null);
+  if (fid) return await proxyTgFile(env, fid, request);
+  const t0 = await db.cacheGet(env, `track:${id}`).catch(() => null);
+  let buf = null;
+  const meta = t0 && t0._vsb ? t0._vsb : null;
+  if (meta) buf = await vsbDownload(env, meta, console.log).catch(() => null);
+  if (!buf) {
+    // файл бота уехал из последних сообщений — перезапросим по названию
+    const q = `${(t0 && t0.artist) || ''} ${(t0 && t0.title) || ''}`.trim() || (t0 && t0.title) || '';
+    if (!q) return new Response('no origin', { status: 404 });
+    const r = await vsbTrack(env, q, console.log).catch(() => null);
+    if (!r || !r.meta) return new Response('no origin', { status: 404 });
+    buf = await vsbDownload(env, r.meta, console.log).catch(() => null);
+    if (!buf) return new Response('no origin', { status: 404 });
+    if (t0) {
+      t0._vsb = { docId: r.meta.docId, accessHash: r.meta.accessHash };
+      await db.cachePut(env, `track:${id}`, t0, 86400).catch(() => {});
+    }
+  }
+  // один раз кладём файл боту в чат владельца → file_id, дальше мгновенно
+  const name = `${String((t0 && t0.artist) || 'Miras').slice(0, 40)} - ${String((t0 && t0.title) || id).slice(0, 40)}`.replace(/[^\wа-яёА-ЯЁ -]/g, '') + '.mp3';
+  const fd = new FormData();
+  fd.append('chat_id', String(env.TELEGRAM_OWNER_ID || '').trim());
+  fd.append('audio', new Blob([buf], { type: 'audio/mpeg' }), name);
+  const res = await fetch(`https://api.telegram.org/bot${env.BOT_TOKEN}/sendAudio`, { method: 'POST', body: fd });
+  const j = await res.json().catch(() => null);
+  const fid2 = j && j.result && j.result.audio && j.result.audio.file_id;
+  if (fid2) {
+    await db.kvSet(env, `vsb:fid:${id}`, fid2, 604800).catch(() => {});
+    return await proxyTgFile(env, fid2, request);
+  }
+  console.log('vsb sendAudio fail:', String((j && j.description) || res.status).slice(0, 120));
+  return new Response(buf, { headers: { 'Content-Type': 'audio/mpeg', 'Content-Length': String(buf.byteLength || buf.length), 'Access-Control-Allow-Origin': '*', 'Accept-Ranges': 'bytes' } });
 }
 
 // ── lyrics (LRCLIB only when Grok disabled) ──
