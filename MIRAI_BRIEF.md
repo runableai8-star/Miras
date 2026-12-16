@@ -1,7 +1,7 @@
-# MIRAI (Мирай) — ПОЛНЫЙ БРИФ ПРОЕКТА · ОДИН ФАЙЛ
+# MIRAS (Мирас) — ПОЛНЫЙ БРИФ ПРОЕКТА · ОДИН ФАЙЛ
 Собран 03.12.2026. Прод-версия **v49** (deploy ac49c1f6).
 **Секретов здесь НЕТ** — все токены/ID заменены на плейсхолдеры вида `<CF_TOKEN>`.
-Живые креды — в отдельном файле `MIRAI_HANDOFF.md` (передавать только доверенному ИИ).
+Живые креды — в отдельном файле `MIRAS_HANDOFF.md` (передавать только доверенному ИИ).
 
 **Как пользоваться:** читать целиком сверху вниз — здесь вся архитектура, схема БД, API,
 логика плеера/бота/чартов/лирики, история багов B1–B14 с root cause, грабли песочницы,
@@ -11,20 +11,20 @@
 
 
 
-════════ ЧАСТЬ I · ЯДРО ПРОЕКТА (MIRAI_HANDOFF.md, санитизировано) ════════
-# MIRAI — ПОЛНЫЙ HANDOFF ДЛЯ ИИ
+════════ ЧАСТЬ I · ЯДРО ПРОЕКТА (MIRAS_HANDOFF.md, санитизировано) ════════
+# MIRAS — ПОЛНЫЙ HANDOFF ДЛЯ ИИ
 _Документ самодостаточен: содержит все секреты, команды, архитектуру, состояние и правила. Составлен 2026-12-16. Проверь `git log` в /home/user/mirai, если читаешь позже._
 
-⚠️ В этой копии токены ЗАМЕНЕНЫ плейсхолдерами. Живые значения — в MIRAI_HANDOFF.md / .mirai.env. Не публиковать; при утечке живых — ротация: Telegram через @BotFather (/revoke), Cloudflare в dash (API Tokens).
+⚠️ В этой копии токены ЗАМЕНЕНЫ плейсхолдерами. Живые значения — в MIRAS_HANDOFF.md / .mirai.env. Не публиковать; при утечке живых — ротация: Telegram через @BotFather (/revoke), Cloudflare в dash (API Tokens).
 
 ---
 
 ## 1. ЧТО ЭТО ЗА ПРОЕКТ
 
-**Mirai** — музыкальный мини-апп в Telegram (WebApp) + бот: поиск и прослушивание музыки из нескольких источников, лирика с караоке, чарты, визуальные эффекты (19 FX), оффлайн-режим, Pro-подписка за Telegram Stars (XTR).
+**Miras** — музыкальный мини-апп в Telegram (WebApp) + бот: поиск и прослушивание музыки из нескольких источников, лирика с караоке, чарты, визуальные эффекты (19 FX), оффлайн-режим, Pro-подписка за Telegram Stars (XTR).
 
 - **Прод WebApp:** https://mirai-ach.pages.dev (Cloudflare Pages, проект `mirai`, ветка main)
-- **Бот:** @MiraiMus_bot (id **9220794717**), кнопка WebApp открывает мини-апп
+- **Бот:** @MirasApp_bot (id **9130526007**), кнопка WebApp открывает мини-апп
 - **Владелец (owner):** Telegram id **<TG_OWNER>**, username **<OWNER_USERNAME>** (зашит через env `TELEGRAM_OWNER_ID` + проверка username в админ-роуте)
 - **Модератор:** id **<MOD_TG_ID>** (записан в D1, управление через admin/mods)
 - **Стек:** Cloudflare Pages Functions (serverless) + D1 (SQLite) + KV-паттерн через таблицу kvstore + Workers AI binding + ванильный JS-клиент без фреймворков
@@ -51,7 +51,7 @@ SOUNDCLOUD_CLIENT_ID=<SOUNDCLOUD_CLIENT_ID>
 - D1 database: имя `mirai-db`, id `<D1_DATABASE_ID>`, binding `DB`
 - AI binding: `AI` (Workers AI, используется для лирики при LYRICS_GROK_ENABLED=true)
 - **Переменные окружения Pages (зашифрованные, уже установлены в дашборде, НЕ в wrangler.toml):** `STREAM_SECRET`, `WEBHOOK_SECRET`, `SOUNDCLOUD_CLIENT_ID` + все ключи из .mirai.env (`CF_TOKEN` не нужен в Pages, он только для wrangler CLI)
-- **wrangler.toml `[vars]`** (публичные): `MINI_APP_URL=https://mirai-ach.pages.dev`, `BOT_USERNAME=MiraiMus_bot`, `TELEGRAM_OWNER_ID=<TG_OWNER>`, `LYRICS_GROK_ENABLED=true`
+- **wrangler.toml `[vars]`** (публичные): `MINI_APP_URL=https://mirai-ach.pages.dev`, `BOT_USERNAME=MirasApp_bot`, `TELEGRAM_OWNER_ID=<TG_OWNER>`, `LYRICS_GROK_ENABLED=true`
 
 **Telegram:**
 - Bot API: `https://api.telegram.org/bot<TG_TOKEN>/<method>`
@@ -63,7 +63,7 @@ SOUNDCLOUD_CLIENT_ID=<SOUNDCLOUD_CLIENT_ID>
 ## 3. КАК ДЕПЛОИТЬ (ТОЧНЫЕ КОМАНДЫ)
 
 ```bash
-# Деплой Mirai (из любой точки, токен из .mirai.env):
+# Деплой Miras (из любой точки, токен из .mirai.env):
 cd /home/user/mirai
 export CLOUDFLARE_API_TOKEN=$(grep -oP 'CF_TOKEN="\K[^"]+' /home/user/.mirai.env | head -1)
 export CLOUDFLARE_ACCOUNT_ID=<CF_ACCOUNT_ID>
@@ -103,7 +103,7 @@ npx wrangler pages deploy public --branch main --commit-dirty=true
 │   ├── styles.css             # ~895 строк (v38): glass Simple/Liquid, halo, deck, dial, karaoke, constsvg
 │   ├── fx/                    # engine.js + 19 эффектов (aurora, softglow FREE; остальные PRO) + glyph.js + bg.js (WebGL фон v2, domain-warped fbm)
 │   ├── offline-db.js          # IndexedDB mirai_offline: store tracks + wallpaper v2 key main
-│   ├── sw.js                  # ServiceWorker: SHELL mirai-shell-v1, network-first для charts/lyrics/trackday/trending, /api/stream НИКОГДА не кешировать
+│   ├── sw.js                  # ServiceWorker: SHELL miras-shell-v1, network-first для charts/lyrics/trackday/trending, /api/stream НИКОГДА не кешировать
 │   ├── fonts/                 # Onest 400/600, Unbounded 500/700, Cormorant, Marck Script (self-hosted cyr)
 │   ├── icons.svg              # спрайт иконок (i-heart, i-mood, i-shuffle, i-repeat, i-clock, …)
 │   ├── manifest.webmanifest, icons/, _headers, qr.html, licenses.txt
@@ -148,7 +148,7 @@ npx wrangler pages deploy public --branch main --commit-dirty=true
 - Слоты: `chartSlot(date) = YYYY-MM-DD:{am|pm}` — граница 06:00 UTC (09:00 МСК) и 15:00 UTC (18:00 МСК); h<6 → вчерашний pm. prevSlot: pm→am, am→вчера pm. slotLabel = «д 09:00 МСК».
 - Таблицы: buildRu (Deezer chart/ru/tracks 50), buildWorld (Deezer /chart/0), buildCountry (Deezer chart/{cc}), buildNew = iTunes topsongs ≤30д + Deezer selection→/album release_date, dedup.
 - Движение: withDelta new/up/down/same + move (по сравнению с prevSlot-снапшотом из kvstore; lazy-lock).
-- UI: crank (номер), cdelta (NEW/↑N/↓N), #countryRow 8 стран, #chartsSrc (viral/slotText/degraded), блок «Выбор Мирай» (MIRAI_PICKS, 5 youtu.be: fRkrIhJU1bw, -aTkKH9jvU0, XeGt5osm868, SzMtktSUGCQ, eyn7hzKl-QE) в tab=tiktok с подписью «трек-лист не угадываем».
+- UI: crank (номер), cdelta (NEW/↑N/↓N), #countryRow 8 стран, #chartsSrc (viral/slotText/degraded), блок «Выбор Мирас» (MIRAS_PICKS, 5 youtu.be: fRkrIhJU1bw, -aTkKH9jvU0, XeGt5osm868, SzMtktSUGCQ, eyn7hzKl-QE) в tab=tiktok с подписью «трек-лист не угадываем».
 
 ## 8. ЛИРИКА
 
@@ -166,10 +166,10 @@ npx wrangler pages deploy public --branch main --commit-dirty=true
 
 ## 10. ОФФЛАЙН / ОБОИ
 
-- offline-db.js (IDB `mirai_offline`): треки (blob) + метаданные, usage-учёт, FREE ≤15; sw.js: shell-кеш `mirai-shell-v1` + network-first API; `/api/stream` никогда не кешируется.
+- offline-db.js (IDB `mirai_offline`): треки (blob) + метаданные, usage-учёт, FREE ≤15; sw.js: shell-кеш `miras-shell-v1` + network-first API; `/api/stream` никогда не кешируется.
 - Обои: canvas → MAX 1280px → jpeg .82 → dataURL → IDB `wallpaper/main`; рендер object-fit:cover brightness(.42) без искажений.
 
-## 11. БОТ (@MiraiMus_bot, functions/tg/webhook.js)
+## 11. БОТ (@MirasApp_bot, functions/tg/webhook.js)
 
 - Верификация: secret_token header = WEBHOOK_SECRET.
 - /start: first-vs-return (новым — приветствие+кнопка WebApp, вернувшимся — короткая); кнопка Menu/launch.
@@ -303,7 +303,7 @@ _Конец handoff. Следующий шаг нового ИИ: Worker-cron (�
 
 
 ════════ ЧАСТЬ III · ПРОГРЕСС И УРОКИ ИНФРАСТРУКТУРЫ (PROGRESS.md) ════════
-# PROGRESS.md — Master Build Мирай
+# PROGRESS.md — Master Build Мирас
 
 Гейты: G1 аудит+бэкап+референсы → G2 стабильность → G3 дизайн-система → G4 экраны+signature → G5 чарты/лирика/поиск → G6 аудио/офлайн/обои → G7 бот/деплой → G8 платежи → G9 QA/отчёт.
 
@@ -314,7 +314,7 @@ _Конец handoff. Следующий шаг нового ИИ: Worker-cron (�
 - [ ] G2 стабильность: abort поиска, мёртвый код, смоук ядра.
 - [ ] G3 дизайн-система: tokens, шрифты, иконки, glass Simple/Liquid, bg+fallback, лого/маскот.
 - [ ] G4 экраны + M1–M10.
-- [ ] G5 чарты v2 + джоба + «Удиви меня»/«Пульс» + лирика 4 режима + «Выбор Мирай».
+- [ ] G5 чарты v2 + джоба + «Удиви меня»/«Пульс» + лирика 4 режима + «Выбор Мирас».
 - [ ] G6 SW/офлайн/обои/аккаунты.
 - [ ] G7 бот-флоу + custom emoji + деплой.
 - [ ] G8 Stars + чеки + сайт-оплата.
@@ -323,8 +323,8 @@ _Конец handoff. Следующий шаг нового ИИ: Worker-cron (�
 - [x] G2.2 B1 (гонка поиска) — ложная тревога: searchCtl.abort()+signal уже есть. B2 (provider.js) — НЕ мёртв (бот-мост). Закрыты.
 - [x] G2.3 B8 открыт: маскот имеет рот → перерисовать в G4 (спека: капля без рта).
 - [x] G3 дизайн-система: tokens (#02040A/#071433/#1746C7/#3B82F6/#7DD3FC), шрифты Marck Script+Cormorant (cyr self-host 32КБ), спрайт иконок 24/1.75 (icons.svg, XML valid), glass Simple/Liquid с переключателем в профиле (проверено кликом), WebGL bg (fx/bg.js, half-res, пауза hidden; fallback CSS radial) — живой фон подтверждён скринами, лого cursive+pixel-glitch, маскот-капля БЕЗ рта (интро+search), типографика script/serif/sans.
-- [x] G4 signature: M1 аналоговый циферблат (стрелка+время+остаток, seek по циферблату) — скрин подтверждает; M3 deck prev/next карточки; M4 halo (цвет обложки; fallback-градиент фикс в списке); M5 cover-blur фон плеера; M7 Glyph Mosaic FX; M10 карточка слушателя (canvas→PNG); M8 «Удиви меня» 70/30 + Пульс настроения (orb-pulse); M2/M6 4 режима лирики (verse/line/word/constellations) с чипами в профиле; «Выбор Мирай» блоком в Вирусном (честная плашка).
-- [x] G5: charts v2 (Apple RSS/Deezer, снапшоты am/pm 09:00/18:00 МСК, delta NEW/↑/↓, страна по коду, Вирусное = данные Мирай с пометкой) — тест в браузере: Россия 50 (Deezer RU), Мир, Новое ≤30 дней, Страна (8 кодов). Бейджи движения в UI, источник+слот в плашке. Лирика: строгий матч LRCLIB (duration ±8с), lang-guard, cache 7д — соответствует спеке.
+- [x] G4 signature: M1 аналоговый циферблат (стрелка+время+остаток, seek по циферблату) — скрин подтверждает; M3 deck prev/next карточки; M4 halo (цвет обложки; fallback-градиент фикс в списке); M5 cover-blur фон плеера; M7 Glyph Mosaic FX; M10 карточка слушателя (canvas→PNG); M8 «Удиви меня» 70/30 + Пульс настроения (orb-pulse); M2/M6 4 режима лирики (verse/line/word/constellations) с чипами в профиле; «Выбор Мирас» блоком в Вирусном (честная плашка).
+- [x] G5: charts v2 (Apple RSS/Deezer, снапшоты am/pm 09:00/18:00 МСК, delta NEW/↑/↓, страна по коду, Вирусное = данные Мирас с пометкой) — тест в браузере: Россия 50 (Deezer RU), Мир, Новое ≤30 дней, Страна (8 кодов). Бейджи движения в UI, источник+слот в плашке. Лирика: строгий матч LRCLIB (duration ±8с), lang-guard, cache 7д — соответствует спеке.
 - [x] G6: sw.js (shell+charts/lyrics кеш), offline-db.js (IDB метаданные + usage), обои 1 фото (object-fit cover, resize 1280, сброс).
 - [x] G7/G8: бот-флоу до/после /start + about/pro_info меню, /pro с XTR-инвойсами в боте, чеки (plan/сумма/tx/дата) после successful_payment; pro/invoice XTR уже был в API. Деплой 19e01e08.
 - [x] G9: целевые E2E (search→player→dial→lyrics-watchdog→card→glass→charts) ✓; рой упёрся в CPU бокса (артефакты харнесса, ядро цело); перф prod: index 0.08–0.28s, app.js 0.3s; деплой v40/v41 (1adc74b7); REPORT_MASTER.md.
@@ -365,10 +365,10 @@ _Конец handoff. Следующий шаг нового ИИ: Worker-cron (�
 
 
 ════════ ЧАСТЬ IV · ЧЕСТНЫЙ ОТЧЁТ О СОСТОЯНИИ (REPORT_MASTER.md) ════════
-# MIRAI — Master Build · итоговый отчёт (2026-12-03, ход G1→G9)
+# MIRAS — Master Build · итоговый отчёт (2026-12-03, ход G1→G9)
 
 Прод: https://mirai-ach.pages.dev (деплой 1adc74b7 + v41)
-Бот: @MiraiMus_bot (вебхук без изменений, серверные функции обновлены)
+Бот: @MirasApp_bot (вебхук без изменений, серверные функции обновлены)
 Репо: /home/user/mirai, ветка master-build, коммит после каждого шага (git log — история).
 Референсы: /home/user/mirai_refs/ (REFERENCES.md + sources/ + sheets/ 17 контакт-листов).
 
@@ -404,10 +404,10 @@ _Конец handoff. Следующий шаг нового ИИ: Worker-cron (�
 - M10 Карточка слушателя: canvas → PNG (аватар, ник, дата, статы, wordmark) — СКРИН ✓ (191 трек / 0.6 ч).
 
 **G5 Чарты/лирика/данные (честность)**
-- charts v2 (functions/lib/charts.js): Россия = Apple Music RU RSS → Deezer RU → Audius; Мир = Deezer chart/0 → Apple US; Новое = сборка «релизы ≤30 дней» (iTunes topsongs 200 по releaseDate + Deezer selection по release_date альбома); Страна = Apple Music по коду (RU/US/GB/DE/FR/KZ/UA/TJ); Вирусное = реальные тренды Мирай с пометкой «публичного TikTok-чарта нет».
+- charts v2 (functions/lib/charts.js): Россия = Apple Music RU RSS → Deezer RU → Audius; Мир = Deezer chart/0 → Apple US; Новое = сборка «релизы ≤30 дней» (iTunes topsongs 200 по releaseDate + Deezer selection по release_date альбома); Страна = Apple Music по коду (RU/US/GB/DE/FR/KZ/UA/TJ); Вирусное = реальные тренды Мирас с пометкой «публичного TikTok-чарта нет».
 - Снапшоты 2/день (09:00/18:00 МСК = 06/15 UTC), lazy-lock в D1 kvstore, движение по prev-снапшоту (NEW/↑/↓ + величина).
 - Юнит-проверка на реальных источниках: ru 50 ✓, world 50 ✓, new 11 (только ≤30 дней) ✓. Прод-тест через харнесс: Россия 50 ✓.
-- «Выбор Мирай»: 5 сборников юзера отдельным блоком в Вирусном; честная пометка, что трек-лист сборников не опознан.
+- «Выбор Мирас»: 5 сборников юзера отдельным блоком в Вирусном; честная пометка, что трек-лист сборников не опознан.
 - Лирика: LRCLIB строгий матч (±8с), lang-guard, кэш 7д/miss 6ч, plain→approx с пометкой — соответствует спеке. Подтверждено: Blinding Lights → synced 37 строк.
 - Watchdog лирики: интро не может висеть >15с (битых экранов нет) — E2E проверено.
 
@@ -433,7 +433,7 @@ _Конец handoff. Следующий шаг нового ИИ: Worker-cron (�
 
 ## Честные ограничения (что невозможно/не сделано)
 1. Яндекс Музыка чарт API нет → Россия через Apple Music RU (fallback Deezer RU). Подписывается в UI.
-2. TikTok чарт API нет → «Вирусное» = данные Мирай + «Выбор Мирай», подписано в UI.
+2. TikTok чарт API нет → «Вирусное» = данные Мирас + «Выбор Мирас», подписано в UI.
 3. Карточная оплата на сайте без шлюза невозможна → Stars + чеки.
 4. Трек-листы 5 YT-сборников не опознаны (нельзя выдумывать) — даны ссылки-карточки, пометка честности.
 5. QA-рой в песочнице упирается в CPU (17 headless) — полный 15-персона прогон не является блокером: целевые сценарии пройдены вручную, дефектов ядра нет.
@@ -465,7 +465,7 @@ _Конец handoff. Следующий шаг нового ИИ: Worker-cron (�
 - R3 WebGL-фон с CSS-fallback → `public/fx/bg.js` + fallback-градиент при отсутствии WebGL → тест с ?nogl=1.
 - R4 Кириллическая типографика: script Great Vibes/Marck Script, serif Cormorant/EB Garamond, sans Onest/Manrope → `public/fonts/*.woff2` self-host cyr → скрин заголовков.
 - R5 Кастомные SVG-иконки 24px, stroke 1.75px → `public/icons.svg` спрайт → визуальный чек.
-- R6 Лого «Mirai» в стиле «mia» (cursive + pixel glitch), маскот-капля без рта → `public/icons.svg` (+ хедер) → скрин.
+- R6 Лого «Miras» в стиле «mia» (cursive + pixel glitch), маскот-капля без рта → `public/icons.svg` (+ хедер) → скрин.
 
 ## Экраны и signature moments (M1–M10)
 - M1 Аналоговый циферблат-плеер: стрелка по прогрессу, метки-иконки по окружности (реф 415 Aether) → `#track` dial.
@@ -480,10 +480,10 @@ _Конец handoff. Следующий шаг нового ИИ: Worker-cron (�
 - M10 Экспорт-карточка профиля (реф 415): статистика +Export.
 
 ## Данные и честность
-- Чарты ТОЛЬКО реальные: Россия = чарт Яндекс Музыки (недоступен API) → Apple Music RU; Мир = Apple Music global/Deezer; Страны = чарты страны (только реально существующие); Новое = релизы ≤30 дней; TikTok = только при надёжном источнике, иначе «Вирусное (данные Мирай)». Каждый блок подписывает источник.
+- Чарты ТОЛЬКО реальные: Россия = чарт Яндекс Музыки (недоступен API) → Apple Music RU; Мир = Apple Music global/Deezer; Страны = чарты страны (только реально существующие); Новое = релизы ≤30 дней; TikTok = только при надёжном источнике, иначе «Вирусное (данные Мирас)». Каждый блок подписывает источник.
 - Джоба снапшотов 09:00/18:00 МСК (cron-worker, UTC 06:00/15:00) + D1-лок + валидация снапшотов; движение считается по предыдущему снапшоту.
 - Тексты: LRCLIB строгий матч artist+title+duration, кэш, prefetch соседних строк.
-- «Выбор Мирай»: 5 YT-компиляций юзера идентифицировать; неопознанное — честная пометка.
+- «Выбор Мирас»: 5 YT-компиляций юзера идентифицировать; неопознанное — честная пометка.
 - Никогда не выдумывать чарты/тайминги/результаты; источник не светится в поиске.
 
 ## Продукт/инфра
@@ -507,3 +507,11 @@ _Конец handoff. Следующий шаг нового ИИ: Worker-cron (�
 
 ════════ ЧАСТЬ VI · РЕФЕРЕНСЫ 13/13 (REFERENCES.md) ════════
 (файл mirai/REFERENCES.md не найден)
+
+## UPDATE 16.12.2026 — РЕБРЕНДИНГ ЗАВЕРШЁН
+- Бот: **@MirasApp_bot** (id 9130526007, имя «Miras»; юзернейм @Mirassai_bot и все Miras*_bot заняты чужим ботом). Токен → `<TG_TOKEN>` / env Pages `BOT_TOKEN` (секрет обновлён).
+- Прод: **v50** (deploy 492345f4, https://mirai-ach.pages.dev) — app.js?v=50, styles.css?v=39, кэши miras-*; index 200, /tg/webhook без секрета → 403.
+- Webhook перевешан на нового бота (secret_token, allowed_updates: message/callback_query/pre_checkout_query/my_chat_member); у старого бота @MiraiMus_bot webhook удалён.
+- Настроено через Bot API: описание, short_description, команды (start/search/trending/profile/pro), menu-button «Открыть Miras» (web_app → https://mirai-ach.pages.dev).
+- Pages проект «mirai», домен mirai-ach.pages.dev; env: BOT_TOKEN(secret), BOT_USERNAME=MirasApp_bot, MINI_APP_URL, STREAM_SECRET, WEBHOOK_SECRET, GROK_API_KEY, SOUNDCLOUD_CLIENT_ID, TELEGRAM_OWNER_ID, LYRICS_GROK_ENABLED=true.
+- Инфраструктурные имена сохранены: проект CF «mirai», домен mirai-ach.pages.dev, D1 mirai-db, KV/queue mirai-ach.

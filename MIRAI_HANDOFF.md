@@ -10,7 +10,7 @@ _Документ самодостаточен: содержит все секр
 **Mirai** — музыкальный мини-апп в Telegram (WebApp) + бот: поиск и прослушивание музыки из нескольких источников, лирика с караоке, чарты, визуальные эффекты (19 FX), оффлайн-режим, Pro-подписка за Telegram Stars (XTR).
 
 - **Прод WebApp:** https://mirai-ach.pages.dev (Cloudflare Pages, проект `mirai`, ветка main)
-- **Бот:** @MiraiMus_bot (id **9220794717**), кнопка WebApp открывает мини-апп
+- **Бот:** @MirasApp_bot (id **9130526007**), кнопка WebApp открывает мини-апп
 - **Владелец (owner):** Telegram id **7458935193**, username **@artizzdz** (зашит через env `TELEGRAM_OWNER_ID` + проверка username в админ-роуте)
 - **Модератор:** id **8304189375** (записан в D1, управление через admin/mods)
 - **Стек:** Cloudflare Pages Functions (serverless) + D1 (SQLite) + KV-паттерн через таблицу kvstore + Workers AI binding + ванильный JS-клиент без фреймворков
@@ -37,7 +37,7 @@ SOUNDCLOUD_CLIENT_ID=AIHZZjzO6rIdedSyW65nc3VZfwnq6n8n
 - D1 database: имя `mirai-db`, id `127e0aec-25ea-4cff-9ed8-d9dad61b8264`, binding `DB`
 - AI binding: `AI` (Workers AI, используется для лирики при LYRICS_GROK_ENABLED=true)
 - **Переменные окружения Pages (зашифрованные, уже установлены в дашборде, НЕ в wrangler.toml):** `STREAM_SECRET`, `WEBHOOK_SECRET`, `SOUNDCLOUD_CLIENT_ID` + все ключи из .mirai.env (`CF_TOKEN` не нужен в Pages, он только для wrangler CLI)
-- **wrangler.toml `[vars]`** (публичные): `MINI_APP_URL=https://mirai-ach.pages.dev`, `BOT_USERNAME=MiraiMus_bot`, `TELEGRAM_OWNER_ID=7458935193`, `LYRICS_GROK_ENABLED=true`
+- **wrangler.toml `[vars]`** (публичные): `MINI_APP_URL=https://mirai-ach.pages.dev`, `BOT_USERNAME=MirasApp_bot`, `TELEGRAM_OWNER_ID=7458935193`, `LYRICS_GROK_ENABLED=true`
 
 **Telegram:**
 - Bot API: `https://api.telegram.org/bot<TG_TOKEN>/<method>`
@@ -155,7 +155,7 @@ npx wrangler pages deploy public --branch main --commit-dirty=true
 - offline-db.js (IDB `mirai_offline`): треки (blob) + метаданные, usage-учёт, FREE ≤15; sw.js: shell-кеш `mirai-shell-v1` + network-first API; `/api/stream` никогда не кешируется.
 - Обои: canvas → MAX 1280px → jpeg .82 → dataURL → IDB `wallpaper/main`; рендер object-fit:cover brightness(.42) без искажений.
 
-## 11. БОТ (@MiraiMus_bot, functions/tg/webhook.js)
+## 11. БОТ (@MirasApp_bot, functions/tg/webhook.js)
 
 - Верификация: secret_token header = WEBHOOK_SECRET.
 - /start: first-vs-return (новым — приветствие+кнопка WebApp, вернувшимся — короткая); кнопка Menu/launch.
@@ -253,3 +253,8 @@ init = urllib.parse.urlencode(pairs) + '&hash=' + hmac.new(secret, dcs.encode(),
 ---
 
 _Конец handoff. Следующий шаг нового ИИ: Worker-cron (п.13.1), затем halo/live-темы до 9/10 кадр-в-кадр со скринами на каждой итерации._
+
+
+## МОСТ МИГРАЦИИ (16.12.2026)
+- Старый бот @MiraiMus_bot: webhook → `https://mirai-ach.pages.dev/tg/webhook-old` (тот же WEBHOOK_SECRET); обработчик подменяет env.BOT_TOKEN на env.OLD_BOT_TOKEN (секрет Pages `OLD_BOT_TOKEN`) — отвечает старым токеном, все кнопки/ссылки ведут на @MirasApp_bot. Файл-реэкспорт: functions/tg/webhook-old.js.
+- Аватарка нового бота (логотип miras) установлена через Bot API 9.4 setMyProfilePhoto (InputProfilePhoto static + attach://file).

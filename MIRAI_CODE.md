@@ -1,5 +1,5 @@
-# MIRAI — ПОЛНЫЙ КОД ПРОЕКТА (v49) · ОДИН ФАЙЛ
-Дополняет `MIRAI_BRIEF.md` (контекст/архитектура/баги). Здесь — все исходники.
+# MIRAS — ПОЛНЫЙ КОД ПРОЕКТА (v49) · ОДИН ФАЙЛ
+Дополняет `MIRAS_BRIEF.md` (контекст/архитектура/баги). Здесь — все исходники.
 
 **Структура:**
 - `wrangler.toml`, `package.json` — конфиг Cloudflare Pages (D1 binding `DB`, AI binding `AI`)
@@ -16,7 +16,7 @@
 
 ### ФАЙЛ: functions/api/[[route]].js
 ```js
-// Mirai API router — Pages Function /api/* (D1 storage, Workers AI voice, source registry)
+// Miras API router — Pages Function /api/* (D1 storage, Workers AI voice, source registry)
 import { validateInitData, streamToken, verifyStreamToken } from '../lib/auth.js';
 import * as db from '../lib/db.js';
 import { searchAll, resolveStream, charts as chartsFn, audiusTrack, audiusSearch } from '../lib/sources.js';
@@ -228,10 +228,10 @@ export async function onRequest({ request, env, params, waitUntil }) {
         const tab = ['tiktok', 'ru', 'world', 'new', 'country'].includes(tabRaw) ? tabRaw : 'tiktok';
         try {
           if (tab === 'tiktok') {
-            // честность: надёжного публичного TikTok-чарта нет → реальные данные Мирай, подписываем источник
+            // честность: надёжного публичного TikTok-чарта нет → реальные данные Мирас, подписываем источник
             const seeded = await db.kvGet(env, 'trending:main');
             const items = (seeded && Array.isArray(seeded.items) && seeded.items.length) ? seeded.items : await chartsFn(env, 'world');
-            return json({ items: items.slice(0, 100), tab, src: 'Данные Мирай · trending', meta: { source: 'Mirai trending', viral: true } });
+            return json({ items: items.slice(0, 100), tab, src: 'Данные Мирас · trending', meta: { source: 'Miras trending', viral: true } });
           }
           const v2 = await chartsV2(env, db, tab, country);
           if (!v2 || !v2.items?.length) throw new Error('no chart data');
@@ -395,14 +395,14 @@ export async function onRequest({ request, env, params, waitUntil }) {
           await db.kvSet(env, rk, used + 1);
         }
         const durS = Math.max(1, Math.round(+t0.dur || 0));
-        const cap = `🖤 ${String(t0.title || 'Трек').slice(0, 60)}\nСлушать в Mirai: ${new URL(request.url).origin}/?t=${encodeURIComponent(id0)}`;
+        const cap = `🖤 ${String(t0.title || 'Трек').slice(0, 60)}\nСлушать в Miras: ${new URL(request.url).origin}/?t=${encodeURIComponent(id0)}`;
         const fidKey = `tfid:${uid}:${id0}`;
         const fid = await db.kvGet(env, fidKey);
         if (fid) {
           const rep = await tgApi(env, 'sendAudio', {
             chat_id: Number(uid), audio: fid,
             title: String(t0.title || 'Трек').slice(0, 60),
-            performer: String(t0.artist || 'Mirai').slice(0, 60),
+            performer: String(t0.artist || 'Miras').slice(0, 60),
             duration: durS, caption: cap,
           });
           if (rep && rep.ok) return json({ ok: true, instant: true });
@@ -410,7 +410,7 @@ export async function onRequest({ request, env, params, waitUntil }) {
         const aud = await tgApi(env, 'sendAudio', {
           chat_id: Number(uid), audio: fileUrl,
           title: String(t0.title || 'Трек').slice(0, 60),
-          performer: String(t0.artist || 'Mirai').slice(0, 60),
+          performer: String(t0.artist || 'Miras').slice(0, 60),
           duration: durS, caption: cap,
         });
         if (aud && aud.ok) {
@@ -418,7 +418,7 @@ export async function onRequest({ request, env, params, waitUntil }) {
           if (fidNew) { try { await db.kvSet(env, fidKey, fidNew); } catch {} }
           return json({ ok: true });
         }
-        const doc = await tgApi(env, 'sendDocument', { chat_id: Number(uid), document: fileUrl, caption: `🖤 ${t0.title || 'Трек'} — ${t0.artist || 'Mirai'}` });
+        const doc = await tgApi(env, 'sendDocument', { chat_id: Number(uid), document: fileUrl, caption: `🖤 ${t0.title || 'Трек'} — ${t0.artist || 'Miras'}` });
         if (doc && doc.ok) return json({ ok: true });
         const why = (aud && aud.description) || (doc && doc.description) || 'Telegram не принял файл';
         if (/chat not found/i.test(why)) return ru('Сначала напиши боту /start, тогда файл придёт в чат');
@@ -528,12 +528,12 @@ export async function onRequest({ request, env, params, waitUntil }) {
         if (!target) return ru('Нужен uid пользователя');
         if (body.revoke) {
           await env.DB.prepare('DELETE FROM pro WHERE uid=?').bind(target).run();
-          botSend(env, target, 'Pro отключён модератором Mirai');
+          botSend(env, target, 'Pro отключён модератором Miras');
           return json({ ok: true, until: 0 });
         }
         const days = Math.min(730, Math.max(1, parseInt(body.days, 10) || 30));
         const until = await db.grantPro(env, target, days);
-        botSend(env, target, `🖤 Модератор выдал тебе Mirai Pro на ${days} дн. — все эффекты и безлимит уже открыты`);
+        botSend(env, target, `🖤 Модератор выдал тебе Miras Pro на ${days} дн. — все эффекты и безлимит уже открыты`);
         return json({ ok: true, until });
       }
       case 'admin/broadcast': {
@@ -548,7 +548,7 @@ export async function onRequest({ request, env, params, waitUntil }) {
         const r = await env.DB.prepare('SELECT id FROM users ORDER BY created DESC LIMIT 400').all();
         let sent = 0;
         for (const row of (r.results || [])) {
-          if (await botSend(env, row.id, `${text}\n\n— Mirai`)) sent++;
+          if (await botSend(env, row.id, `${text}\n\n— Miras`)) sent++;
         }
         return json({ ok: true, sent, total: (r.results || []).length });
       }
@@ -566,7 +566,7 @@ export async function onRequest({ request, env, params, waitUntil }) {
           if (!target) return ru('Нужен uid');
           const mods = [...new Set([...(((await db.kvGet(env, 'mods')) || []).map(String)), target])];
           await db.kvSet(env, 'mods', mods);
-          botSend(env, target, 'Тебе выдали доступ модератора Mirai 🛡');
+          botSend(env, target, 'Тебе выдали доступ модератора Miras 🛡');
           return json({ mods });
         }
         break;
@@ -1137,7 +1137,7 @@ async function coverRoute(env, url, route) {
   if (/t\d+x\d+\.(jpg|png|webp)/i.test(up)) {
     up = up.replace(/t\d+x\d+\.(jpg|png|webp)/i, `${want}.$1`);
   } else if (up.includes('-large')) up = up.replace('-large', want);
-  const UA = { 'User-Agent': 'Mozilla/5.0 (compatible; MiraiCover/1.0)' };
+  const UA = { 'User-Agent': 'Mozilla/5.0 (compatible; MirasCover/1.0)' };
   let resp = null;
   for (const candidate of [up, cover]) {
     if (!candidate) continue;
@@ -1148,7 +1148,7 @@ async function coverRoute(env, url, route) {
     } catch {}
   }
   if (!resp) {
-    // deterministic gradient placeholder from the track id + Mirai mark
+    // deterministic gradient placeholder from the track id + Miras mark
     let h = 0; for (const ch of tid) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
     const h1 = h % 360, h2 = (h1 + 80 + (h % 90)) % 360;
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${s}" height="${s}" viewBox="0 0 100 100"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="hsl(${h1},34%,14%)"/><stop offset="1" stop-color="hsl(${h2},40%,26%)"/></linearGradient></defs><rect width="100" height="100" rx="14" fill="url(#g)"/><path d="M44 68V36l16-3v29" stroke="rgba(255,255,255,.75)" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/><circle cx="41" cy="68" r="4" fill="rgba(255,255,255,.75)"/><circle cx="57" cy="62" r="4" fill="rgba(255,255,255,.75)"/></svg>`;
@@ -1162,8 +1162,8 @@ async function coverRoute(env, url, route) {
 
 ### ФАЙЛ: functions/config.js
 ```js
-// Mirai — single source of truth for constants (server side)
-export const APP_NAME = 'Mirai';
+// Miras — single source of truth for constants (server side)
+export const APP_NAME = 'Miras';
 export const FREE_SEARCH_LIMIT = 15;
 export const FREE_OFFLINE_LIMIT = 15;
 export const FREE_EFFECTS = ['aurora', 'softglow'];
@@ -1174,8 +1174,8 @@ export const ALL_EFFECTS = [
   'grid', 'silk', 'veins', 'radial', 'ripple'
 ];
 export const PRO_PLANS = {
-  month: { label: 'Mirai Pro — месяц', price: 250, days: 30, payload: 'pro_month' },
-  year:  { label: 'Mirai Pro — год',   price: 2000, days: 365, payload: 'pro_year' },
+  month: { label: 'Miras Pro — месяц', price: 250, days: 30, payload: 'pro_month' },
+  year:  { label: 'Miras Pro — год',   price: 2000, days: 365, payload: 'pro_year' },
 };
 export const NICK_RE = /^[a-zA-Z0-9_.]{3,20}$/;
 export const TTL = { search: 900, lyrics: 604800, lyricsMiss: 21600, hosts: 3600, trending: 86400 };
@@ -1243,12 +1243,12 @@ export async function verifyStreamToken(secret, uid, trackId, token) {
 
 ### ФАЙЛ: functions/lib/charts.js
 ```js
-// MIRAI charts v2 — ТОЛЬКО реальные источники (спека Master Build)
+// MIRAS charts v2 — ТОЛЬКО реальные источники (спека Master Build)
 // Россия = Apple Music RU RSS (fallback: Deezer RU editorial → Audius ru-фильтр)
 // Мир    = Deezer chart/0 (global) → Apple Music global RSS
 // Новое  = Apple Music «New releases» RSS (альбомы/синглы ≤30 дней по построению подборки)
 // Страна = Apple Music RSS по коду страны (реальный чарт страны)
-// TikTok = надёжного публичного API НЕТ → блок «Вирусное» строится из реальных данных Мирай (trending:main) и подписывается «данные Мирай»
+// TikTok = надёжного публичного API НЕТ → блок «Вирусное» строится из реальных данных Мирас (trending:main) и подписывается «данные Мирас»
 // Снапшоты: слоты 06:00/15:00 UTC (= 09:00/18:00 МСК), lazy-lock в kvstore, движение по prev-снапшоту
 import { audiusTrending } from './sources.js';
 
@@ -1676,7 +1676,7 @@ export async function search(env, query, limit = 12) {
 
 ### ФАЙЛ: functions/lib/rank.js
 ```js
-// Mirai text pipeline: normalization, translit, wrong keyboard layout, fuzzy ranking
+// Miras text pipeline: normalization, translit, wrong keyboard layout, fuzzy ranking
 const RU_LAYOUT = 'йцукенгшщзхъфывапролджэячсмитьбю.ё';
 const EN_LAYOUT = 'qwertyuiop[]asdfghjkl;\'zxcvbnm,./`';
 const ruArr = [...RU_LAYOUT], enArr = [...EN_LAYOUT];
@@ -2129,7 +2129,7 @@ export { scMap };
 
 ### ФАЙЛ: functions/lib/sources.js
 ```js
-// Mirai source registry — one adapter per source, parallel search with short timeouts.
+// Miras source registry — one adapter per source, parallel search with short timeouts.
 // Only public/official APIs and freely provided streams. No DRM circumvention, no paid access.
 import { normalize, scoreCandidate, mergeDedupe } from './rank.js';
 import { scSearch } from './sc.js';
@@ -2326,15 +2326,15 @@ const tg = async (env, method, body) => {
     }).then(x => x.json());
   } catch { return null; }
 };
-const deepLink = (env, id) => `https://t.me/${env.BOT_USERNAME || 'MiraiMus_bot'}?startapp=track_${encodeURIComponent(id)}`;
-const mini = (env) => env.MINI_APP_URL || `https://t.me/${env.BOT_USERNAME || 'MiraiMus_bot'}/mirai`;
+const deepLink = (env, id) => `https://t.me/${env.BOT_USERNAME || 'MirasApp_bot'}?startapp=track_${encodeURIComponent(id)}`;
+const mini = (env) => env.MINI_APP_URL || `https://t.me/${env.BOT_USERNAME || 'MirasApp_bot'}/mirai`;
 
 function trackKeyboard(env, items) {
   const rows = items.slice(0, 5).map(t => [{
     text: `${t.title.slice(0, 42)} — ${t.artist.slice(0, 28)}`,
     url: deepLink(env, t.id),
   }]);
-  return { inline_keyboard: rows.length ? rows : [[{ text: 'Открыть Mirai', web_app: { url: mini(env) } }]] };
+  return { inline_keyboard: rows.length ? rows : [[{ text: 'Открыть Miras', web_app: { url: mini(env) } }]] };
 }
 
 async function doSearch(env, uid, q) {
@@ -2383,7 +2383,7 @@ export async function onRequest({ request, env }) {
       if (res.limit || !res.items || !res.items.length) {
         await tg(env, 'answerInlineQuery', {
           inline_query_id: upd.inline_query.id, cache_time: 0,
-          results: [{ type: 'article', id: 'mirai0', title: 'Открыть Mirai', description: res.limit ? 'Лимит поисков на сегодня исчерпан' : 'Ничего не нашлось', input_message_content: { message_text: '🎧 Mirai' } }],
+          results: [{ type: 'article', id: 'mirai0', title: 'Открыть Miras', description: res.limit ? 'Лимит поисков на сегодня исчерпан' : 'Ничего не нашлось', input_message_content: { message_text: '🎧 Miras' } }],
         });
         return new Response('ok');
       }
@@ -2394,7 +2394,7 @@ export async function onRequest({ request, env }) {
         thumbnail_url: t.cover || undefined,
         url: deepLink(env, t.id),
         hide_url: false,
-        input_message_content: { message_text: `🎧 ${t.title} — ${t.artist}\nСлушать в Mirai: ${deepLink(env, t.id)}` },
+        input_message_content: { message_text: `🎧 ${t.title} — ${t.artist}\nСлушать в Miras: ${deepLink(env, t.id)}` },
       }));
       await tg(env, 'answerInlineQuery', { inline_query_id: upd.inline_query.id, results, cache_time: 60 });
       return new Response('ok');
@@ -2402,12 +2402,12 @@ export async function onRequest({ request, env }) {
     if (upd.callback_query) {
       const cb = upd.callback_query; const cid = cb.message?.chat?.id || String(cb.from.id);
       if (cb.data === 'about') {
-        await tg(env, 'sendMessage', { chat_id: cid, text: 'Что умеет Mirai:\n\n• Поиск по 5 источникам, полные треки\n• Слова песни в 4 режимах — вплоть до «созвездий»\n• Аналоговый плеер-циферблат и 19 визуальных эффектов\n• Офлайн до 100 треков и свои обои\n• Чарты только из реальных источников' });
+        await tg(env, 'sendMessage', { chat_id: cid, text: 'Что умеет Miras:\n\n• Поиск по 5 источникам, полные треки\n• Слова песни в 4 режимах — вплоть до «созвездий»\n• Аналоговый плеер-циферблат и 19 визуальных эффектов\n• Офлайн до 100 треков и свои обои\n• Чарты только из реальных источников' });
       } else if (cb.data === 'pro_info') {
         const plans = `${PRO_PLANS.month.label}: ${PRO_PLANS.month.price} ⭐\n${PRO_PLANS.year.label}: ${PRO_PLANS.year.price} ⭐`;
         await tg(env, 'sendMessage', {
           chat_id: cid,
-          text: `✦ Mirai Pro\n\n${plans}\n\nОплата — Telegram Stars, активация мгновенная.`,
+          text: `✦ Miras Pro\n\n${plans}\n\nОплата — Telegram Stars, активация мгновенная.`,
           reply_markup: { inline_keyboard: [[{ text: 'Купить месяц ⭐', callback_data: 'pro_buy_month' }, { text: 'Купить год ⭐', callback_data: 'pro_buy_year' }]] },
         });
       } else if (String(cb.data || '').startsWith('pro_buy_')) {
@@ -2443,13 +2443,13 @@ async function handleMessage(env, msg) {
   if (cmd === '/start') {
     const first = !(await db.getUser(env, uid));
     const kb = { inline_keyboard: [
-      [{ text: '🎧 Открыть Mirai', web_app: { url: mini(env) } }],
-      [{ text: 'Что умеет Mirai', callback_data: 'about' }, { text: 'Mirai Pro ✦', callback_data: 'pro_info' }],
+      [{ text: '🎧 Открыть Miras', web_app: { url: mini(env) } }],
+      [{ text: 'Что умеет Miras', callback_data: 'about' }, { text: 'Miras Pro ✦', callback_data: 'pro_info' }],
     ] };
     await tg(env, 'sendMessage', {
       chat_id: cid,
       text: first
-        ? '❄️ Привет! Я Mirai — музыка с живыми текстами и визуалом, который дышит в такт биту\n\nКак играть:\n• просто напиши название песни — найду и вставлю карточку\n• открой приложение — там полный плеер, аналоговый циферблат и слова, которые поют вместе с тобой'
+        ? '❄️ Привет! Я Miras — музыка с живыми текстами и визуалом, который дышит в такт биту\n\nКак играть:\n• просто напиши название песни — найду и вставлю карточку\n• открой приложение — там полный плеер, аналоговый циферблат и слова, которые поют вместе с тобой'
         : 'С возвращением ❄️\n\nНапиши название трека — или открой приложение, там всё играет',
       reply_markup: kb,
     });
@@ -2500,8 +2500,8 @@ async function handleMessage(env, msg) {
   if (cmd === '/help') {
     await tg(env, 'sendMessage', {
       chat_id: cid,
-      text: 'Что умеет Mirai:\n\n• /search и просто текст, найду трек\n• /trending, что сейчас слушают\n• /profile, твой профиль\n• /pro, про подписку\n• Напиши @MiraiMus_bot и запрос в любом чате, вставлю трек туда\n\nПока ищу, пишу только «Идёт поиск трека…», аудио в чат не отправляю, всё играет внутри приложения',
-      reply_markup: { inline_keyboard: [[{ text: 'Открыть Mirai', web_app: { url: mini(env) } }]] },
+      text: 'Что умеет Miras:\n\n• /search и просто текст, найду трек\n• /trending, что сейчас слушают\n• /profile, твой профиль\n• /pro, про подписку\n• Напиши @MirasApp_bot и запрос в любом чате, вставлю трек туда\n\nПока ищу, пишу только «Идёт поиск трека…», аудио в чат не отправляю, всё играет внутри приложения',
+      reply_markup: { inline_keyboard: [[{ text: 'Открыть Miras', web_app: { url: mini(env) } }]] },
     });
     return;
   }
@@ -2523,7 +2523,7 @@ async function handleMessage(env, msg) {
     const used = await db.searchUsed(env, uid);
     await tg(env, 'sendMessage', {
       chat_id: cid,
-      text: `Профиль Mirai\n\nНик: ${u && u.nickname ? u.nickname : 'не задан'}\nСтатус: ${pro ? 'Pro 🖤' : 'Free'}\nПоисков сегодня: ${used}${pro ? '' : ` из ${FREE_SEARCH_LIMIT}`}`,
+      text: `Профиль Miras\n\nНик: ${u && u.nickname ? u.nickname : 'не задан'}\nСтатус: ${pro ? 'Pro 🖤' : 'Free'}\nПоисков сегодня: ${used}${pro ? '' : ` из ${FREE_SEARCH_LIMIT}`}`,
       reply_markup: { inline_keyboard: [[{ text: 'Открыть профиль', web_app: { url: mini(env) } }]] },
     });
     return;
@@ -2533,7 +2533,7 @@ async function handleMessage(env, msg) {
     if (pro) { await tg(env, 'sendMessage', { chat_id: cid, text: 'Pro уже активен ❄️ все возможности открыты' }); return; }
     await tg(env, 'sendMessage', {
       chat_id: cid,
-      text: `✦ Mirai Pro\n\nБезлимитный поиск, все эффекты с настройками, полная кастомизация\n\nМесяц, ${PRO_PLANS.month.price} ⭐\nГод, ${PRO_PLANS.year.price} ⭐\n\nОплата — Telegram Stars, чек пришлю сюда`,
+      text: `✦ Miras Pro\n\nБезлимитный поиск, все эффекты с настройками, полная кастомизация\n\nМесяц, ${PRO_PLANS.month.price} ⭐\nГод, ${PRO_PLANS.year.price} ⭐\n\nОплата — Telegram Stars, чек пришлю сюда`,
       reply_markup: { inline_keyboard: [[{ text: 'Купить месяц ⭐', callback_data: 'pro_buy_month' }, { text: 'Купить год ⭐', callback_data: 'pro_buy_year' }]] },
     });
     return;
@@ -2567,7 +2567,7 @@ async function handleMessage(env, msg) {
     return;
   }
 
-  // видео-ссылка из чата → сохранить и отдать кнопку «Искать в Mirai» (мини-апп подхватит ?startapp=lt_…)
+  // видео-ссылка из чата → сохранить и отдать кнопку «Искать в Miras» (мини-апп подхватит ?startapp=lt_…)
   const um = text.match(/https?:\/\/[^\s]+/i);
   if (um && !cmd.startsWith('/')) {
     const url0 = um[0].slice(0, 500);
@@ -2575,8 +2575,8 @@ async function handleMessage(env, msg) {
     await db.kvSet(env, `linktok:${tok}`, { url: url0, uid, at: Date.now() });
     await tg(env, 'sendMessage', {
       chat_id: cid,
-      text: '🎬 Вижу видео-ссылку, открой Mirai — вытащу из неё трек',
-      reply_markup: { inline_keyboard: [[{ text: 'Искать в Mirai', url: `https://t.me/${env.BOT_USERNAME || 'MiraiMus_bot'}?startapp=${tok}` }]] },
+      text: '🎬 Вижу видео-ссылку, открой Miras — вытащу из неё трек',
+      reply_markup: { inline_keyboard: [[{ text: 'Искать в Miras', url: `https://t.me/${env.BOT_USERNAME || 'MirasApp_bot'}?startapp=${tok}` }]] },
     });
     return;
   }
@@ -2592,7 +2592,7 @@ async function handleMessage(env, msg) {
     await tg(env, 'sendMessage', {
       chat_id: cid,
       text: `Бесплатные ${FREE_SEARCH_LIMIT} поисков на сегодня закончились, Pro снимает лимит полностью`,
-      reply_markup: { inline_keyboard: [[{ text: 'Открыть Mirai', web_app: { url: mini(env) } }]] },
+      reply_markup: { inline_keyboard: [[{ text: 'Открыть Miras', web_app: { url: mini(env) } }]] },
     });
     return;
   }
@@ -2602,7 +2602,7 @@ async function handleMessage(env, msg) {
   }
   await tg(env, 'sendMessage', {
     chat_id: cid,
-    text: 'Нашёл, тапни по треку, он откроется в Mirai:',
+    text: 'Нашёл, тапни по треку, он откроется в Miras:',
     reply_markup: trackKeyboard(env, res.items),
   });
 }
@@ -2628,7 +2628,7 @@ async function ownerInit(env) {
 
 ### ФАЙЛ: public/app.js
 ```js
-// Mirai app v2 — bento home, track screen, voice, mood, offline, adaptive tier
+// Miras app v2 — bento home, track screen, voice, mood, offline, adaptive tier
 (function () {
   'use strict';
   const tg = window.Telegram?.WebApp;
@@ -2646,7 +2646,7 @@ async function ownerInit(env) {
     if (!el) { if (!_missing.has(id)) { _missing.add(id); logErr('missing #' + id); } return document.createElement('div'); }
     return el;
   };
-  const FXE = window.MiraiFX;
+  const FXE = window.MirasFX;
   const FXMETA = FXE?.META || {};
   const FREE_EFFECTS = ['aurora', 'softglow'];
   const OFFLINE_LIMIT_PRO = 100, OFFLINE_LIMIT_FREE = 15;
@@ -2981,7 +2981,7 @@ async function ownerInit(env) {
       const l = $('loader'); l.classList.add('hide'); setTimeout(() => l.remove(), 400);
     } catch (e) {
       $('loader')?.remove();
-      document.body.innerHTML = `<div style="height:100vh;display:grid;place-items:center;color:#fff;font-family:sans-serif;text-align:center;padding:24px">Открой Mirai из Telegram, кнопка в боте @MiraiMus_bot</div>`;
+      document.body.innerHTML = `<div style="height:100vh;display:grid;place-items:center;color:#fff;font-family:sans-serif;text-align:center;padding:24px">Открой Miras из Telegram, кнопка в боте @MirasApp_bot</div>`;
       logErr('boot: ' + (e.message || e));
     }
   }
@@ -3003,7 +3003,7 @@ async function ownerInit(env) {
     sec.innerHTML = `<div class="ob-center">
       <svg viewBox="0 0 120 120" class="ob-logo"><g fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round">
         <circle cx="60" cy="60" r="46" opacity=".28"/><path d="M60 14 A46 46 0 0 1 106 60"/><path d="M106 60 A46 46 0 0 1 60 106"/><circle cx="60" cy="60" r="28"/><path d="M60 32 A28 28 0 0 1 88 60"/><circle cx="60" cy="60" r="6" fill="#fff" stroke="none"/></g></svg>
-      <h1 class="ob-title">Mirai</h1>
+      <h1 class="ob-title">Miras</h1>
       <p class="ob-sub">Музыка, где текст живёт вместе со звуком</p>
       <div class="glass ob-card">
         <input id="nickInput2" class="glass-input" type="text" maxlength="20" autocomplete="off" spellcheck="false" placeholder="Придумай ник, 3–20 символов">
@@ -3147,7 +3147,7 @@ async function ownerInit(env) {
     st.classList.remove('pop'); void st.offsetWidth; st.classList.add('pop');
   }
   function shareTrack(t) {
-    const url = `https://t.me/${'MiraiMus_bot'}?startapp=track_${encodeURIComponent(t.id.replace(/^../, ''))}`;
+    const url = `https://t.me/${'MirasApp_bot'}?startapp=track_${encodeURIComponent(t.id.replace(/^../, ''))}`;
     try { tg?.openTelegramLink?.(`https://t.me/share/url?url=${encodeURIComponent(url)}&text=${encodeURIComponent(`🎧 ${t.title} — ${t.artist}`)}`); } catch { toast('Не вышло, открой чат сам'); }
   }
   async function toggleFav(t, silent) {
@@ -3443,25 +3443,25 @@ async function ownerInit(env) {
     document.querySelectorAll('[data-chart]').forEach(x => x.classList.toggle('active', x === b));
     loadCharts(b.dataset.chart); haptic('light');
   }));
-  const MIRAI_PICKS = [
-    { title: 'Выбор Мирай · сборник 1', url: 'https://youtu.be/fRkrIhJU1bw' },
-    { title: 'Выбор Мирай · сборник 2', url: 'https://youtu.be/-aTkKH9jvU0' },
-    { title: 'Выбор Мирай · сборник 3', url: 'https://youtu.be/XeGt5osm868' },
-    { title: 'Выбор Мирай · сборник 4', url: 'https://youtu.be/SzMtktSUGCQ' },
-    { title: 'Выбор Мирай · сборник 5', url: 'https://youtu.be/eyn7hzKl-QE' }
+  const MIRAS_PICKS = [
+    { title: 'Выбор Мирас · сборник 1', url: 'https://youtu.be/fRkrIhJU1bw' },
+    { title: 'Выбор Мирас · сборник 2', url: 'https://youtu.be/-aTkKH9jvU0' },
+    { title: 'Выбор Мирас · сборник 3', url: 'https://youtu.be/XeGt5osm868' },
+    { title: 'Выбор Мирас · сборник 4', url: 'https://youtu.be/SzMtktSUGCQ' },
+    { title: 'Выбор Мирас · сборник 5', url: 'https://youtu.be/eyn7hzKl-QE' }
   ];
   function picksRow() {
     const wrap = document.createElement('div');
     wrap.className = 'picksrow';
-    const h = document.createElement('p'); h.className = 'picksh'; h.textContent = 'Выбор Мирай';
+    const h = document.createElement('p'); h.className = 'picksh'; h.textContent = 'Выбор Мирас';
     wrap.appendChild(h);
     const sub = document.createElement('p'); sub.className = 'pickssub';
     sub.textContent = '5 сборников; трек-лист внутри сборников опознавать по одному — пока честно даём ссылки';
     wrap.appendChild(sub);
     const sc = document.createElement('div'); sc.className = 'picksscroll';
-    MIRAI_PICKS.forEach((p2, i) => {
+    MIRAS_PICKS.forEach((p2, i) => {
       const b = document.createElement('button'); b.className = 'pickcard glass';
-      b.innerHTML = `<span class="picknum">${String(i + 1).padStart(2, '0')}</span><span class="pickt">${esc(p2.title.replace('Выбор Мирай · ', ''))}</span>`;
+      b.innerHTML = `<span class="picknum">${String(i + 1).padStart(2, '0')}</span><span class="pickt">${esc(p2.title.replace('Выбор Мирас · ', ''))}</span>`;
       b.onclick = () => { try { tg?.openLink?.(p2.url) || tg?.openURL?.(p2.url); } catch { toast('Скопируй ссылку: ' + p2.url); } };
       sc.appendChild(b);
     });
@@ -3478,7 +3478,7 @@ async function ownerInit(env) {
       S.queue = d.items;
       const srcEl = $('chartsSrc');
       const bits = [d.src || ''];
-      if (d.meta?.viral) bits.push('публичного TikTok-чарта нет — реальные тренды Мирай');
+      if (d.meta?.viral) bits.push('публичного TikTok-чарта нет — реальные тренды Мирас');
       if (d.meta?.slotText) bits.push('снапшот ' + d.meta.slotText);
       if (d.meta?.degraded) bits.push('внешний чарт временно недоступен, показан резервный');
       srcEl.textContent = bits.filter(Boolean).join(' · ');
@@ -3507,7 +3507,7 @@ async function ownerInit(env) {
   // ── search ──
   // ── мгновенный старт: сигнатура жеста + метрики + страж переподбора потока ──
   const UNLOCK_WAV = 'data:audio/wav;base64,UklGRqQ+AABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YYA+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA';
-  const BOT_LINK = 'https://t.me/MiraiMus_bot';
+  const BOT_LINK = 'https://t.me/MirasApp_bot';
   let searchCtl = null;
   function coverUrl(t, size) {
     if (!t || !t.id) return '';
@@ -3919,7 +3919,7 @@ async function ownerInit(env) {
     mediaSession(t0);
     startProgLoop();
     if ('mediaSession' in navigator) {
-      navigator.mediaSession.metadata = new MediaMetadata({ title: t0.title, artist: t0.artist, album: 'Mirai', artwork: t0.cover ? [{ src: t0.cover, sizes: '480x480', type: 'image/jpeg' }] : [] });
+      navigator.mediaSession.metadata = new MediaMetadata({ title: t0.title, artist: t0.artist, album: 'Miras', artwork: t0.cover ? [{ src: t0.cover, sizes: '480x480', type: 'image/jpeg' }] : [] });
     }
     // stalled watchdog: 12s without progress → retry or skip
     clearTimeout(S.stallTimer);
@@ -4596,7 +4596,7 @@ async function ownerInit(env) {
   }
 
   // ── offline ──
-  const OFFCACHE = 'mirai-offline-v1';
+  const OFFCACHE = 'miras-offline-v1';
   async function loadOfflineIndex() {
     try { S.offline = JSON.parse(localStorage.getItem('mirai_offline') || '[]'); } catch { S.offline = []; }
   }
@@ -4803,7 +4803,7 @@ async function ownerInit(env) {
       b.className = 'themetile' + (k === (S.settings.theme || 'midnight') ? ' active' : '');
       b.innerHTML = `<span class="swatch" style="background:${sw}"></span>${l}`;
       b.onclick = () => {
-        if (!S.pro && k !== 'midnight') { toast('Темы доступны в Mirai Pro'); haptic('medium'); return; }
+        if (!S.pro && k !== 'midnight') { toast('Темы доступны в Miras Pro'); haptic('medium'); return; }
         S.settings.theme = k; applyTheme();
         [...tt.children].forEach((c, ci) => c.classList.toggle('active', ci === i));
         saveSettingsDebounced(); haptic('medium');
@@ -4833,7 +4833,7 @@ async function ownerInit(env) {
       toast('Сохранила список в файл');
     });
     $('offOpen').onclick = () => { openSub('scrOffline'); renderOffline(); };
-    $('supportBtn').onclick = () => { try { tg?.openTelegramLink?.('https://t.me/MiraiMus_bot'); } catch {} };
+    $('supportBtn').onclick = () => { try { tg?.openTelegramLink?.('https://t.me/MirasApp_bot'); } catch {} };
     // pro
     $('buyMonth').onclick = () => buy('month');
     $('buyYear').onclick = () => buy('year');
@@ -4927,7 +4927,7 @@ async function ownerInit(env) {
     cx.fillStyle = '#fff'; cx.font = "600 44px Cormorant, Georgia, serif";
     cx.fillText(S.user?.nickname || 'mirai', W/2, 300);
     cx.fillStyle = 'rgba(125,211,252,.85)'; cx.font = "400 24px 'Marck Script', cursive";
-    cx.fillText('ON REPEAT · слушает с ' + (S.user?.created ? new Date(S.user.created*1000).toLocaleDateString('ru-RU', {month:'long', year:'numeric'}) : 'Mirai'), W/2, 336);
+    cx.fillText('ON REPEAT · слушает с ' + (S.user?.created ? new Date(S.user.created*1000).toLocaleDateString('ru-RU', {month:'long', year:'numeric'}) : 'Miras'), W/2, 336);
     // stats
     const played = $('stPlayed')?.textContent || '0', hours = $('stHours')?.textContent || '0', favs = $('stFavs')?.textContent || '0';
     const cells = [[played, 'треков'], [hours, 'часов'], [favs, 'в избранном']];
@@ -4939,12 +4939,12 @@ async function ownerInit(env) {
     });
     // wordmark
     cx.fillStyle = '#fff'; cx.font = "400 46px 'Marck Script', cursive";
-    cx.fillText('Mirai', W/2, 640);
+    cx.fillText('Miras', W/2, 640);
     const rects = [[W/2-88, 610, 8, 8], [W/2+78, 668, 7, 7], [W/2+10, 606, 6, 6]];
     cx.fillStyle = '#fff';
     rects.forEach(([x, y, w2, h2]) => cx.fillRect(x, y, w2, h2));
     cx.fillStyle = 'rgba(255,255,255,.45)'; cx.font = '400 15px Onest, sans-serif';
-    cx.fillText('MIRAI · MUSIC · ' + new Date().getFullYear(), W/2, 720);
+    cx.fillText('MIRAS · MUSIC · ' + new Date().getFullYear(), W/2, 720);
   }
   function openCard() {
     const sh = $('cardSheet'); if (!sh) return;
@@ -5099,7 +5099,7 @@ async function ownerInit(env) {
 
 ### ФАЙЛ: public/fx/aurora.js
 ```js
-// Mirai FX: aurora
+// Miras FX: aurora
 const TAU = Math.PI * 2;
 const rnd = (e) => { // deterministic per-engine rng
   e._r = (e._r || 1234567) * 1103515245 + 12345 % 2147483647;
@@ -5136,7 +5136,7 @@ function draw(e, cx, w, h) {
 
 ### ФАЙЛ: public/fx/bg.js
 ```js
-/* MIRAI bg v2 — liquid nebula: domain-warped fbm + aurora ribbon (реф 414 ZYX лава / 411 Riff разлета)
+/* MIRAS bg v2 — liquid nebula: domain-warped fbm + aurora ribbon (реф 414 ZYX лава / 411 Riff разлета)
    Палитра: base #02040A / navy #071433 / royal #1746C7 / electric #3B82F6 / ice #7DD3FC. Half-res, пауза hidden. */
 (function () {
   var cv = document.getElementById('bgfx');
@@ -5228,7 +5228,7 @@ function draw(e, cx, w, h) {
 
 ### ФАЙЛ: public/fx/bloom.js
 ```js
-// Mirai FX: bloom
+// Miras FX: bloom
 const TAU = Math.PI * 2;
 const rnd = (e) => { // deterministic per-engine rng
   e._r = (e._r || 1234567) * 1103515245 + 12345 % 2147483647;
@@ -5264,7 +5264,7 @@ function draw(e, cx, w, h) {
 
 ### ФАЙЛ: public/fx/eclipse.js
 ```js
-// Mirai FX: Eclipse Corona — dark disc, rotating corona arcs, escaping flare particles
+// Miras FX: Eclipse Corona — dark disc, rotating corona arcs, escaping flare particles
 const TAU = Math.PI * 2;
 export default { init, draw };
 
@@ -5312,7 +5312,7 @@ function rgba(c, a) { return `rgba(${c[0]},${c[1]},${c[2]},${Math.max(0, Math.mi
 
 ### ФАЙЛ: public/fx/engine.js
 ```js
-// Mirai FX core — one loop, one canvas, DPR-capped, sprite-based, lazy effect modules
+// Miras FX core — one loop, one canvas, DPR-capped, sprite-based, lazy effect modules
 (function () {
   const META = {
     aurora:    { name: 'Aurora Waves',       free: true,  tx: 'line-fade',   desc: 'Слои мягких лент в цветах обложки' },
@@ -5548,7 +5548,7 @@ function rgba(c, a) { return `rgba(${c[0]},${c[1]},${c[2]},${Math.max(0, Math.mi
 
   let onFps = () => {};
   const engine = new Engine(document.getElementById('fxCanvas'));
-  window.MiraiFX = {
+  window.MirasFX = {
     engine,
     META,
     EFFECT_LIST: Object.entries(META).map(([id, m]) => ({ id, name: m.name, free: !!m.free, desc: m.desc, tx: m.tx })),
@@ -5561,7 +5561,7 @@ function rgba(c, a) { return `rgba(${c[0]},${c[1]},${c[2]},${Math.max(0, Math.mi
 
 ### ФАЙЛ: public/fx/fireflies.js
 ```js
-// Mirai FX: fireflies
+// Miras FX: fireflies
 const TAU = Math.PI * 2;
 const rnd = (e) => { // deterministic per-engine rng
   e._r = (e._r || 1234567) * 1103515245 + 12345 % 2147483647;
@@ -5599,7 +5599,7 @@ function draw(e, cx, w, h) {
 
 ### ФАЙЛ: public/fx/glyph.js
 ```js
-// Mirai FX: glyph — сине-белая мозаика ячеек-глифов (реф images «глиф-мозаика»)
+// Miras FX: glyph — сине-белая мозаика ячеек-глифов (реф images «глиф-мозаика»)
 const GLYPHS = ['|', '×', '○', '□', '⌗', '◇', '◌', '·', '▪', '—'];
 const rnd = (e) => { e._r = (e._r || 424242) * 1103515245 + 12345 % 2147483647; let x = (e._r >>> 0) / 4294967295; return x; };
 const rgba = (c, a) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
@@ -5633,7 +5633,7 @@ function draw(e, cx, w, h) {
 
 ### ФАЙЛ: public/fx/grid.js
 ```js
-// Mirai FX: grid
+// Miras FX: grid
 const TAU = Math.PI * 2;
 const rnd = (e) => { // deterministic per-engine rng
   e._r = (e._r || 1234567) * 1103515245 + 12345 % 2147483647;
@@ -5666,7 +5666,7 @@ function draw(e, cx, w, h) {
 
 ### ФАЙЛ: public/fx/halo.js
 ```js
-// Mirai FX: Halo Spectrum — circular spectrum ring + orbiting sparks + center bloom.
+// Miras FX: Halo Spectrum — circular spectrum ring + orbiting sparks + center bloom.
 // Adapted from MIT-licensed circular audio visualizer patterns (see /licenses.txt).
 const TAU = Math.PI * 2;
 export default { init, draw };
@@ -5735,7 +5735,7 @@ function rgba(c, a) { return `rgba(${c[0]},${c[1]},${c[2]},${Math.max(0, Math.mi
 
 ### ФАЙЛ: public/fx/ink.js
 ```js
-// Mirai FX: ink
+// Miras FX: ink
 const TAU = Math.PI * 2;
 const rnd = (e) => { // deterministic per-engine rng
   e._r = (e._r || 1234567) * 1103515245 + 12345 % 2147483647;
@@ -5769,7 +5769,7 @@ function draw(e, cx, w, h) {
 
 ### ФАЙЛ: public/fx/mercury.js
 ```js
-// Mirai FX: mercury
+// Miras FX: mercury
 const TAU = Math.PI * 2;
 const rnd = (e) => { // deterministic per-engine rng
   e._r = (e._r || 1234567) * 1103515245 + 12345 % 2147483647;
@@ -5812,7 +5812,7 @@ function draw(e, cx, w, h) {
 
 ### ФАЙЛ: public/fx/mountains.js
 ```js
-// Mirai FX: mountains
+// Miras FX: mountains
 const TAU = Math.PI * 2;
 const rnd = (e) => { // deterministic per-engine rng
   e._r = (e._r || 1234567) * 1103515245 + 12345 % 2147483647;
@@ -5851,7 +5851,7 @@ function draw(e, cx, w, h) {
 
 ### ФАЙЛ: public/fx/nebula.js
 ```js
-// Mirai FX: Nebula Drift — layered color clouds + stardust, beat-reactive bloom
+// Miras FX: Nebula Drift — layered color clouds + stardust, beat-reactive bloom
 const TAU = Math.PI * 2;
 export default { init, draw };
 
@@ -5906,7 +5906,7 @@ function rgba(c, a) { return `rgba(${c[0]},${c[1]},${c[2]},${Math.max(0, Math.mi
 
 ### ФАЙЛ: public/fx/orbit.js
 ```js
-// Mirai FX: orbit
+// Miras FX: orbit
 const TAU = Math.PI * 2;
 const rnd = (e) => { // deterministic per-engine rng
   e._r = (e._r || 1234567) * 1103515245 + 12345 % 2147483647;
@@ -5944,7 +5944,7 @@ function draw(e, cx, w, h) {
 
 ### ФАЙЛ: public/fx/prism.js
 ```js
-// Mirai FX: prism
+// Miras FX: prism
 const TAU = Math.PI * 2;
 const rnd = (e) => { // deterministic per-engine rng
   e._r = (e._r || 1234567) * 1103515245 + 12345 % 2147483647;
@@ -5984,7 +5984,7 @@ function draw(e, cx, w, h) {
 
 ### ФАЙЛ: public/fx/pulse.js
 ```js
-// Mirai FX: pulse
+// Miras FX: pulse
 const TAU = Math.PI * 2;
 const rnd = (e) => { // deterministic per-engine rng
   e._r = (e._r || 1234567) * 1103515245 + 12345 % 2147483647;
@@ -6022,7 +6022,7 @@ function draw(e, cx, w, h) {
 
 ### ФАЙЛ: public/fx/radial.js
 ```js
-// Mirai FX: radial
+// Miras FX: radial
 const TAU = Math.PI * 2;
 const rnd = (e) => { // deterministic per-engine rng
   e._r = (e._r || 1234567) * 1103515245 + 12345 % 2147483647;
@@ -6058,7 +6058,7 @@ function draw(e, cx, w, h) {
 
 ### ФАЙЛ: public/fx/ribbons.js
 ```js
-// Mirai FX: ribbons
+// Miras FX: ribbons
 const TAU = Math.PI * 2;
 const rnd = (e) => { // deterministic per-engine rng
   e._r = (e._r || 1234567) * 1103515245 + 12345 % 2147483647;
@@ -6095,7 +6095,7 @@ function draw(e, cx, w, h) {
 
 ### ФАЙЛ: public/fx/ripple.js
 ```js
-// Mirai FX: ripple
+// Miras FX: ripple
 const TAU = Math.PI * 2;
 const rnd = (e) => { // deterministic per-engine rng
   e._r = (e._r || 1234567) * 1103515245 + 12345 % 2147483647;
@@ -6132,7 +6132,7 @@ function draw(e, cx, w, h) {
 
 ### ФАЙЛ: public/fx/silk.js
 ```js
-// Mirai FX: Silk Ribbons — flowing bezier strands along a curl field.
+// Miras FX: Silk Ribbons — flowing bezier strands along a curl field.
 // Adapted from MIT-licensed open-source flow-field visualizer patterns (see /licenses.txt).
 const TAU = Math.PI * 2;
 export default { init, draw };
@@ -6204,7 +6204,7 @@ function rgba(c, a) { return `rgba(${c[0]},${c[1]},${c[2]},${Math.max(0, Math.mi
 
 ### ФАЙЛ: public/fx/softglow.js
 ```js
-// Mirai FX: softglow
+// Miras FX: softglow
 const TAU = Math.PI * 2;
 const rnd = (e) => { // deterministic per-engine rng
   e._r = (e._r || 1234567) * 1103515245 + 12345 % 2147483647;
@@ -6239,7 +6239,7 @@ function draw(e, cx, w, h) {
 
 ### ФАЙЛ: public/fx/starfield.js
 ```js
-// Mirai FX: starfield
+// Miras FX: starfield
 const TAU = Math.PI * 2;
 const rnd = (e) => { // deterministic per-engine rng
   e._r = (e._r || 1234567) * 1103515245 + 12345 % 2147483647;
@@ -6288,7 +6288,7 @@ function draw(e, cx, w, h) {
 
 ### ФАЙЛ: public/fx/veins.js
 ```js
-// Mirai FX: veins
+// Miras FX: veins
 const TAU = Math.PI * 2;
 const rnd = (e) => { // deterministic per-engine rng
   e._r = (e._r || 1234567) * 1103515245 + 12345 % 2147483647;
@@ -6334,7 +6334,7 @@ function draw(e, cx, w, h) {
 ### ФАЙЛ: public/icons.svg
 ```svg
 <svg xmlns="http://www.w3.org/2000/svg" style="display:none">
-<!-- MIRAI icon set v1 — 24px grid, stroke 1.75, round caps -->
+<!-- MIRAS icon set v1 — 24px grid, stroke 1.75, round caps -->
 <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.8v12.4c0 .9 1 1.5 1.8 1L19 13.2c.8-.5.8-1.8 0-2.3L9.8 4.8C9 4.3 8 4.9 8 5.8z" fill="currentColor" stroke="none"/></symbol>
 <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8.5 5v14M15.5 5v14" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" fill="none"/></symbol>
 <symbol id="i-next" viewBox="0 0 24 24"><path d="M6 6.5v11c0 .8.9 1.3 1.6.9l8-5.5c.6-.4.6-1.4 0-1.8l-8-5.5c-.7-.4-1.6.1-1.6.9z" fill="currentColor" stroke="none"/><path d="M18.5 5.5v13" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/></symbol>
@@ -6369,7 +6369,7 @@ function draw(e, cx, w, h) {
 <symbol id="i-drop" viewBox="0 0 80 70"><path d="M40 5C40 5 20 30 20 45a20 20 0 0 0 40 0C60 30 40 5 40 5z" fill="rgba(125,211,252,.10)" stroke="#7DD3FC" stroke-width="1.75" stroke-linejoin="round"/><circle class="m-eye1" cx="33" cy="44" r="3" fill="#fff"/><circle class="m-eye2" cx="47" cy="44" r="3" fill="#fff"/><path class="m-shine" d="M28 36c2-6 6-10 8-12" stroke="rgba(255,255,255,.45)" stroke-width="1.5" stroke-linecap="round" fill="none"/></symbol>
 <!-- лого-слово: cursive + pixel glitch (рисуем квадратами по буквам) -->
 <symbol id="i-logo" viewBox="0 0 190 56">
-  <text x="8" y="42" font-family="'Marck Script'" font-size="44" fill="currentColor">Mirai</text>
+  <text x="8" y="42" font-family="'Marck Script'" font-size="44" fill="currentColor">Miras</text>
   <g fill="currentColor" opacity=".9">
     <rect x="10" y="30" width="6" height="6"/><rect x="16" y="36" width="4" height="4"/><rect x="4" y="24" width="4" height="4"/>
     <rect x="62" y="14" width="5" height="5"/><rect x="68" y="10" width="4" height="4"/>
@@ -6393,7 +6393,7 @@ function draw(e, cx, w, h) {
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#02040A">
-<title>Mirai</title>
+<title>Miras</title>
 <link rel="icon" href="/icons/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/icons/icon-192.png">
 <link rel="manifest" href="/manifest.webmanifest">
@@ -6419,7 +6419,7 @@ if ('serviceWorker' in navigator) {
 <div id="intro" aria-hidden="true">
   <div class="introin">
     <svg class="mascot wake" viewBox="0 0 80 70" width="96" height="86"><path d="M40 5C40 5 20 30 20 45a20 20 0 0 0 40 0C60 30 40 5 40 5z" fill="rgba(125,211,252,.10)" stroke="#7DD3FC" stroke-width="1.75" stroke-linejoin="round"/><circle class="m-eye1" cx="33" cy="44" r="3" fill="#fff"/><circle class="m-eye2" cx="47" cy="44" r="3" fill="#fff"/><path class="m-shine" d="M28 36c2-6 6-10 8-12" stroke="rgba(255,255,255,.45)" stroke-width="1.5" stroke-linecap="round" fill="none"/></svg>
-    <p class="introword">Mirai</p>
+    <p class="introword">Miras</p>
   </div>
 </div>
 <div id="app">
@@ -6427,7 +6427,7 @@ if ('serviceWorker' in navigator) {
   <section id="screenHome" class="screen" hidden>
     <header class="topbar">
       <div>
-        <div class="brand"><svg class="wordmark" viewBox="0 0 190 56" aria-label="Mirai"><text x="8" y="42" font-family="Marck Script" font-size="44" fill="currentColor">Mirai</text><g fill="currentColor" opacity=".92"><rect x="10" y="30" width="6" height="6"/><rect x="16" y="36" width="4" height="4"/><rect x="4" y="24" width="4" height="4"/><rect x="62" y="14" width="5" height="5"/><rect x="68" y="10" width="4" height="4"/><rect x="104" y="34" width="6" height="6"/><rect x="110" y="28" width="4" height="4"/><rect x="148" y="12" width="5" height="5"/><rect x="154" y="18" width="4" height="4"/><rect x="170" y="38" width="6" height="6"/><rect x="164" y="44" width="4" height="4"/></g><g fill="#02040A"><rect x="22" y="18" width="7" height="7"/><rect x="86" y="38" width="7" height="7"/><rect x="128" y="22" width="7" height="7"/></g></svg></div>
+        <div class="brand"><svg class="wordmark" viewBox="0 0 190 56" aria-label="Miras"><text x="8" y="42" font-family="Marck Script" font-size="44" fill="currentColor">Miras</text><g fill="currentColor" opacity=".92"><rect x="10" y="30" width="6" height="6"/><rect x="16" y="36" width="4" height="4"/><rect x="4" y="24" width="4" height="4"/><rect x="62" y="14" width="5" height="5"/><rect x="68" y="10" width="4" height="4"/><rect x="104" y="34" width="6" height="6"/><rect x="110" y="28" width="4" height="4"/><rect x="148" y="12" width="5" height="5"/><rect x="154" y="18" width="4" height="4"/><rect x="170" y="38" width="6" height="6"/><rect x="164" y="44" width="4" height="4"/></g><g fill="#02040A"><rect x="22" y="18" width="7" height="7"/><rect x="86" y="38" width="7" height="7"/><rect x="128" y="22" width="7" height="7"/></g></svg></div>
         <p class="greet" id="greetLine">Привет</p>
       </div>
       <div class="hdraw">
@@ -6528,7 +6528,7 @@ if ('serviceWorker' in navigator) {
       <h2 class="h2">Подписка</h2>
       <div class="pcard glass prohero" id="proHero">
         <div class="proshim" aria-hidden="true"></div>
-        <p class="bt" style="margin:0 0 2px">Mirai <span class="prograd">Pro</span></p>
+        <p class="bt" style="margin:0 0 2px">Miras <span class="prograd">Pro</span></p>
         <p class="bs" style="margin:0 0 10px" id="proStateLine">Безлимитный поиск, все эффекты и темы</p>
         <div class="prolist" id="proList">
           <div><svg viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Безлимитный поиск</span></div>
@@ -6626,7 +6626,7 @@ if ('serviceWorker' in navigator) {
 
       <h2 class="h2">О приложении</h2>
       <div class="pcard glass" style="text-align:center">
-        <p class="tartist" style="margin:0 0 8px">Mirai v2.0</p>
+        <p class="tartist" style="margin:0 0 8px">Miras v2.0</p>
         <button class="btn-ghost" id="cardBtn" style="margin-bottom:8px">Карточка слушателя ✦</button>
         <button class="btn-ghost" id="supportBtn">Написать в поддержку</button>
         <p class="freeline" style="margin-top:8px">Эффекты Silk Ribbons и Halo Spectrum адаптированы из open-source визуализаций (MIT). Полные тексты: <a href="/licenses.txt" style="color:#8FA8FF">licenses.txt</a></p>
@@ -6866,7 +6866,7 @@ if ('serviceWorker' in navigator) {
       </div>
       <p class="freeline" id="linkErr" hidden style="color:#ff8a8a"></p>
       <button class="btn-primary" id="linkGo"><span id="linkGoTxt">Найти трек</span></button>
-      <p class="freeline lhvideo">Или просто отправь видео боту в чат — кнопка «Искать в Mirai» откроет поиск сама</p>
+      <p class="freeline lhvideo">Или просто отправь видео боту в чат — кнопка «Искать в Miras» откроет поиск сама</p>
       <button class="btn-ghost" id="linkCancel" style="width:100%">Позже</button>
       <div id="linkRes" style="margin-top:10px"></div>
     </div>
@@ -6875,7 +6875,7 @@ if ('serviceWorker' in navigator) {
   <!-- EDIT SHEET -->
   <div id="editSheet" class="sheet-backdrop" hidden>
     <div class="sheet glass">
-      <h3 class="sheet-title">Ник в Mirai</h3>
+      <h3 class="sheet-title">Ник в Miras</h3>
       <p class="sheet-text">Аватар берётся из Telegram автоматически</p>
       <input id="editNick" class="glass-input" style="margin-bottom:6px" maxlength="20" autocomplete="off" spellcheck="false" placeholder="Ник 3–20 символов, a-z 0-9 _ .">
       <p id="editNickErr" class="ob-err" hidden style="margin:0 0 8px"></p>
@@ -6934,14 +6934,14 @@ if ('serviceWorker' in navigator) {
 
 ### ФАЙЛ: public/licenses.txt
 ```txt
-Mirai — open-source attributions
+Miras — open-source attributions
 =================================
 
 Effects "Silk Ribbons" (fx/silk.js) and "Halo Spectrum" (fx/halo.js) are original
-implementations for Mirai, adapted from concepts commonly found in MIT-licensed
+implementations for Miras, adapted from concepts commonly found in MIT-licensed
 open-source audio visualizers (canvas flow-field strand visualizers and circular
 spectrum ring visualizers). No third-party code copied verbatim; re-implemented
-for the Mirai FX module API (palette, params, beat, tier).
+for the Miras FX module API (palette, params, beat, tier).
 
 License: MIT applies to the referenced patterns:
   Permission is hereby granted, free of charge, to any person obtaining a copy
@@ -6953,15 +6953,15 @@ License: MIT applies to the referenced patterns:
   or substantial portions of the Software.
 
 Fonts: Unbounded, Onest — SIL Open Font License (self-hosted in /fonts).
-All other Mirai effects and code: original work for this project.
+All other Miras effects and code: original work for this project.
 
 ```
 
 ### ФАЙЛ: public/manifest.webmanifest
 ```json
 {
-  "name": "Mirai",
-  "short_name": "Mirai",
+  "name": "Miras",
+  "short_name": "Miras",
   "description": "Музыка из ТикТока, лирика и живые эффекты",
   "start_url": "/",
   "display": "standalone",
@@ -6979,7 +6979,7 @@ All other Mirai effects and code: original work for this project.
 
 ### ФАЙЛ: public/offline-db.js
 ```js
-// MIRAI offline DB (G6): Cache API для shell + IndexedDB для треков
+// MIRAS offline DB (G6): Cache API для shell + IndexedDB для треков
 const DB_NAME = 'mirai_offline';
 const STORE = 'tracks';
 let _db = null;
@@ -7050,7 +7050,7 @@ export const offline = {
 <html lang="ru">
 <head>
 <meta charset="UTF-8">
-<title>Mirai target frames</title>
+<title>Miras target frames</title>
 <style>
 @font-face { font-family:'Onest'; src:url('/fonts/onest-400-cy.woff2') format('woff2'); font-weight:400; }
 @font-face { font-family:'Onest'; src:url('/fonts/onest-600-cy.woff2') format('woff2'); font-weight:600; }
@@ -7202,7 +7202,7 @@ body { background:#0b0f18; font-family:'Onest',sans-serif; padding:40px 0; displ
   <div class="f1-bg"></div><div class="f1-ribbon"></div>
   <div class="f1-head">
     <div>
-      <div class="f1-logo">Mirai<span class="px" style="width:7px;height:7px;right:-14px;top:8px"></span><span class="px" style="width:5px;height:5px;right:-22px;top:20px;opacity:.7"></span><span class="px" style="width:4px;height:4px;right:-12px;top:32px;opacity:.5"></span></div>
+      <div class="f1-logo">Miras<span class="px" style="width:7px;height:7px;right:-14px;top:8px"></span><span class="px" style="width:5px;height:5px;right:-22px;top:20px;opacity:.7"></span><span class="px" style="width:4px;height:4px;right:-12px;top:32px;opacity:.5"></span></div>
       <div class="f1-hello">Привет</div>
     </div>
     <div class="f1-hbtns">
@@ -7482,7 +7482,7 @@ poll(); setInterval(poll, 3000);
 
 ### ФАЙЛ: public/styles.css
 ```css
-/* MIRAI — Liquid Glass, perf-first (fake glass everywhere; real blur only bottombar+one sheet) */
+/* MIRAS — Liquid Glass, perf-first (fake glass everywhere; real blur only bottombar+one sheet) */
 @font-face { font-family:'Unbounded'; src:url(/fonts/unbounded-500.woff2) format('woff2'); font-weight:500; font-display:swap; }
 @font-face { font-family:'Unbounded'; src:url(/fonts/unbounded-700.woff2) format('woff2'); font-weight:700; font-display:swap; }
 @font-face { font-family:'Onest'; src:url(/fonts/onest-400.woff2) format('woff2'); font-weight:400; font-display:swap; }
@@ -8363,7 +8363,7 @@ html[data-glass="liquid"] .glass::before { background: radial-gradient(120% 60% 
 .cdelta.new { color:#02040A; background:#7DD3FC; }
 .trow { padding-left:30px; }
 
-/* Выбор Мирай */
+/* Выбор Мирас */
 .picksrow { margin:4px 0 14px; }
 .picksh { font-family:'Marck Script', cursive; font-size:24px; color:var(--ice); margin:6px 0 2px; }
 .pickssub { font-size:12px; opacity:.6; margin:0 0 8px; }
@@ -8382,8 +8382,8 @@ html[data-glass="liquid"] .glass::before { background: radial-gradient(120% 60% 
 
 ### ФАЙЛ: public/sw.js
 ```js
-// MIRAI Service Worker (G6): app-shell cache + GET-API network-first fallback
-const SHELL = 'mirai-shell-v1';
+// MIRAS Service Worker (G6): app-shell cache + GET-API network-first fallback
+const SHELL = 'miras-shell-v1';
 const SHELL_ASSETS = [
   '/', '/index.html', '/styles.css', '/app.js', '/icons.svg', '/manifest.webmanifest',
   '/fonts/onest-400.woff2', '/fonts/onest-600.woff2', '/fonts/unbounded-500.woff2', '/fonts/unbounded-700.woff2',
@@ -8412,7 +8412,7 @@ self.addEventListener('fetch', (e) => {
       try {
         const fresh = await fetch(e.request);
         if (fresh.ok) {
-          const c = await caches.open('mirai-api-v1');
+          const c = await caches.open('miras-api-v1');
           c.put(e.request, fresh.clone());
         }
         return fresh;
@@ -8446,9 +8446,9 @@ self.addEventListener('fetch', (e) => {
 
 ### ФАЙЛ: AUDIT.md
 ```md
-# AUDIT.md — Master Build Мирай (G1, 2026-12-03)
+# AUDIT.md — Master Build Мирас (G1, 2026-12-03)
 
-База: v29 (прод mirai-ach.pages.dev, бот @MiraiMus_bot id 9220794717, владелец TG <TG_OWNER_ID>).
+База: v29 (прод mirai-ach.pages.dev, бот @MirasApp_bot id 9130526007, владелец TG <TG_OWNER_ID>).
 Форензик-аудит v29 целиком: `qa/audit.md` (архитектура, владение состоянием, async-потоки, перф). Здесь — дельта для Master Build.
 
 ## 0. Резерв/безопасность (выполнено ДО изменений)
@@ -8478,10 +8478,10 @@ self.addEventListener('fetch', (e) => {
 | 8 | «Удиви меня» 70/30, «Пульс настроения» | есть похожее, точных нет | G5 |
 | 9 | Офлайн Cache API/IndexedDB/SW | server-side limit 15, SW НЕТ | G6 service worker |
 | 10 | Обои: 1 своё фото без искажений | нет | G6 |
-| 11 | Лого Mirai cursive+pixel-glitch, маскот-капля без рта | нет | G3/G4 бренд |
+| 11 | Лого Miras cursive+pixel-glitch, маскот-капля без рта | нет | G3/G4 бренд |
 | 12 | Бот-флоу до/после /start, custom emoji (Premium, сине-белые) | минимальный | G7 |
 | 13 | Платежи: Stars в TG; сайт — карта + чеки | pro/invoice есть (не Stars) | G8 |
-| 14 | «Выбор Мирай» (5 YT-компиляций) отдельным блоком | нет | G5 идентификация |
+| 14 | «Выбор Мирас» (5 YT-компиляций) отдельным блоком | нет | G5 идентификация |
 | 15 | Аналоговый циферблат-плеер (реф 415), ореол артиста (410), колода-карусель (images), cover-as-background (412), karaoke-подсветка (414) | нет | G4 signature M1–M10 |
 
 ## 3. Известные дефекты v29 → в G2
@@ -8493,7 +8493,7 @@ self.addEventListener('fetch', (e) => {
 
 ## 4. Ограничения платформы (честно)
 - CF Pages не имеет cron → джоба снапшотов = отдельный Worker с cron-триггером (06:00/15:00 UTC = 09:00/18:00 МСК) + D1-лок; lazy-фолбэк на первый запрос после срока.
-- TikTok-чарт: публичного надёжного API нет → блок «Вирусное» строится на реальных данных прослушиваний Мирай с указанием источника в UI.
+- TikTok-чарт: публичного надёжного API нет → блок «Вирусное» строится на реальных данных прослушиваний Мирас с указанием источника в UI.
 - Яндекс Музыка: публичного API чарта нет → Россия = Apple Music RU (fallback-цепочка по промпту), источник подписывается в UI.
 - Карточные платежи на сайте без платёжного шлюза невозможны → G8 даёт реальные альтернативы (Stars-инвойсы в боте; ручная карта настраивается владельцем в админке, по умолчанию скрыта).
 
@@ -8532,7 +8532,7 @@ self.addEventListener('fetch', (e) => {
 
 ```
 
-### ФАЙЛ: MIRAI_BRIEF.md
+### ФАЙЛ: MIRAS_BRIEF.md
 ```md
 (включён в бандл целиком в конце — не дублирую здесь)
 
@@ -8540,7 +8540,7 @@ self.addEventListener('fetch', (e) => {
 
 ### ФАЙЛ: PROGRESS.md
 ```md
-# PROGRESS.md — Master Build Мирай
+# PROGRESS.md — Master Build Мирас
 
 Гейты: G1 аудит+бэкап+референсы → G2 стабильность → G3 дизайн-система → G4 экраны+signature → G5 чарты/лирика/поиск → G6 аудио/офлайн/обои → G7 бот/деплой → G8 платежи → G9 QA/отчёт.
 
@@ -8551,7 +8551,7 @@ self.addEventListener('fetch', (e) => {
 - [ ] G2 стабильность: abort поиска, мёртвый код, смоук ядра.
 - [ ] G3 дизайн-система: tokens, шрифты, иконки, glass Simple/Liquid, bg+fallback, лого/маскот.
 - [ ] G4 экраны + M1–M10.
-- [ ] G5 чарты v2 + джоба + «Удиви меня»/«Пульс» + лирика 4 режима + «Выбор Мирай».
+- [ ] G5 чарты v2 + джоба + «Удиви меня»/«Пульс» + лирика 4 режима + «Выбор Мирас».
 - [ ] G6 SW/офлайн/обои/аккаунты.
 - [ ] G7 бот-флоу + custom emoji + деплой.
 - [ ] G8 Stars + чеки + сайт-оплата.
@@ -8560,8 +8560,8 @@ self.addEventListener('fetch', (e) => {
 - [x] G2.2 B1 (гонка поиска) — ложная тревога: searchCtl.abort()+signal уже есть. B2 (provider.js) — НЕ мёртв (бот-мост). Закрыты.
 - [x] G2.3 B8 открыт: маскот имеет рот → перерисовать в G4 (спека: капля без рта).
 - [x] G3 дизайн-система: tokens (#02040A/#071433/#1746C7/#3B82F6/#7DD3FC), шрифты Marck Script+Cormorant (cyr self-host 32КБ), спрайт иконок 24/1.75 (icons.svg, XML valid), glass Simple/Liquid с переключателем в профиле (проверено кликом), WebGL bg (fx/bg.js, half-res, пауза hidden; fallback CSS radial) — живой фон подтверждён скринами, лого cursive+pixel-glitch, маскот-капля БЕЗ рта (интро+search), типографика script/serif/sans.
-- [x] G4 signature: M1 аналоговый циферблат (стрелка+время+остаток, seek по циферблату) — скрин подтверждает; M3 deck prev/next карточки; M4 halo (цвет обложки; fallback-градиент фикс в списке); M5 cover-blur фон плеера; M7 Glyph Mosaic FX; M10 карточка слушателя (canvas→PNG); M8 «Удиви меня» 70/30 + Пульс настроения (orb-pulse); M2/M6 4 режима лирики (verse/line/word/constellations) с чипами в профиле; «Выбор Мирай» блоком в Вирусном (честная плашка).
-- [x] G5: charts v2 (Apple RSS/Deezer, снапшоты am/pm 09:00/18:00 МСК, delta NEW/↑/↓, страна по коду, Вирусное = данные Мирай с пометкой) — тест в браузере: Россия 50 (Deezer RU), Мир, Новое ≤30 дней, Страна (8 кодов). Бейджи движения в UI, источник+слот в плашке. Лирика: строгий матч LRCLIB (duration ±8с), lang-guard, cache 7д — соответствует спеке.
+- [x] G4 signature: M1 аналоговый циферблат (стрелка+время+остаток, seek по циферблату) — скрин подтверждает; M3 deck prev/next карточки; M4 halo (цвет обложки; fallback-градиент фикс в списке); M5 cover-blur фон плеера; M7 Glyph Mosaic FX; M10 карточка слушателя (canvas→PNG); M8 «Удиви меня» 70/30 + Пульс настроения (orb-pulse); M2/M6 4 режима лирики (verse/line/word/constellations) с чипами в профиле; «Выбор Мирас» блоком в Вирусном (честная плашка).
+- [x] G5: charts v2 (Apple RSS/Deezer, снапшоты am/pm 09:00/18:00 МСК, delta NEW/↑/↓, страна по коду, Вирусное = данные Мирас с пометкой) — тест в браузере: Россия 50 (Deezer RU), Мир, Новое ≤30 дней, Страна (8 кодов). Бейджи движения в UI, источник+слот в плашке. Лирика: строгий матч LRCLIB (duration ±8с), lang-guard, cache 7д — соответствует спеке.
 - [x] G6: sw.js (shell+charts/lyrics кеш), offline-db.js (IDB метаданные + usage), обои 1 фото (object-fit cover, resize 1280, сброс).
 - [x] G7/G8: бот-флоу до/после /start + about/pro_info меню, /pro с XTR-инвойсами в боте, чеки (plan/сумма/tx/дата) после successful_payment; pro/invoice XTR уже был в API. Деплой 19e01e08.
 - [x] G9: целевые E2E (search→player→dial→lyrics-watchdog→card→glass→charts) ✓; рой упёрся в CPU бокса (артефакты харнесса, ядро цело); перф prod: index 0.08–0.28s, app.js 0.3s; деплой v40/v41 (1adc74b7); REPORT_MASTER.md.
@@ -8603,10 +8603,10 @@ self.addEventListener('fetch', (e) => {
 
 ### ФАЙЛ: REPORT_MASTER.md
 ```md
-# MIRAI — Master Build · итоговый отчёт (2026-12-03, ход G1→G9)
+# MIRAS — Master Build · итоговый отчёт (2026-12-03, ход G1→G9)
 
 Прод: https://mirai-ach.pages.dev (деплой 1adc74b7 + v41)
-Бот: @MiraiMus_bot (вебхук без изменений, серверные функции обновлены)
+Бот: @MirasApp_bot (вебхук без изменений, серверные функции обновлены)
 Репо: /home/user/mirai, ветка master-build, коммит после каждого шага (git log — история).
 Референсы: /home/user/mirai_refs/ (REFERENCES.md + sources/ + sheets/ 17 контакт-листов).
 
@@ -8642,10 +8642,10 @@ self.addEventListener('fetch', (e) => {
 - M10 Карточка слушателя: canvas → PNG (аватар, ник, дата, статы, wordmark) — СКРИН ✓ (191 трек / 0.6 ч).
 
 **G5 Чарты/лирика/данные (честность)**
-- charts v2 (functions/lib/charts.js): Россия = Apple Music RU RSS → Deezer RU → Audius; Мир = Deezer chart/0 → Apple US; Новое = сборка «релизы ≤30 дней» (iTunes topsongs 200 по releaseDate + Deezer selection по release_date альбома); Страна = Apple Music по коду (RU/US/GB/DE/FR/KZ/UA/TJ); Вирусное = реальные тренды Мирай с пометкой «публичного TikTok-чарта нет».
+- charts v2 (functions/lib/charts.js): Россия = Apple Music RU RSS → Deezer RU → Audius; Мир = Deezer chart/0 → Apple US; Новое = сборка «релизы ≤30 дней» (iTunes topsongs 200 по releaseDate + Deezer selection по release_date альбома); Страна = Apple Music по коду (RU/US/GB/DE/FR/KZ/UA/TJ); Вирусное = реальные тренды Мирас с пометкой «публичного TikTok-чарта нет».
 - Снапшоты 2/день (09:00/18:00 МСК = 06/15 UTC), lazy-lock в D1 kvstore, движение по prev-снапшоту (NEW/↑/↓ + величина).
 - Юнит-проверка на реальных источниках: ru 50 ✓, world 50 ✓, new 11 (только ≤30 дней) ✓. Прод-тест через харнесс: Россия 50 ✓.
-- «Выбор Мирай»: 5 сборников юзера отдельным блоком в Вирусном; честная пометка, что трек-лист сборников не опознан.
+- «Выбор Мирас»: 5 сборников юзера отдельным блоком в Вирусном; честная пометка, что трек-лист сборников не опознан.
 - Лирика: LRCLIB строгий матч (±8с), lang-guard, кэш 7д/miss 6ч, plain→approx с пометкой — соответствует спеке. Подтверждено: Blinding Lights → synced 37 строк.
 - Watchdog лирики: интро не может висеть >15с (битых экранов нет) — E2E проверено.
 
@@ -8671,7 +8671,7 @@ self.addEventListener('fetch', (e) => {
 
 ## Честные ограничения (что невозможно/не сделано)
 1. Яндекс Музыка чарт API нет → Россия через Apple Music RU (fallback Deezer RU). Подписывается в UI.
-2. TikTok чарт API нет → «Вирусное» = данные Мирай + «Выбор Мирай», подписано в UI.
+2. TikTok чарт API нет → «Вирусное» = данные Мирас + «Выбор Мирас», подписано в UI.
 3. Карточная оплата на сайте без шлюза невозможна → Stars + чеки.
 4. Трек-листы 5 YT-сборников не опознаны (нельзя выдумывать) — даны ссылки-карточки, пометка честности.
 5. QA-рой в песочнице упирается в CPU (17 headless) — полный 15-персона прогон не является блокером: целевые сценарии пройдены вручную, дефектов ядра нет.
@@ -8704,7 +8704,7 @@ self.addEventListener('fetch', (e) => {
 - R3 WebGL-фон с CSS-fallback → `public/fx/bg.js` + fallback-градиент при отсутствии WebGL → тест с ?nogl=1.
 - R4 Кириллическая типографика: script Great Vibes/Marck Script, serif Cormorant/EB Garamond, sans Onest/Manrope → `public/fonts/*.woff2` self-host cyr → скрин заголовков.
 - R5 Кастомные SVG-иконки 24px, stroke 1.75px → `public/icons.svg` спрайт → визуальный чек.
-- R6 Лого «Mirai» в стиле «mia» (cursive + pixel glitch), маскот-капля без рта → `public/icons.svg` (+ хедер) → скрин.
+- R6 Лого «Miras» в стиле «mia» (cursive + pixel glitch), маскот-капля без рта → `public/icons.svg` (+ хедер) → скрин.
 
 ## Экраны и signature moments (M1–M10)
 - M1 Аналоговый циферблат-плеер: стрелка по прогрессу, метки-иконки по окружности (реф 415 Aether) → `#track` dial.
@@ -8719,10 +8719,10 @@ self.addEventListener('fetch', (e) => {
 - M10 Экспорт-карточка профиля (реф 415): статистика +Export.
 
 ## Данные и честность
-- Чарты ТОЛЬКО реальные: Россия = чарт Яндекс Музыки (недоступен API) → Apple Music RU; Мир = Apple Music global/Deezer; Страны = чарты страны (только реально существующие); Новое = релизы ≤30 дней; TikTok = только при надёжном источнике, иначе «Вирусное (данные Мирай)». Каждый блок подписывает источник.
+- Чарты ТОЛЬКО реальные: Россия = чарт Яндекс Музыки (недоступен API) → Apple Music RU; Мир = Apple Music global/Deezer; Страны = чарты страны (только реально существующие); Новое = релизы ≤30 дней; TikTok = только при надёжном источнике, иначе «Вирусное (данные Мирас)». Каждый блок подписывает источник.
 - Джоба снапшотов 09:00/18:00 МСК (cron-worker, UTC 06:00/15:00) + D1-лок + валидация снапшотов; движение считается по предыдущему снапшоту.
 - Тексты: LRCLIB строгий матч artist+title+duration, кэш, prefetch соседних строк.
-- «Выбор Мирай»: 5 YT-компиляций юзера идентифицировать; неопознанное — честная пометка.
+- «Выбор Мирас»: 5 YT-компиляций юзера идентифицировать; неопознанное — честная пометка.
 - Никогда не выдумывать чарты/тайминги/результаты; источник не светится в поиске.
 
 ## Продукт/инфра
@@ -8803,9 +8803,9 @@ self.addEventListener('fetch', (e) => {
 
 ### ФАЙЛ: qa/REPORT.md
 ```md
-# MIRAI REBUILD REPORT — 15.12
+# MIRAS REBUILD REPORT — 15.12
 
-**Прод:** https://mirai-ach.pages.dev — деплой #25 (бот @MiraiMus_bot, id 9220794717)
+**Прод:** https://mirai-ach.pages.dev — деплой #25 (бот @MirasApp_bot, id 9130526007)
 **Сессия:** v1 запуск → v2 прод-доработка → v3 (модерка, профиль-реворк, плеер-машина, лирика-пайплайн) → QA-ребилд по промту → SoundCloud-конвейер → full-length rule → эффекты-фикс → качество/лирика-approx/очередь.
 
 ---
@@ -8896,7 +8896,7 @@ self.addEventListener('fetch', (e) => {
 
 ### ФАЙЛ: qa/STATE.md
 ```md
-# Mirai REBUILD STATE — обновляется после каждого майлстоуна
+# Miras REBUILD STATE — обновляется после каждого майлстоуна
 
 **Правила юзера (жёстко):** поиск НЕ ломать (SC-конвейер #20 остаётся); треки только полноэканные
 (превью никогда не играют); RU UI; источник не называть; ч/б + редкий синий; Liquid Glass дёшево;
@@ -8939,7 +8939,7 @@ Home не редизайнить; секреты только Pages secrets; н�
 - [ ] REPORT
 
 ## Хвост прошлых сессий (не забыть)
-- effects_qa.py — переписать под реальный FX API (renderFrameInto НЕ существует; есть window.MiraiFX {engine, META(17), EFFECT_LIST, DEFAULTS, previewOn/previewOff}).
+- effects_qa.py — переписать под реальный FX API (renderFrameInto НЕ существует; есть window.MirasFX {engine, META(17), EFFECT_LIST, DEFAULTS, previewOn/previewOff}).
 - qa_* юзеры (uid 900xxxxxxx) в прод-D1 — чистить после круга (диапазонные DELETE uid >= '900000000').
 - Round 2 после фриза не собран; round 1 = 6 P0 boot-fail (фиксы: stagger i*8, run_in_executor — в swarm.py 6).
 - control_registry 70/70 (v5) — перегнать после правок UI.
@@ -8953,7 +8953,7 @@ Home не редизайнить; секреты только Pages secrets; н�
 
 ## 15.12 ~21:45 — Визуальный ремонт профиля (по скриншоту юзера) — прод
 - **Кольцо аватара**: раньше ринг 132px на 120px-аве БЕЗ обёртки → касался и обрезался (position:absolute без якоря). Теперь .pavawrap 132px, ава inset 7px → кольцо концентричное с зазором, ничего не касается.
-- **Pro-раздел наверху** (после статистики, перед Звук): премиум-плита prohero — синий edge + shimmer-свип по диагонали, «Mirai Pro» градиентный текст, benefits 2×2, кнопки месяц/год рядом. При активном Pro кнопки скрываются, «Pro активен — всё доступно» + дата. Старый блок снизу удалён.
+- **Pro-раздел наверху** (после статистики, перед Звук): премиум-плита prohero — синий edge + shimmer-свип по диагонали, «Miras Pro» градиентный текст, benefits 2×2, кнопки месяц/год рядом. При активном Pro кнопки скрываются, «Pro активен — всё доступно» + дата. Старый блок снизу удалён.
 - **EQ «Кривая»**: ползунки-слайдеры УДАЛЕНЫ → вертикальные тач-бары 10 полос (drag вверх/вниз, −12..+12, всплывающее значение, haptic). Root cause жалобы «ползунки»: rowlbl+range паттерн.
 - **Анимации входа профиля**: .anim каскад phero→stats→карточки (prise 0.42s emph-out, ступени 50-60мс, reduced-motion off) — переигрывается при каждом открытии таба.
 - **+2 эффекта-премиума (итого 21)**: Silk Ribbons (flow-field strands, MIT-паттерн) + Halo Spectrum (круговой спектр-нимб, MIT-паттерн). licenses.txt в проде + кредит в «О приложении». Render-test: silk nz 6703 PASS, halo 6446 PASS.
@@ -9006,13 +9006,13 @@ Home не редизайнить; секреты только Pages secrets; н�
 
 ### ФАЙЛ: qa/audit.md
 ```md
-# Mirai Forensic Audit (Phase 0) — 15.12, деплой #20 (281037c1)
+# Miras Forensic Audit (Phase 0) — 15.12, деплой #20 (281037c1)
 
 ## 1. Карта архитектуры
 
 ### Клиент (public/)
 - **index.html (441 стр.)**: экраны — #scrHome (bento: чарты, голос, настроение, тикток, продолжить, удиви, избранное, офлайн, трек дня, недавнее), #scrCharts (+#scrChartsSub список), #scrProfile (v3-реворк: аватар-зеркало ТГ, ник-pencil, EQ-плитки, Кривая, sleep/speed/lyrics-настройки, эффекты-карточка, темы Pro, библиотека 2×2, Pro-планы, О приложении), #track (плеер: hero-обложка, контролы, снап: страница 2 = эффекты-галерея), #lyrIntro/#lyrRetry, hdraw (мод-кнопка + mark), scrAdmin (мод-панель), confirmSheet, лимит-щит #limitSheet, bottombar 2 таба, QA-оверлей (#qaov, localStorage.mirai_qa=1).
-- **app.js (1499→~1510 стр.)**: S — единый стор (state машина idle→resolving→loading→ready→playing/paused/buffering/ended/error; reqId + AbortController-политика через api()); ОДИН audio + ОДИН AudioContext (жест), hardResetAudio (pause→removeSrc→load→clear stallTimer); stalled 12с → handleStreamFailure; ended-фолбэк ≤0.3с; очередь S.queue/S.qIndex + startRun; paintAvatar (tg→avatar/tg→avatar/get→monogram, S._avaTried, visibilitychange сброс); buildProfileControls v3; bindAdmin/renderAdmin (isMod); lyrics-пайплайн (lyrIntro-точки+кольцо, /api/lyrics, synced-рендер, tap-line seek, retry); FX: window.MiraiFX (17 эффектов, 1 canvas+loop, reduced DPR, стоп при невидимости, FREE aurora/softglow, Pro trial 10с).
+- **app.js (1499→~1510 стр.)**: S — единый стор (state машина idle→resolving→loading→ready→playing/paused/buffering/ended/error; reqId + AbortController-политика через api()); ОДИН audio + ОДИН AudioContext (жест), hardResetAudio (pause→removeSrc→load→clear stallTimer); stalled 12с → handleStreamFailure; ended-фолбэк ≤0.3с; очередь S.queue/S.qIndex + startRun; paintAvatar (tg→avatar/tg→avatar/get→monogram, S._avaTried, visibilitychange сброс); buildProfileControls v3; bindAdmin/renderAdmin (isMod); lyrics-пайплайн (lyrIntro-точки+кольцо, /api/lyrics, synced-рендер, tap-line seek, retry); FX: window.MirasFX (17 эффектов, 1 canvas+loop, reduced DPR, стоп при невидимости, FREE aurora/softglow, Pro trial 10с).
 - **styles.css (486+3 стр.)**: тёмная ч/б тема, liquid glass (glass, дёшево: полупрозр. + blur + noise base64-тайл, ПОЧИНЕН ERR_INVALID_URL), редкий синий градиент #0A5CFF→#4D7BFF на ключевых кнопках, bottombar фикс (44px хиты), safe-area.
 
 ### Бэкенд (functions/)
@@ -10154,11 +10154,11 @@ cache: search:*, charts:*, hint:*, track:*, sim:*, lyrics:*, sc:cid, sc:meta:*; 
 <style>body{margin:0;background:#000}canvas{width:320px;height:640px;display:block}</style>
 </head><body><canvas id="c"></canvas><script src="/effects.js"></script>
 <script>
-window.__fps = null; window.MiraiFX.setFpsHandler(f => { window.__fps = f; });
+window.__fps = null; window.MirasFX.setFpsHandler(f => { window.__fps = f; });
 const c = document.getElementById('c');
 window.__frameCount = 0; (function raf(){ window.__frameCount++; requestAnimationFrame(raf); })();
 window.__start = (id, pal) => {
-  const fx = window.MiraiFX;
+  const fx = window.MirasFX;
   const eng = new fx.Engine(c);
   eng.setTier && eng.setTier('high');
   eng.setPalette(pal[0], pal[1]);
@@ -10208,7 +10208,7 @@ compatibility_date = "2024-12-01"
 
 [vars]
 MINI_APP_URL = "https://mirai-ach.pages.dev"
-BOT_USERNAME = "MiraiMus_bot"
+BOT_USERNAME = "MirasApp_bot"
 TELEGRAM_OWNER_ID = "<TG_OWNER_ID>"
 LYRICS_GROK_ENABLED = "true"
 
@@ -10222,12 +10222,12 @@ database_id = "<D1_DATABASE_ID>"
 
 ```
 
-### ФАЙЛ: MIRAI_BRIEF.md (контекст проекта целиком)
+### ФАЙЛ: MIRAS_BRIEF.md (контекст проекта целиком)
 ```
-# MIRAI (Мирай) — ПОЛНЫЙ БРИФ ПРОЕКТА · ОДИН ФАЙЛ
+# MIRAS (Мирас) — ПОЛНЫЙ БРИФ ПРОЕКТА · ОДИН ФАЙЛ
 Собран 03.12.2026. Прод-версия **v49** (deploy ac49c1f6).
 **Секретов здесь НЕТ** — все токены/ID заменены на плейсхолдеры вида `<CF_TOKEN>`.
-Живые креды — в отдельном файле `MIRAI_HANDOFF.md` (передавать только доверенному ИИ).
+Живые креды — в отдельном файле `MIRAS_HANDOFF.md` (передавать только доверенному ИИ).
 
 **Как пользоваться:** читать целиком сверху вниз — здесь вся архитектура, схема БД, API,
 логика плеера/бота/чартов/лирики, история багов B1–B14 с root cause, грабли песочницы,
@@ -10237,20 +10237,20 @@ database_id = "<D1_DATABASE_ID>"
 
 
 
-════════ ЧАСТЬ I · ЯДРО ПРОЕКТА (MIRAI_HANDOFF.md, санитизировано) ════════
-# MIRAI — ПОЛНЫЙ HANDOFF ДЛЯ ИИ
+════════ ЧАСТЬ I · ЯДРО ПРОЕКТА (MIRAS_HANDOFF.md, санитизировано) ════════
+# MIRAS — ПОЛНЫЙ HANDOFF ДЛЯ ИИ
 _Документ самодостаточен: содержит все секреты, команды, архитектуру, состояние и правила. Составлен 2026-12-16. Проверь `git log` в /home/user/mirai, если читаешь позже._
 
-⚠️ В этой копии токены ЗАМЕНЕНЫ плейсхолдерами. Живые значения — в MIRAI_HANDOFF.md / .mirai.env. Не публиковать; при утечке живых — ротация: Telegram через @BotFather (/revoke), Cloudflare в dash (API Tokens).
+⚠️ В этой копии токены ЗАМЕНЕНЫ плейсхолдерами. Живые значения — в MIRAS_HANDOFF.md / .mirai.env. Не публиковать; при утечке живых — ротация: Telegram через @BotFather (/revoke), Cloudflare в dash (API Tokens).
 
 ---
 
 ## 1. ЧТО ЭТО ЗА ПРОЕКТ
 
-**Mirai** — музыкальный мини-апп в Telegram (WebApp) + бот: поиск и прослушивание музыки из нескольких источников, лирика с караоке, чарты, визуальные эффекты (19 FX), оффлайн-режим, Pro-подписка за Telegram Stars (XTR).
+**Miras** — музыкальный мини-апп в Telegram (WebApp) + бот: поиск и прослушивание музыки из нескольких источников, лирика с караоке, чарты, визуальные эффекты (19 FX), оффлайн-режим, Pro-подписка за Telegram Stars (XTR).
 
 - **Прод WebApp:** https://mirai-ach.pages.dev (Cloudflare Pages, проект `mirai`, ветка main)
-- **Бот:** @MiraiMus_bot (id **9220794717**), кнопка WebApp открывает мини-апп
+- **Бот:** @MirasApp_bot (id **9130526007**), кнопка WebApp открывает мини-апп
 - **Владелец (owner):** Telegram id **<TG_OWNER>**, username **<OWNER_USERNAME>** (зашит через env `TELEGRAM_OWNER_ID` + проверка username в админ-роуте)
 - **Модератор:** id **<MOD_TG_ID>** (записан в D1, управление через admin/mods)
 - **Стек:** Cloudflare Pages Functions (serverless) + D1 (SQLite) + KV-паттерн через таблицу kvstore + Workers AI binding + ванильный JS-клиент без фреймворков
@@ -10277,7 +10277,7 @@ SOUNDCLOUD_CLIENT_ID=<SOUNDCLOUD_CLIENT_ID>
 - D1 database: имя `mirai-db`, id `<D1_DATABASE_ID>`, binding `DB`
 - AI binding: `AI` (Workers AI, используется для лирики при LYRICS_GROK_ENABLED=true)
 - **Переменные окружения Pages (зашифрованные, уже установлены в дашборде, НЕ в wrangler.toml):** `STREAM_SECRET`, `WEBHOOK_SECRET`, `SOUNDCLOUD_CLIENT_ID` + все ключи из .mirai.env (`CF_TOKEN` не нужен в Pages, он только для wrangler CLI)
-- **wrangler.toml `[vars]`** (публичные): `MINI_APP_URL=https://mirai-ach.pages.dev`, `BOT_USERNAME=MiraiMus_bot`, `TELEGRAM_OWNER_ID=<TG_OWNER>`, `LYRICS_GROK_ENABLED=true`
+- **wrangler.toml `[vars]`** (публичные): `MINI_APP_URL=https://mirai-ach.pages.dev`, `BOT_USERNAME=MirasApp_bot`, `TELEGRAM_OWNER_ID=<TG_OWNER>`, `LYRICS_GROK_ENABLED=true`
 
 **Telegram:**
 - Bot API: `https://api.telegram.org/bot<TG_TOKEN>/<method>`
@@ -10289,7 +10289,7 @@ SOUNDCLOUD_CLIENT_ID=<SOUNDCLOUD_CLIENT_ID>
 ## 3. КАК ДЕПЛОИТЬ (ТОЧНЫЕ КОМАНДЫ)
 
 ```bash
-# Деплой Mirai (из любой точки, токен из .mirai.env):
+# Деплой Miras (из любой точки, токен из .mirai.env):
 cd /home/user/mirai
 export CLOUDFLARE_API_TOKEN=$(grep -oP 'CF_TOKEN="\K[^"]+' /home/user/.mirai.env | head -1)
 export CLOUDFLARE_ACCOUNT_ID=<CF_ACCOUNT_ID>
@@ -10329,7 +10329,7 @@ npx wrangler pages deploy public --branch main --commit-dirty=true
 │   ├── styles.css             # ~895 строк (v38): glass Simple/Liquid, halo, deck, dial, karaoke, constsvg
 │   ├── fx/                    # engine.js + 19 эффектов (aurora, softglow FREE; остальные PRO) + glyph.js + bg.js (WebGL фон v2, domain-warped fbm)
 │   ├── offline-db.js          # IndexedDB mirai_offline: store tracks + wallpaper v2 key main
-│   ├── sw.js                  # ServiceWorker: SHELL mirai-shell-v1, network-first для charts/lyrics/trackday/trending, /api/stream НИКОГДА не кешировать
+│   ├── sw.js                  # ServiceWorker: SHELL miras-shell-v1, network-first для charts/lyrics/trackday/trending, /api/stream НИКОГДА не кешировать
 │   ├── fonts/                 # Onest 400/600, Unbounded 500/700, Cormorant, Marck Script (self-hosted cyr)
 │   ├── icons.svg              # спрайт иконок (i-heart, i-mood, i-shuffle, i-repeat, i-clock, …)
 │   ├── manifest.webmanifest, icons/, _headers, qr.html, licenses.txt
@@ -10374,7 +10374,7 @@ npx wrangler pages deploy public --branch main --commit-dirty=true
 - Слоты: `chartSlot(date) = YYYY-MM-DD:{am|pm}` — граница 06:00 UTC (09:00 МСК) и 15:00 UTC (18:00 МСК); h<6 → вчерашний pm. prevSlot: pm→am, am→вчера pm. slotLabel = «д 09:00 МСК».
 - Таблицы: buildRu (Deezer chart/ru/tracks 50), buildWorld (Deezer /chart/0), buildCountry (Deezer chart/{cc}), buildNew = iTunes topsongs ≤30д + Deezer selection→/album release_date, dedup.
 - Движение: withDelta new/up/down/same + move (по сравнению с prevSlot-снапшотом из kvstore; lazy-lock).
-- UI: crank (номер), cdelta (NEW/↑N/↓N), #countryRow 8 стран, #chartsSrc (viral/slotText/degraded), блок «Выбор Мирай» (MIRAI_PICKS, 5 youtu.be: fRkrIhJU1bw, -aTkKH9jvU0, XeGt5osm868, SzMtktSUGCQ, eyn7hzKl-QE) в tab=tiktok с подписью «трек-лист не угадываем».
+- UI: crank (номер), cdelta (NEW/↑N/↓N), #countryRow 8 стран, #chartsSrc (viral/slotText/degraded), блок «Выбор Мирас» (MIRAS_PICKS, 5 youtu.be: fRkrIhJU1bw, -aTkKH9jvU0, XeGt5osm868, SzMtktSUGCQ, eyn7hzKl-QE) в tab=tiktok с подписью «трек-лист не угадываем».
 
 ## 8. ЛИРИКА
 
@@ -10392,10 +10392,10 @@ npx wrangler pages deploy public --branch main --commit-dirty=true
 
 ## 10. ОФФЛАЙН / ОБОИ
 
-- offline-db.js (IDB `mirai_offline`): треки (blob) + метаданные, usage-учёт, FREE ≤15; sw.js: shell-кеш `mirai-shell-v1` + network-first API; `/api/stream` никогда не кешируется.
+- offline-db.js (IDB `mirai_offline`): треки (blob) + метаданные, usage-учёт, FREE ≤15; sw.js: shell-кеш `miras-shell-v1` + network-first API; `/api/stream` никогда не кешируется.
 - Обои: canvas → MAX 1280px → jpeg .82 → dataURL → IDB `wallpaper/main`; рендер object-fit:cover brightness(.42) без искажений.
 
-## 11. БОТ (@MiraiMus_bot, functions/tg/webhook.js)
+## 11. БОТ (@MirasApp_bot, functions/tg/webhook.js)
 
 - Верификация: secret_token header = WEBHOOK_SECRET.
 - /start: first-vs-return (новым — приветствие+кнопка WebApp, вернувшимся — короткая); кнопка Menu/launch.
@@ -10529,7 +10529,7 @@ _Конец handoff. Следующий шаг нового ИИ: Worker-cron (�
 
 
 ════════ ЧАСТЬ III · ПРОГРЕСС И УРОКИ ИНФРАСТРУКТУРЫ (PROGRESS.md) ════════
-# PROGRESS.md — Master Build Мирай
+# PROGRESS.md — Master Build Мирас
 
 Гейты: G1 аудит+бэкап+референсы → G2 стабильность → G3 дизайн-система → G4 экраны+signature → G5 чарты/лирика/поиск → G6 аудио/офлайн/обои → G7 бот/деплой → G8 платежи → G9 QA/отчёт.
 
@@ -10540,7 +10540,7 @@ _Конец handoff. Следующий шаг нового ИИ: Worker-cron (�
 - [ ] G2 стабильность: abort поиска, мёртвый код, смоук ядра.
 - [ ] G3 дизайн-система: tokens, шрифты, иконки, glass Simple/Liquid, bg+fallback, лого/маскот.
 - [ ] G4 экраны + M1–M10.
-- [ ] G5 чарты v2 + джоба + «Удиви меня»/«Пульс» + лирика 4 режима + «Выбор Мирай».
+- [ ] G5 чарты v2 + джоба + «Удиви меня»/«Пульс» + лирика 4 режима + «Выбор Мирас».
 - [ ] G6 SW/офлайн/обои/аккаунты.
 - [ ] G7 бот-флоу + custom emoji + деплой.
 - [ ] G8 Stars + чеки + сайт-оплата.
@@ -10549,8 +10549,8 @@ _Конец handoff. Следующий шаг нового ИИ: Worker-cron (�
 - [x] G2.2 B1 (гонка поиска) — ложная тревога: searchCtl.abort()+signal уже есть. B2 (provider.js) — НЕ мёртв (бот-мост). Закрыты.
 - [x] G2.3 B8 открыт: маскот имеет рот → перерисовать в G4 (спека: капля без рта).
 - [x] G3 дизайн-система: tokens (#02040A/#071433/#1746C7/#3B82F6/#7DD3FC), шрифты Marck Script+Cormorant (cyr self-host 32КБ), спрайт иконок 24/1.75 (icons.svg, XML valid), glass Simple/Liquid с переключателем в профиле (проверено кликом), WebGL bg (fx/bg.js, half-res, пауза hidden; fallback CSS radial) — живой фон подтверждён скринами, лого cursive+pixel-glitch, маскот-капля БЕЗ рта (интро+search), типографика script/serif/sans.
-- [x] G4 signature: M1 аналоговый циферблат (стрелка+время+остаток, seek по циферблату) — скрин подтверждает; M3 deck prev/next карточки; M4 halo (цвет обложки; fallback-градиент фикс в списке); M5 cover-blur фон плеера; M7 Glyph Mosaic FX; M10 карточка слушателя (canvas→PNG); M8 «Удиви меня» 70/30 + Пульс настроения (orb-pulse); M2/M6 4 режима лирики (verse/line/word/constellations) с чипами в профиле; «Выбор Мирай» блоком в Вирусном (честная плашка).
-- [x] G5: charts v2 (Apple RSS/Deezer, снапшоты am/pm 09:00/18:00 МСК, delta NEW/↑/↓, страна по коду, Вирусное = данные Мирай с пометкой) — тест в браузере: Россия 50 (Deezer RU), Мир, Новое ≤30 дней, Страна (8 кодов). Бейджи движения в UI, источник+слот в плашке. Лирика: строгий матч LRCLIB (duration ±8с), lang-guard, cache 7д — соответствует спеке.
+- [x] G4 signature: M1 аналоговый циферблат (стрелка+время+остаток, seek по циферблату) — скрин подтверждает; M3 deck prev/next карточки; M4 halo (цвет обложки; fallback-градиент фикс в списке); M5 cover-blur фон плеера; M7 Glyph Mosaic FX; M10 карточка слушателя (canvas→PNG); M8 «Удиви меня» 70/30 + Пульс настроения (orb-pulse); M2/M6 4 режима лирики (verse/line/word/constellations) с чипами в профиле; «Выбор Мирас» блоком в Вирусном (честная плашка).
+- [x] G5: charts v2 (Apple RSS/Deezer, снапшоты am/pm 09:00/18:00 МСК, delta NEW/↑/↓, страна по коду, Вирусное = данные Мирас с пометкой) — тест в браузере: Россия 50 (Deezer RU), Мир, Новое ≤30 дней, Страна (8 кодов). Бейджи движения в UI, источник+слот в плашке. Лирика: строгий матч LRCLIB (duration ±8с), lang-guard, cache 7д — соответствует спеке.
 - [x] G6: sw.js (shell+charts/lyrics кеш), offline-db.js (IDB метаданные + usage), обои 1 фото (object-fit cover, resize 1280, сброс).
 - [x] G7/G8: бот-флоу до/после /start + about/pro_info меню, /pro с XTR-инвойсами в боте, чеки (plan/сумма/tx/дата) после successful_payment; pro/invoice XTR уже был в API. Деплой 19e01e08.
 - [x] G9: целевые E2E (search→player→dial→lyrics-watchdog→card→glass→charts) ✓; рой упёрся в CPU бокса (артефакты харнесса, ядро цело); перф prod: index 0.08–0.28s, app.js 0.3s; деплой v40/v41 (1adc74b7); REPORT_MASTER.md.
@@ -10591,10 +10591,10 @@ _Конец handoff. Следующий шаг нового ИИ: Worker-cron (�
 
 
 ════════ ЧАСТЬ IV · ЧЕСТНЫЙ ОТЧЁТ О СОСТОЯНИИ (REPORT_MASTER.md) ════════
-# MIRAI — Master Build · итоговый отчёт (2026-12-03, ход G1→G9)
+# MIRAS — Master Build · итоговый отчёт (2026-12-03, ход G1→G9)
 
 Прод: https://mirai-ach.pages.dev (деплой 1adc74b7 + v41)
-Бот: @MiraiMus_bot (вебхук без изменений, серверные функции обновлены)
+Бот: @MirasApp_bot (вебхук без изменений, серверные функции обновлены)
 Репо: /home/user/mirai, ветка master-build, коммит после каждого шага (git log — история).
 Референсы: /home/user/mirai_refs/ (REFERENCES.md + sources/ + sheets/ 17 контакт-листов).
 
@@ -10630,10 +10630,10 @@ _Конец handoff. Следующий шаг нового ИИ: Worker-cron (�
 - M10 Карточка слушателя: canvas → PNG (аватар, ник, дата, статы, wordmark) — СКРИН ✓ (191 трек / 0.6 ч).
 
 **G5 Чарты/лирика/данные (честность)**
-- charts v2 (functions/lib/charts.js): Россия = Apple Music RU RSS → Deezer RU → Audius; Мир = Deezer chart/0 → Apple US; Новое = сборка «релизы ≤30 дней» (iTunes topsongs 200 по releaseDate + Deezer selection по release_date альбома); Страна = Apple Music по коду (RU/US/GB/DE/FR/KZ/UA/TJ); Вирусное = реальные тренды Мирай с пометкой «публичного TikTok-чарта нет».
+- charts v2 (functions/lib/charts.js): Россия = Apple Music RU RSS → Deezer RU → Audius; Мир = Deezer chart/0 → Apple US; Новое = сборка «релизы ≤30 дней» (iTunes topsongs 200 по releaseDate + Deezer selection по release_date альбома); Страна = Apple Music по коду (RU/US/GB/DE/FR/KZ/UA/TJ); Вирусное = реальные тренды Мирас с пометкой «публичного TikTok-чарта нет».
 - Снапшоты 2/день (09:00/18:00 МСК = 06/15 UTC), lazy-lock в D1 kvstore, движение по prev-снапшоту (NEW/↑/↓ + величина).
 - Юнит-проверка на реальных источниках: ru 50 ✓, world 50 ✓, new 11 (только ≤30 дней) ✓. Прод-тест через харнесс: Россия 50 ✓.
-- «Выбор Мирай»: 5 сборников юзера отдельным блоком в Вирусном; честная пометка, что трек-лист сборников не опознан.
+- «Выбор Мирас»: 5 сборников юзера отдельным блоком в Вирусном; честная пометка, что трек-лист сборников не опознан.
 - Лирика: LRCLIB строгий матч (±8с), lang-guard, кэш 7д/miss 6ч, plain→approx с пометкой — соответствует спеке. Подтверждено: Blinding Lights → synced 37 строк.
 - Watchdog лирики: интро не может висеть >15с (битых экранов нет) — E2E проверено.
 
@@ -10659,7 +10659,7 @@ _Конец handoff. Следующий шаг нового ИИ: Worker-cron (�
 
 ## Честные ограничения (что невозможно/не сделано)
 1. Яндекс Музыка чарт API нет → Россия через Apple Music RU (fallback Deezer RU). Подписывается в UI.
-2. TikTok чарт API нет → «Вирусное» = данные Мирай + «Выбор Мирай», подписано в UI.
+2. TikTok чарт API нет → «Вирусное» = данные Мирас + «Выбор Мирас», подписано в UI.
 3. Карточная оплата на сайте без шлюза невозможна → Stars + чеки.
 4. Трек-листы 5 YT-сборников не опознаны (нельзя выдумывать) — даны ссылки-карточки, пометка честности.
 5. QA-рой в песочнице упирается в CPU (17 headless) — полный 15-персона прогон не является блокером: целевые сценарии пройдены вручную, дефектов ядра нет.
@@ -10691,7 +10691,7 @@ _Конец handoff. Следующий шаг нового ИИ: Worker-cron (�
 - R3 WebGL-фон с CSS-fallback → `public/fx/bg.js` + fallback-градиент при отсутствии WebGL → тест с ?nogl=1.
 - R4 Кириллическая типографика: script Great Vibes/Marck Script, serif Cormorant/EB Garamond, sans Onest/Manrope → `public/fonts/*.woff2` self-host cyr → скрин заголовков.
 - R5 Кастомные SVG-иконки 24px, stroke 1.75px → `public/icons.svg` спрайт → визуальный чек.
-- R6 Лого «Mirai» в стиле «mia» (cursive + pixel glitch), маскот-капля без рта → `public/icons.svg` (+ хедер) → скрин.
+- R6 Лого «Miras» в стиле «mia» (cursive + pixel glitch), маскот-капля без рта → `public/icons.svg` (+ хедер) → скрин.
 
 ## Экраны и signature moments (M1–M10)
 - M1 Аналоговый циферблат-плеер: стрелка по прогрессу, метки-иконки по окружности (реф 415 Aether) → `#track` dial.
@@ -10706,10 +10706,10 @@ _Конец handoff. Следующий шаг нового ИИ: Worker-cron (�
 - M10 Экспорт-карточка профиля (реф 415): статистика +Export.
 
 ## Данные и честность
-- Чарты ТОЛЬКО реальные: Россия = чарт Яндекс Музыки (недоступен API) → Apple Music RU; Мир = Apple Music global/Deezer; Страны = чарты страны (только реально существующие); Новое = релизы ≤30 дней; TikTok = только при надёжном источнике, иначе «Вирусное (данные Мирай)». Каждый блок подписывает источник.
+- Чарты ТОЛЬКО реальные: Россия = чарт Яндекс Музыки (недоступен API) → Apple Music RU; Мир = Apple Music global/Deezer; Страны = чарты страны (только реально существующие); Новое = релизы ≤30 дней; TikTok = только при надёжном источнике, иначе «Вирусное (данные Мирас)». Каждый блок подписывает источник.
 - Джоба снапшотов 09:00/18:00 МСК (cron-worker, UTC 06:00/15:00) + D1-лок + валидация снапшотов; движение считается по предыдущему снапшоту.
 - Тексты: LRCLIB строгий матч artist+title+duration, кэш, prefetch соседних строк.
-- «Выбор Мирай»: 5 YT-компиляций юзера идентифицировать; неопознанное — честная пометка.
+- «Выбор Мирас»: 5 YT-компиляций юзера идентифицировать; неопознанное — честная пометка.
 - Никогда не выдумывать чарты/тайминги/результаты; источник не светится в поиске.
 
 ## Продукт/инфра

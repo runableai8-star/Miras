@@ -34,6 +34,11 @@ async function doSearch(env, uid, q) {
 export async function onRequest({ request, env }) {
   const secret = request.headers.get('X-Telegram-Bot-Api-Secret-Token');
   if (!env.WEBHOOK_SECRET || secret !== env.WEBHOOK_SECRET) return new Response('forbidden', { status: 403 });
+  // Мост миграции: /tg/webhook-old обслуживает старого бота его же токеном,
+  // все ответы и кнопки внутри уже ведут на @MirasApp_bot (BOT_USERNAME) — юзеры переезжают плавно.
+  if (new URL(request.url).pathname.endsWith('/tg/webhook-old') && env.OLD_BOT_TOKEN) {
+    env = { ...env, BOT_TOKEN: env.OLD_BOT_TOKEN };
+  }
   const upd = await request.json().catch(() => null);
   if (!upd) return new Response('ok');
 
