@@ -846,9 +846,10 @@ label.rowlbl output { color: var(--ink2); font-variant-numeric: tabular-nums; }
 
 /* §5: узкие экраны — ряды чартов не сжимают поля в ноль */
 @media (max-width: 480px) {
-  .adchrow { flex-wrap: nowrap; gap: 6px; }
+  .adchrow { flex-wrap: wrap; row-gap: 6px; }
   .adchrow .adcov { width: 30px; height: 30px; }
-  .adchrow .adbtn { width: 26px; height: 26px; font-size: 12px; border-radius: 8px; }
-  .adchrow .adbtns { gap: 3px; }
+  .adchrow .adfields { flex: 1 1 calc(100% - 36px); }
+  .adchrow .adbtns { width: 100%; padding-left: 36px; box-sizing: border-box; gap: 4px; }
+  .adchrow .adbtn { flex: 1; height: 28px; font-size: 13px; }
   .adfields input { min-width: 0; }
 }
