@@ -14,7 +14,7 @@
 <link rel="preload" href="/fonts/onest-600.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/onest-700.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/marck-script-cyr.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/styles.css?v=52">
+<link rel="stylesheet" href="/styles.css?v=53">
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <script>/* Service Worker отключён: кэшировал устаревший shell. public/sw.js — самоуничтожающийся стейбл. */</script>
 </head>
@@ -386,6 +386,8 @@
     <div class="adnav" id="adNav"></div>
     <p class="adpend" id="adPending" hidden>Есть неопубликованные изменения</p>
     <main class="view" id="adminScroll">
+      <div class="adsec" id="secOverview">
+      <h2 class="h2">Обзор</h2>
       <div class="atile-grid">
         <div class="atile glass"><b id="adUsers">0</b><span>пользователей</span></div>
         <div class="atile glass"><b id="adNew">0</b><span>новых за 24ч</span></div>
@@ -415,10 +417,14 @@
           <button class="btn-ghost" id="adModAdd">Выдать</button>
         </div>
       </div>
+      </div>
+      <div class="adsec" id="secUsers" hidden>
       <h2 class="h2" id="secUsers">Пользователи</h2>
       <div style="padding:0 18px 8px"><input id="adSearch" class="glass-input" style="width:100%" placeholder="Поиск по нику, uid, имени"></div>
       <div class="list" id="adUsersList" style="padding-top:2px"></div>
 
+      </div>
+      <div class="adsec" id="secCharts" hidden>
       <h2 class="h2" id="secCharts">Чарты · редактор</h2>
       <div class="pcard glass">
         <div class="chips" id="adChartTabs" style="margin-bottom:10px">
@@ -440,6 +446,19 @@
         </div>
       </div>
 
+      </div>
+      <div class="adsec" id="secTracks" hidden>
+        <h2 class="h2">Треки · библиотека</h2>
+        <div class="pcard glass">
+          <div class="adbtnrow" style="margin-bottom:10px">
+            <input id="adTrQ" class="glass-input" style="flex:1;min-width:150px" placeholder="Поиск по названию или исполнителю…">
+            <button class="chipbtn" id="adTrNoCov" type="button">Без обложки</button>
+          </div>
+          <p class="bs" style="margin:0 0 8px;color:var(--ink3)">Правки титула, исполнителя и обложки видны всем в поиске и плеере. Удаление из чарта не затрагивает библиотеку.</p>
+          <div class="list" id="adTrList" style="padding:0"></div>
+        </div>
+      </div>
+      <div class="adsec" id="secWalls" hidden>
       <h2 class="h2" id="secWalls">Стандартные обои</h2>
       <div class="pcard glass">
         <p class="bs" style="margin:0 0 10px;color:var(--ink3)">Появляются всем пользователям в выборе фона. Свой выбор и своё фото пользователей не затрагиваются.</p>
@@ -452,6 +471,8 @@
         </div>
       </div>
 
+      </div>
+      <div class="adsec" id="secBlocks" hidden>
       <h2 class="h2" id="secBlocks">Блоки интерфейса</h2>
       <div class="pcard glass">
         <p class="bs" style="margin:0 0 8px;color:var(--ink3)">Порядок блоков на главной, названия и скрытие. Пользователи видят после «Опубликовать».</p>
@@ -463,8 +484,21 @@
         </div>
       </div>
 
+      </div>
+      <div class="adsec" id="secBottom" hidden>
+        <h2 class="h2">Нижняя панель</h2>
+        <div class="pcard glass">
+          <p class="bs" style="margin:0 0 10px;color:var(--ink3)">Какие кнопки видны всем пользователям в нижней панели приложения.</p>
+          <label class="adchk"><input type="checkbox" id="adBtHome" checked> Кнопка «Главная»</label>
+          <label class="adchk"><input type="checkbox" id="adBtMini" checked> Мини-плеер</label>
+          <label class="adchk"><input type="checkbox" id="adBtProf" checked> Кнопка «Профиль»</label>
+          <button class="btn-primary" id="adBtPublish" style="width:100%;margin-top:12px">Опубликовать</button>
+        </div>
+      </div>
+      <div class="adsec" id="secLog" hidden>
       <h2 class="h2" id="secLog">Журнал модерации</h2>
       <div class="pcard glass"><div class="list" id="adModLog" style="padding:0"></div></div>
+      </div>
       <div style="height:20px"></div>
     </main>
   </section>
@@ -618,6 +652,6 @@
 </div>
 <script>window.__MV="34"</script>
 <script src="/fx/engine.js"></script>
-<script src="/app.js?v=67"></script>
+<script src="/app.js?v=68"></script>
 </body>
 </html>

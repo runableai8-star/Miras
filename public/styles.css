@@ -809,3 +809,28 @@ label.rowlbl output { color: var(--ink2); font-variant-numeric: tabular-nums; }
 .searchwait p { margin: 0; color: var(--ink2); font-size: 13.5px; }
 @keyframes swfloat { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
 @keyframes swspin { to { transform: rotate(360deg); } }
+
+/* ── §5: модерация — разделы, стрелки, перенос кнопок, правки треков ── */
+.adsec[hidden] { display: none; }
+.adnavc { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; padding: 13px 14px; border-radius: 16px; cursor: pointer; }
+.adnavc b { display: block; font-size: 14.5px; }
+.adnavc span span { display: block; font-size: 12px; color: var(--ink3); }
+.adnavc .adarrow { margin-left: auto; font-size: 22px; color: var(--ink3); line-height: 1; }
+.adnavc .nico { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 12px; background: rgba(255,255,255,.07); flex: none; color: var(--ink); }
+.adbtnrow { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.adbtnrow .btn-ghost, .adbtnrow .btn-primary, .adbtnrow .btn-white { min-width: 108px; }
+#scrCharts .pcard > div:last-child, #scrWalls .pcard > div:last-child, #scrBlocks .pcard > div:last-child { flex-wrap: wrap; }
+.adtrrow { display: flex; gap: 10px; align-items: center; padding: 8px 0; border-bottom: 1px solid rgba(255,255,255,.05); cursor: pointer; }
+.adtrrow .adcov { width: 42px; height: 42px; border-radius: 10px; object-fit: cover; background: #17171a; flex: none; }
+.adtrrow .adfields { min-width: 0; flex: 1; }
+.adtrrow .adt { font-size: 13.5px; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.adtrrow .ada { font-style: normal; font-size: 12px; color: var(--ink3); display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.adtrbadge { font-size: 10px; padding: 1px 6px; border-radius: 999px; background: rgba(255,255,255,.12); color: var(--ink2); vertical-align: middle; }
+.adedit { display: grid; place-items: center; margin-bottom: 10px; }
+.adedit img { width: 92px; height: 92px; border-radius: 14px; object-fit: cover; background: #17171a; }
+.adchk { display: flex; align-items: center; gap: 10px; padding: 10px 2px; font-size: 14px; cursor: pointer; }
+.adchk input { width: 18px; height: 18px; accent-color: #fff; }
+@media (max-width: 380px) {
+  .adbtnrow { flex-direction: column; align-items: stretch; }
+  .adbtnrow > * { width: 100%; min-width: 0; }
+}

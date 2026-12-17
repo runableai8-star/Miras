@@ -202,7 +202,7 @@
     if (!S.trackOpen) { tg?.BackButton?.hide(); barShow(); }
     if (!silent) haptic('light');
   }
-  document.querySelectorAll('[data-back]').forEach(b => b.onclick = () => closeSub());
+  document.querySelectorAll('[data-back]').forEach(b => b.onclick = () => { if (b.closest('#scrAdmin') && adSecOpen) { closeAdSection(); return; } closeSub(); });
   document.querySelectorAll('.tabbtn').forEach(b => b.onclick = () => { showScreen(b.dataset.tab); haptic('light'); });
 
   // ── moderation / admin ──
@@ -432,22 +432,55 @@
     } catch { box.innerHTML = '<p class="tartist" style="margin:0">Нет доступа</p>'; }
   }
 
+  // §5: меню модерации — карточка открывает ТОЛЬКО свой раздел, «Назад» возвращает к меню
+  const AD_SECTIONS = [
+    ['overview', 'Обзор', 'Статистика, рассылка, модераторы', '<svg viewBox="0 0 24 24" width="20" height="20"><path d="M4 13h6V4H4v9zm0 7h6v-4H4v4zm10 0h6V11h-6v9zm0-16v4h6V4h-6z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>'],
+    ['charts', 'Чарты', 'Порядок, добавление, публикация', '<svg viewBox="0 0 24 24" width="20" height="20"><path d="M5 20V10m7 10V4m7 16v-7" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round"/></svg>'],
+    ['tracks', 'Треки', 'Поиск, правки метаданных', '<svg viewBox="0 0 24 24" width="20" height="20"><path d="M9 18V6l10-2v12M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zm10-2a3 3 0 1 1-6 0 3 3 0 0 1 6 0z" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>'],
+    ['walls', 'Обои', 'Стандартные фоны, по умолчанию', '<svg viewBox="0 0 24 24" width="20" height="20"><rect x="3.5" y="4.5" width="17" height="15" rx="3" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="m6 16 4.5-5 3.5 4 2-2.3L19 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>'],
+    ['blocks', 'Главная страница', 'Блоки, названия, порядок', '<svg viewBox="0 0 24 24" width="20" height="20"><path d="M4 6h16M4 12h10M4 18h13" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round"/></svg>'],
+    ['bottom', 'Нижняя панель', 'Кнопки внизу приложения', '<svg viewBox="0 0 24 24" width="20" height="20"><rect x="3" y="15" width="18" height="6" rx="3" fill="none" stroke="currentColor" stroke-width="1.7"/><circle cx="8" cy="18" r="1.4" fill="currentColor"/><circle cx="12" cy="18" r="1.4" fill="currentColor"/><circle cx="16" cy="18" r="1.4" fill="currentColor"/></svg>'],
+    ['users', 'Пользователи', 'Поиск, Pro', '<svg viewBox="0 0 24 24" width="20" height="20"><circle cx="9" cy="8.5" r="3.4" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M3.5 19.5c.7-3.2 3-5 5.5-5s4.8 1.8 5.5 5M16 5.6a3.4 3.4 0 0 1 0 5.8M17.8 14.9c1.6.8 2.9 2.4 3.3 4.6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>'],
+    ['log', 'Журнал', 'Кто и что публиковал', '<svg viewBox="0 0 24 24" width="20" height="20"><path d="M7 4h10a1.5 1.5 0 0 1 1.5 1.5v13A1.5 1.5 0 0 1 17 20H7a1.5 1.5 0 0 1-1.5-1.5v-13A1.5 1.5 0 0 1 7 4zM9.5 8.5h5m-5 3.5h5m-5 3.5h3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>'],
+  ];
+  let adSecOpen = null;
   function renderAdNav() {
     const box = $('adNav');
-    if (!box?.id || box.children.length) return;
-    const items = [
-      ['Чарты', 'Порядок, добавление, публикация', 'secCharts', '<svg viewBox="0 0 24 24" width="20" height="20"><path d="M5 20V10m7 10V4m7 16v-7" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round"/></svg>'],
-      ['Обои', 'Стандартные фоны, по умолчанию', 'secWalls', '<svg viewBox="0 0 24 24" width="20" height="20"><rect x="3.5" y="4.5" width="17" height="15" rx="3" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="m6 16 4.5-5 3.5 4 2-2.3L19 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>'],
-      ['Главная', 'Блоки, названия, порядок', 'secBlocks', '<svg viewBox="0 0 24 24" width="20" height="20"><path d="M4 6h16M4 12h10M4 18h13" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round"/></svg>'],
-      ['Пользователи', 'Поиск, Pro, модераторы', 'secUsers', '<svg viewBox="0 0 24 24" width="20" height="20"><circle cx="9" cy="8.5" r="3.4" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M3.5 19.5c.7-3.2 3-5 5.5-5s4.8 1.8 5.5 5M16 5.6a3.4 3.4 0 0 1 0 5.8M17.8 14.9c1.6.8 2.9 2.4 3.3 4.6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>'],
-      ['Журнал', 'Кто и что публиковал', 'secLog', '<svg viewBox="0 0 24 24" width="20" height="20"><path d="M7 4h10a1.5 1.5 0 0 1 1.5 1.5v13A1.5 1.5 0 0 1 17 20H7a1.5 1.5 0 0 1-1.5-1.5v-13A1.5 1.5 0 0 1 7 4zM9.5 8.5h5m-5 3.5h5m-5 3.5h3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>'],
-    ];
-    box.innerHTML = items.map(([t, d, sec, ic]) => `<button class="adnavc glass" data-sec="${sec}"><span class="nico">${ic}</span><span style="min-width:0"><b>${t}</b><span>${d}</span></span></button>`).join('');
-    box.querySelectorAll('.adnavc').forEach(b => b.onclick = () => { haptic('light'); $(b.dataset.sec)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+    if (!box?.id) return;
+    box.innerHTML = AD_SECTIONS.map(([key, t, d, ic]) => `<button class="adnavc glass" data-sec="${key}"><span class="nico">${ic}</span><span style="min-width:0"><b>${t}</b><span>${d}</span></span><span class="adarrow">›</span></button>`).join('');
+    box.querySelectorAll('.adnavc').forEach(b => b.onclick = () => { haptic('light'); openAdSection(b.dataset.sec); });
   }
-  async function openAdmin() {
-    openSub('scrAdmin');
-    renderAdNav();
+  async function openAdSection(key) {
+    const meta = AD_SECTIONS.find(x => x[0] === key);
+    if (!meta) return;
+    adSecOpen = key;
+    $('adNav').hidden = true;
+    $('adPending').hidden = true;
+    document.querySelectorAll('#adminScroll .adsec').forEach(el => el.hidden = el.id !== 'sec' + key[0].toUpperCase() + key.slice(1));
+    const sub = document.querySelector('#scrAdmin .subtitle');
+    if (sub) sub.textContent = meta[1];
+    const loaders = {
+      overview: loadAdOverview,
+      charts: loadAdCharts,
+      tracks: () => { $('adTrQ').value = ''; renderAdTracks([]); setTimeout(() => $('adTrQ').focus(), 60); },
+      walls: loadAdWalls,
+      blocks: loadAdBlocks,
+      bottom: loadAdBottom,
+      users: () => loadAdminUsers(''),
+      log: loadAdLog,
+    };
+    try { await (loaders[key] || (() => {}))(); } catch (e) { toast(e.message || 'Ошибка загрузки'); }
+    $('adminScroll').scrollTop = 0;
+  }
+  function closeAdSection() {
+    adSecOpen = null;
+    $('adNav').hidden = false;
+    document.querySelectorAll('#adminScroll .adsec').forEach(el => el.hidden = true);
+    const sub = document.querySelector('#scrAdmin .subtitle');
+    if (sub) sub.textContent = 'Модерация';
+    const sc = $('scrAdmin'); if (sc) sc.scrollTop = 0;
+  }
+  async function loadAdOverview() {
     try {
       const [ov, mods] = await Promise.all([api('/admin/overview'), api('/admin/mods')]);
       $('adUsers').textContent = ov.users ?? 0;
@@ -480,10 +513,147 @@
       });
       if (!(ov.top || []).length) tl.innerHTML = '<p class="tartist" style="margin:0">Пока пусто</p>';
       renderMods(mods.mods);
-      loadAdminUsers('');
-      bindAdminCharts(); bindAdminWalls(); bindAdminBlocks();
-      loadAdCharts(); loadAdWalls(); loadAdBlocks(); loadAdLog();
     } catch (e) { toast(e.message || 'Нет доступа'); }
+  }
+  // ── §5: раздел «Треки» — поиск по библиотеке, правки метаданных ──
+  let adTrOver = {}, adTrNoCov = false, adTrT = 0, adTrLast = [];
+  async function loadAdTrackOver() { try { adTrOver = (await api('/admin/trackover')).over || {}; } catch { adTrOver = {}; } return adTrOver; }
+  function adTrRowHtml(t, i) {
+    const o = adTrOver[t.id];
+    return `<div class="adtrrow" data-i="${i}">
+      <img class="adcov" src="${esc(t.cover || '')}" alt="" onerror="this.style.visibility='hidden'">
+      <div class="adfields"><b class="adt">${esc(t.title || '—')}${o ? ' <span class="adtrbadge">правка</span>' : ''}</b><i class="ada">${esc(t.artist || '')}</i></div>
+      <button class="adbtn" data-edit="${i}" aria-label="Редактировать">✎</button>
+    </div>`;
+  }
+  function renderAdTracks(items) {
+    const box = $('adTrList');
+    if (!box?.id) return;
+    const list = adTrNoCov ? items.filter(t => !t.cover) : items;
+    adTrLast = list;
+    box.innerHTML = list.length ? list.map(adTrRowHtml).join('') : '<p class="tartist" style="margin:0;padding:6px 0">Ничего не нашлось</p>';
+    box.querySelectorAll('[data-edit]').forEach(b => b.onclick = () => openAdTrackEdit(list[+b.dataset.edit]));
+    box.querySelectorAll('.adtrrow').forEach(r => r.onclick = (e) => { if (e.target.closest('button')) return; openAdTrackEdit(list[+r.dataset.i]); });
+  }
+  function bindAdminTracks() {
+    $('adTrNoCov').onclick = () => { adTrNoCov = !adTrNoCov; $('adTrNoCov').classList.toggle('active', adTrNoCov); renderAdTracks(adTrLast); };
+    $('adTrQ').addEventListener('input', (e) => {
+      const q = e.target.value.trim();
+      clearTimeout(adTrT);
+      if (q.length < 2) { renderAdTracks([]); return; }
+      adTrT = setTimeout(async () => {
+        const box = $('adTrList'); box.innerHTML = '<p class="tartist" style="margin:0;padding:6px 0">Ищу…</p>';
+        try {
+          const d = await api('/search?q=' + encodeURIComponent(q));
+          await loadAdTrackOver();
+          renderAdTracks(d.items || []);
+        } catch (err) { box.innerHTML = `<p class="tartist" style="margin:0;padding:6px 0">${esc(err.message || 'Поиск не ответил')}</p>`; }
+      }, 450);
+    });
+  }
+  function openAdTrackEdit(t) {
+    if (!t) return;
+    const o = adTrOver[t.id] || {};
+    const d = document.createElement('div');
+    d.className = 'sheet-backdrop';
+    d.innerHTML = `<div class="sheet glass">
+      <h3 class="sheet-title">Правка трека</h3>
+      <div class="adedit"><img id="adTrPrev" src="${esc(o.cover || t.cover || '')}" alt="" onerror="this.style.visibility='hidden'"></div>
+      <label class="rowlbl">Название</label><input id="adTrT" class="glass-input" maxlength="120" value="${esc(o.title || t.title || '')}">
+      <label class="rowlbl">Исполнитель</label><input id="adTrA" class="glass-input" maxlength="90" value="${esc(o.artist || t.artist || '')}">
+      <label class="rowlbl">Обложка (ссылка)</label><input id="adTrC" class="glass-input" maxlength="600" placeholder="https://…" value="${esc(o.cover || '')}">
+      <p class="bs" id="adTrAudio" style="margin:6px 0;color:var(--ink3)">Проверяю звук…</p>
+      <button class="btn-ghost" id="adTrToChart" style="width:100%;margin-top:6px">Добавить в чарт «${adChartTab === 'ru' ? 'Россия' : adChartTab === 'world' ? 'Мир' : 'Новинки'}»</button>
+      <button class="btn-primary" id="adTrSave" style="width:100%;margin-top:8px">Сохранить</button>
+      ${o ? '<button class="btn-ghost" id="adTrReset" style="width:100%;margin-top:8px">Сбросить правки</button>' : ''}
+      <button class="btn-ghost" id="adTrCancel" style="width:100%;margin-top:8px">Отмена</button>
+    </div>`;
+    document.body.appendChild(d);
+    const close = () => d.remove();
+    d.querySelector('#adTrCancel').onclick = close;
+    d.onclick = (e) => { if (e.target === d) close(); };
+    const coverInp = d.querySelector('#adTrC');
+    coverInp.onchange = () => { const im = d.querySelector('#adTrPrev'); im.style.visibility = ''; im.src = coverInp.value.trim(); };
+    // §5: проверка аудио — что реально отдаст источник
+    (async () => {
+      try {
+        const r = await api('/track?id=' + encodeURIComponent(t.id));
+        const tr = r.track || {};
+        const stream = r.stream || '';
+        let st = tr.unavailable ? 'Недоступен: источник не отдаёт трек' : (tr.preview30 ? 'Фрагмент 30 с' : 'Полный трек');
+        if (tr.dur) st += ` · ${Math.floor(tr.dur / 60)}:${String(tr.dur % 60).padStart(2, '0')}`;
+        if (stream && !tr.unavailable) {
+          try { const head = await fetch(stream, { headers: { Range: 'bytes=0-0' } }); st += head.ok ? ' · источник отвечает' : ` · источник: HTTP ${head.status}`; } catch { st += ' · источник не ответил'; }
+        }
+        d.querySelector('#adTrAudio').textContent = st;
+        d.querySelector('#adTrAudio').style.color = tr.unavailable ? '#e74c3c' : 'var(--ink3)';
+      } catch (e) { d.querySelector('#adTrAudio').textContent = 'Проверка не удалась: ' + (e.message || 'ошибка'); }
+    })();
+    d.querySelector('#adTrToChart').onclick = () => {
+      adChartItems = adChartItems || [];
+      adChartItems.push({ id: t.id, title: d.querySelector('#adTrT').value.trim() || t.title || '', artist: d.querySelector('#adTrA').value.trim() || t.artist || '', cover: coverInp.value.trim() || t.cover || '', dur: t.dur || 0, hidden: false });
+      adChartDirty = true; haptic('success'); toast('Добавлено в черновик чарта «' + adChartTab.toUpperCase() + '» — не забудь «Опубликовать»');
+      close();
+    };
+    d.querySelector('#adTrSave').onclick = async () => {
+      const body = { id: t.id, title: d.querySelector('#adTrT').value.trim(), artist: d.querySelector('#adTrA').value.trim(), cover: coverInp.value.trim() };
+      if (!body.title && !body.artist && !body.cover) { toast('Пустая правка'); return; }
+      const btn = d.querySelector('#adTrSave'); btn.disabled = true; btn.textContent = 'Сохраняю…';
+      try {
+        const r = await api('/admin/trackover', { method: 'POST', body });
+        adTrOver = r.over || adTrOver;
+        toast('Сохранено — видно всем'); haptic('success'); close();
+        renderAdTracks(adTrLast);
+      } catch (e) { btn.disabled = false; btn.textContent = 'Сохранить'; toast(e.message || 'Не сохранилось'); }
+    };
+    const rst = d.querySelector('#adTrReset');
+    if (rst) rst.onclick = async () => {
+      try { const r = await api('/admin/trackover?id=' + encodeURIComponent(t.id), { method: 'DELETE' }); adTrOver = r.over || {}; toast('Правки сброшены'); close(); renderAdTracks(adTrLast); }
+      catch (e) { toast(e.message || 'Ошибка'); }
+    };
+  }
+  // ── §5: раздел «Нижняя панель» ──
+  async function loadAdBottom() {
+    let cur = [];
+    try { cur = (await api('/admin/uiblocks')).bottom || []; } catch { cur = []; }
+    const vis = (id) => !(cur.find(x => x.id === id)?.hidden);
+    $('adBtHome').checked = vis('home');
+    $('adBtMini').checked = vis('mini');
+    $('adBtProf').checked = vis('profile');
+  }
+  function bindAdminBottom() {
+    $('adBtPublish').onclick = async () => {
+      const btn = $('adBtPublish'); btn.disabled = true; btn.textContent = 'Публикую…';
+      const bottom = [
+        { id: 'home', hidden: !$('adBtHome').checked },
+        { id: 'mini', hidden: !$('adBtMini').checked },
+        { id: 'profile', hidden: !$('adBtProf').checked },
+      ].filter(x => x.hidden); // скрытые храню явно, видимые по умолчанию
+      try {
+        await api('/admin/uiblocks', { method: 'POST', body: { bottom, publish: true } });
+        _uiBlocksCache = { d: null, bottom: null, at: 0 };
+        toast('Нижняя панель опубликована'); haptic('success');
+        applyBottomConfig(bottom);
+      } catch (e) { toast(e.message || 'Ошибка публикации'); }
+      btn.disabled = false; btn.textContent = 'Опубликовать';
+    };
+  }
+  function applyBottomConfig(list) {
+    const hide = { home: false, mini: false, profile: false };
+    (list || []).forEach(x => { if (x?.id in hide) hide[x.id] = !!x.hidden; });
+    const btn = (id) => document.querySelector(`#island .tabbtn[data-tab="${id}"]`);
+    const h = btn('home'), p = btn('profile'), m = $('islandMini');
+    if (h) h.hidden = hide.home;
+    if (p) p.hidden = hide.profile;
+    if (m) m.hidden = hide.mini;
+  }
+  let adBound = false;
+  async function openAdmin() {
+    openSub('scrAdmin');
+    renderAdNav();
+    closeAdSection();
+    if (!adBound) { adBound = true; bindAdminCharts(); bindAdminWalls(); bindAdminBlocks(); bindAdminTracks(); bindAdminBottom(); }
+    loadAdOverview().catch(() => {});
   }
   // ── админ: блоки интерфейса ──
   function renderAdBlocks(items) {
@@ -681,7 +851,7 @@
     renderProfile();
     loadHomeData();
     loadOfflineIndex();
-    uiBlocks().then(applyBlocks).catch(() => {});
+    uiBlocks().then((bl) => { applyBlocks(bl.d || bl); applyBottomConfig(bl.bottom || []); }).catch(() => {});
   }
 
   // ── track row rendering ──
@@ -912,7 +1082,12 @@
       let pool = fam, tag = 'знакомое';
       const r = Math.random();
       if (fresh.length && (r >= 0.7 || !fam.length)) { pool = fresh; tag = 'новизна'; }
-      const pick = pool[Math.floor(Math.random() * pool.length)];
+      let pick = null;
+      const recent = S._surpRecent || (S._surpRecent = []);
+      const poolFresh = pool.filter(t => !recent.includes(t.id));
+      const src = poolFresh.length ? poolFresh : pool;
+      pick = src[Math.floor(Math.random() * src.length)];
+      if (pick) { recent.push(pick.id); if (recent.length > 5) recent.shift(); }
       if (!pick) { toast('Пул пуст, зайди позже'); return; }
       toast(tag === 'новизна' ? '30% — держи новинку' : '70% — то, что тебе близко');
       openTrack(pick, false);
@@ -1422,6 +1597,7 @@
       try {
         const d = await api(`/mood?mood=${key}`);
         S.queue = d.items || [];
+        if (!S.queue.length) { toast('Волну не собрал — попробуй другое настроение'); return; }
         openSub('scrResults');
         $('resultsTitle').textContent = 'Твоя волна';
         renderList($('resultsList'), S.queue);
@@ -2593,13 +2769,13 @@
     syncWallTiles();
   }
   // ── UI-менеджмент: конфигурация блоков главной (только с сервера) ──
-  let _uiBlocksCache = { d: null, at: 0 };
+  let _uiBlocksCache = { d: null, bottom: null, at: 0 };
   async function uiBlocks() {
     if (_uiBlocksCache.d && Date.now() - _uiBlocksCache.at < 300000) return _uiBlocksCache.d;
     try {
       const d = await api('/ui');
-      _uiBlocksCache = { d: d.blocks || [], at: Date.now() };
-    } catch { _uiBlocksCache = { d: [], at: Date.now() }; }
+      _uiBlocksCache = { d: d.blocks || [], bottom: d.bottom || [], at: Date.now() };
+    } catch { _uiBlocksCache = { d: [], bottom: [], at: Date.now() }; }
     return _uiBlocksCache.d;
   }
   function uiBlockEls(id) {

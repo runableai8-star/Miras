@@ -142,6 +142,10 @@ export async function cacheGet(env, key) {
   const r = await env.DB.prepare('SELECT json FROM cache WHERE k=?1 AND exp>?2').bind(key, now()).first();
   return r ? JSON.parse(r.json) : null;
 }
+export async function cacheDel(env, key) {
+  await init(env);
+  await env.DB.prepare('DELETE FROM cache WHERE k=?1').bind(key).run();
+}
 export async function cachePut(env, key, val, ttlSec) {
   await init(env);
   await init(env);

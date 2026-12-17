@@ -36,6 +36,18 @@ function cors(req, extra = {}) {
   return h;
 }
 
+// §5: правки метаданных треков модератором (kvstore 'trackover': id -> {title, artist, cover})
+function overApply(map, t) {
+  if (!t || !map) return t;
+  const o = map[t.id];
+  if (!o) return t;
+  return { ...t, title: o.title || t.title, artist: o.artist || t.artist, cover: o.cover || t.cover };
+}
+function overApplyAll(map, items) {
+  if (!Array.isArray(items)) return items;
+  return items.map(t => overApply(map, t));
+}
+
 function publicTrack(t) {
   if (!t) return t;
   const { streamHint, sid, _src, _w, _score, ia, ...rest } = t;
@@ -271,7 +283,8 @@ export async function onRequest({ request, env, params, waitUntil }) {
         wU(db.cachePut(env, ck, items, TTL.search).catch(() => {}));
         wU(db.bumpSearch(env, uid).catch(() => {}));
         wU(db.pushHistory(env, uid, 'search', q.toLowerCase(), { q }).catch(() => {}));
-        return json({ items, quota: { used: used + 1, limit: pro ? null : FREE_SEARCH_LIMIT }, pro });
+        const shown = overApplyAll(await db.kvGet(env, 'trackover') || {}, items);
+        return json({ items: shown, quota: { used: used + 1, limit: pro ? null : FREE_SEARCH_LIMIT }, pro });
       }
       case 'link': {
         if (method !== 'POST') break;
@@ -330,7 +343,7 @@ export async function onRequest({ request, env, params, waitUntil }) {
         const cfg = (await db.kvGet(env, 'mood:config')) || MOOD_DEFAULTS;
         const queries = cfg[mood] || MOOD_DEFAULTS[mood] || MOOD_DEFAULTS['calm-fast'];
         const pick = queries[Math.floor(Math.random() * queries.length)];
-        const items = await runSearchPipeline(env, pick, 18);
+        const items = overApplyAll(await db.kvGet(env, 'trackover') || {}, await runSearchPipeline(env, pick, 18));
         return json({ items, mood });
       }
       case 'track': {
@@ -343,6 +356,7 @@ export async function onRequest({ request, env, params, waitUntil }) {
           if (t) await db.cachePut(env, `track:${id}`, t, TTL.search);
         }
         if (!t) return ru('Трек не найден, попробуй другой', 404);
+        t = overApply(await db.kvGet(env, 'trackover') || {}, t);
         if (t.unavailable) return json({ track: publicTrack(t), unavailable: true });
         const token = await streamToken(env.STREAM_SECRET, uid, id);
         const q = ['mid', 'low'].includes(url.searchParams.get('q')) ? url.searchParams.get('q') : '';
@@ -638,9 +652,12 @@ export async function onRequest({ request, env, params, waitUntil }) {
         if (method !== 'GET') break;
         const walls = (await db.kvGet(env, 'ui:walls')) || [];
         const blocks = (await db.kvGet(env, 'ui:blocks')) || [];
+        const bottomRaw = (await db.kvGet(env, 'ui:bottom')) || [];
+        const bottom = (Array.isArray(bottomRaw) ? bottomRaw : []).filter(x => x && ['home', 'mini', 'profile'].includes(x.id)).map(({ id, hidden }) => ({ id, hidden: !!hidden }));
         return json({
           walls: walls.map(({ id, name, src, def }) => ({ id, name, src, def: !!def })),
           blocks: blocks.map(({ id, name, sub, hidden, order }) => ({ id, name: String(name || '').slice(0, 60), sub: String(sub || '').slice(0, 80), hidden: !!hidden, order: Number(order) || 0 })),
+          bottom,
         });
       }
       case 'admin/charts': {
@@ -709,7 +726,8 @@ export async function onRequest({ request, env, params, waitUntil }) {
         if (method === 'GET') {
           const live = (await db.kvGet(env, 'ui:blocks')) || [];
           const draft = (await db.kvGet(env, 'ui:blocksdraft')) || [];
-          return json({ items: draft.length ? draft : live, published: !draft.length, liveCount: live.length });
+          const bottomRaw = (await db.kvGet(env, 'ui:bottom')) || [];
+          return json({ items: draft.length ? draft : live, published: !draft.length, liveCount: live.length, bottom: Array.isArray(bottomRaw) ? bottomRaw : [] });
         }
         if (method === 'POST') {
           const b = await request.json().catch(() => ({}));
@@ -728,12 +746,44 @@ export async function onRequest({ request, env, params, waitUntil }) {
           } else {
             await db.kvSet(env, 'ui:blocksdraft', norm);
           }
-          return json({ ok: true, count: norm.length });
+          let bt = null;
+          if (Array.isArray(b?.bottom)) {
+            bt = b.bottom.filter(x => x && ['home', 'mini', 'profile'].includes(x?.id)).slice(0, 3).map(({ id, hidden }) => ({ id, hidden: !!hidden }));
+            await db.kvSet(env, 'ui:bottom', bt);
+            if (publish) await modLog(env, uid, 'Нижняя панель опубликована');
+          }
+          return json({ ok: true, count: norm.length, bottom: bt });
         }
         if (method === 'DELETE') {
           await db.kvSet(env, 'ui:blocks', []);
           await db.kvSet(env, 'ui:blocksdraft', []);
           return json({ ok: true });
+        }
+        break;
+      }
+      case 'admin/trackover': {
+        if (!isMod) return ru('Нет доступа', 403);
+        if (method === 'GET') return json({ over: (await db.kvGet(env, 'trackover')) || {} });
+        if (method === 'POST') {
+          const b = await request.json().catch(() => ({}));
+          const id = String(b?.id || '');
+          if (!id || id.length > 200) return ru('Некорректный трек', 400);
+          const title = String(b?.title || '').slice(0, 120);
+          const artist = String(b?.artist || '').slice(0, 90);
+          const cover = String(b?.cover || '').slice(0, 600);
+          if (!title && !artist && !cover) return ru('Пустая правка', 400);
+          const over = (await db.kvGet(env, 'trackover')) || {};
+          over[id] = { ...(over[id] || {}), ...(title ? { title } : {}), ...(artist ? { artist } : {}), ...(cover ? { cover } : {}) };
+          await db.kvSet(env, 'trackover', over);
+          await db.cacheDel(env, `track:${id}`).catch(() => {});
+          await modLog(env, uid, `Правка трека ${id}: ${[title, artist].filter(Boolean).join(' — ')}`);
+          return json({ ok: true, over });
+        }
+        if (method === 'DELETE') {
+          const id = String(url.searchParams.get('id') || '');
+          const over = (await db.kvGet(env, 'trackover')) || {};
+          if (over[id]) { delete over[id]; await db.kvSet(env, 'trackover', over); await modLog(env, uid, `Сброс правок трека ${id}`); }
+          return json({ ok: true, over });
         }
         break;
       }
