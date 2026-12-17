@@ -121,13 +121,13 @@ export async function onRequest({ request, env, params, waitUntil }) {
       if (k !== env.WEBHOOK_SECRET) return json({ ok: false }, 403);
       const call = async (name, body) => {
         const r = await fetch(`https://api.telegram.org/bot${env.BOT_TOKEN}/${name}`, {
-          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {})
+          method: body ? 'POST' : 'GET', headers: body ? { 'Content-Type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined
         });
         try { return await r.json(); } catch { return { ok: false, status: r.status }; }
       };
       if (method === 'GET') {
-        const [mb, wi] = await Promise.all([call('getMenuButton'), call('getWebhookInfo')]);
-        return json({ ok: true, menuButton: mb, webhook: wi });
+        const [me, mb1, mb2, wi] = await Promise.all([call('getMe'), call('getMenuButton', {}), call('getMenuButton'), call('getWebhookInfo')]);
+        return json({ ok: true, me, menuButtonPost: mb1, menuButtonGet: mb2, webhook: wi });
       }
       const b = await request.json().catch(() => ({}));
       const u = String(b?.url || '').trim();
