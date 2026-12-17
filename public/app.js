@@ -91,7 +91,15 @@
     if (tg && tg.initData) headers['X-Init-Data'] = tg.initData;
     else if (guestSess) headers['X-Guest-Sess'] = guestSess;
     if (opts.body) headers['Content-Type'] = 'application/json';
-    const r = await fetch('/api' + path, { method: opts.method || 'GET', headers, body: opts.body ? JSON.stringify(opts.body) : undefined, signal: opts.signal });
+    const u = '/api' + path + ((opts.method || 'GET') === 'GET' ? (path.includes('?') ? '&' : '?') + 'r=' + Date.now() : '');
+    let r;
+    for (let attempt = 0; ; attempt++) {
+      try { r = await fetch(u, { method: opts.method || 'GET', headers, body: opts.body ? JSON.stringify(opts.body) : undefined, signal: opts.signal, cache: 'no-store' }); break; }
+      catch (netE) {
+        if (attempt >= 2 || opts.signal?.aborted) throw netE;
+        await new Promise(res => setTimeout(res, 700 * (attempt + 1)));
+      }
+    }
     const j = await r.json().catch(() => ({ error: { code: r.status, msg: 'Сеть недоступна' } }));
     if (!r.ok) throw Object.assign(new Error(j?.error?.msg || 'Что-то сломалось'), { code: j?.error?.code, data: j });
     return j;
@@ -603,7 +611,18 @@
   }
   // ── boot ──
   let _bootTries = 0;
+  async function killSW() {
+    try {
+      if (!navigator.serviceWorker?.getRegistrations) return;
+      const rs = await Promise.race([
+        navigator.serviceWorker.getRegistrations(),
+        new Promise(res => setTimeout(() => res(null), 400)),
+      ]);
+      if (rs) await Promise.all(rs.map(r => r.unregister().catch(() => {})));
+    } catch {}
+  }
   async function boot() {
+    if (!_bootTries) await killSW();
     try {
       if (!tg?.initData) {
         // веб-версия: гостевая сессия (тот же проект, тот же функционал)
@@ -641,10 +660,10 @@
       tg.BackButton?.onClick(() => { if (S.trackOpen) closeTrack(); else if (S.sub) closeSub(); });
       const l = $('loader'); l.classList.add('hide'); setTimeout(() => l.remove(), 400);
     } catch (e) {
-      const netFail = /Network|Failed to fetch|Сеть|Timeout|socket/i.test((e.message || '') + ' ' + (e.name || ''));
-      if (_bootTries < 2 && netFail) { _bootTries++; setTimeout(() => boot(), 1600 * _bootTries); return; }
+      const netFail = /network|failed|fetch|сеть|timeout|socket|load|abort/i.test(((e.message || '') + ' ' + (e.name || '')).toLowerCase());
+      if (_bootTries < 3 && netFail) { _bootTries++; setTimeout(() => boot(), 1400 * _bootTries); return; }
       $('loader')?.remove();
-      document.body.innerHTML = `<div style="height:100vh;display:grid;place-items:center;color:#fff;font-family:sans-serif;text-align:center;padding:24px"><div><p style="margin:0 0 18px">Не удалось открыть Miras. Проверь интернет и попробуй ещё раз, или зайти через бота @MirassApp_bot</p><button onclick="location.reload()" style="background:#fff;color:#0a0a0c;border:0;border-radius:999px;padding:12px 26px;font-weight:600;font-size:14px">Повторить</button></div></div>`;
+      document.body.innerHTML = `<div style="height:100vh;display:grid;place-items:center;color:#fff;font-family:sans-serif;text-align:center;padding:24px"><div><p style="margin:0 0 8px">Не удалось открыть Miras. Проверь интернет и попробуй ещё раз, или зайти через бота @MirassApp_bot</p><p style="margin:0 0 18px;color:#8a8a92;font-size:12px">Причина: ${esc((e && e.message) || 'неизвестно')} · попытка ${_bootTries}</p><button onclick="location.reload()" style="background:#fff;color:#0a0a0c;border:0;border-radius:999px;padding:12px 26px;font-weight:600;font-size:14px">Повторить</button></div></div>`;
       logErr('boot: ' + (e.message || e));
     }
   }
