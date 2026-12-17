@@ -663,8 +663,14 @@
       const netFail = /network|failed|fetch|сеть|timeout|socket|load|abort/i.test(((e.message || '') + ' ' + (e.name || '')).toLowerCase());
       if (_bootTries < 3 && netFail) { _bootTries++; setTimeout(() => boot(), 1400 * _bootTries); return; }
       $('loader')?.remove();
-      document.body.innerHTML = `<div style="height:100vh;display:grid;place-items:center;color:#fff;font-family:sans-serif;text-align:center;padding:24px"><div><p style="margin:0 0 8px">Не удалось открыть Miras. Проверь интернет и попробуй ещё раз, или зайти через бота @MirassApp_bot</p><p style="margin:0 0 18px;color:#8a8a92;font-size:12px">Причина: ${esc((e && e.message) || 'неизвестно')} · попытка ${_bootTries}</p><button onclick="location.reload()" style="background:#fff;color:#0a0a0c;border:0;border-radius:999px;padding:12px 26px;font-weight:600;font-size:14px">Повторить</button></div></div>`;
+      document.body.innerHTML = `<div style="height:100vh;display:grid;place-items:center;color:#fff;font-family:sans-serif;text-align:center;padding:24px"><div style="max-width:420px"><p style="margin:0 0 8px">Не удалось открыть Miras</p><p style="margin:0 0 6px;color:#8a8a92;font-size:12px">Причина: ${esc((e && e.message) || 'неизвестно')} · попытка ${_bootTries}</p><p id="bootAuto" style="margin:0 0 18px;color:#8a8a92;font-size:12px">Пробую сам каждые 4 секунды…</p><div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap"><button onclick="location.reload()" style="background:#fff;color:#0a0a0c;border:0;border-radius:999px;padding:12px 26px;font-weight:600;font-size:14px">Повторить</button><a href="https://mirai-ach.pages.dev" target="_blank" rel="noopener" style="background:rgba(255,255,255,.12);color:#fff;border:1px solid rgba(255,255,255,.25);border-radius:999px;padding:12px 26px;font-weight:600;font-size:14px;text-decoration:none">Открыть в браузере</a></div></div></div>`;
       logErr('boot: ' + (e.message || e));
+      // самовосстановление: сеть может ожить — пробуем молча и перезагружаемся при успехе
+      if (_bootTries >= 3 && !window.__bootAuto) {
+        window.__bootAuto = setInterval(() => {
+          fetch('/api/ping?r=' + Date.now(), { cache: 'no-store' }).then(r => { if (r.ok) { clearInterval(window.__bootAuto); location.reload(); } }).catch(() => {});
+        }, 4000);
+      }
     }
   }
   function showMain() {
