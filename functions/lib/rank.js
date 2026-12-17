@@ -106,7 +106,13 @@ export function scoreCandidate(queryNorm, cand) {
   for (const w of qWords) if (w.length > 2 && aWords.includes(w)) { s += .1; break; }
   if (!cand.preview30 && (cand.dur || 0) >= 45) s += .05;
   if (cand.preview30) s -= .12;
-  return Math.max(0, Math.min(1.2, s));
+  // §6.1: точное совпадение «исполнитель + название» — жёсткий буст
+  if (candStr === q) s += .22;
+  else if (titleStr === q && artistStr && q.includes(artistStr.split(' ')[0])) s += .12;
+  // §6.1.3: ремиксы/каверы/лайвы — ниже, если юзер их явно не искал
+  if (!/(ремикс|remix|live|slowed|sped|reverb|cover|кавер|naскоро|nightcore)/i.test(q) &&
+      /(\(remix\)|\(live\)|slowed|sped up|nightcore|reverb|\(cover\)|ремикс)/i.test(titleStr)) s -= .15;
+  return Math.max(0, Math.min(1.3, s));
 }
 
 export function mergeDedupe(items) {

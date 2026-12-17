@@ -689,7 +689,7 @@
   function coverEl(t, cls = 'tcover') {
     const d = document.createElement('div');
     d.className = t.cover ? `${cls} cv` : `${cls} ph`;
-    d.style.cssText = 'width:52px;height:52px;border-radius:11px;flex:none;object-fit:cover;overflow:hidden;background:linear-gradient(140deg,#13203a,#060b16);display:' + (t.cover ? '' : 'grid') + ';place-items:center;position:relative';
+    d.style.cssText = 'width:52px;height:52px;border-radius:11px;flex:none;object-fit:cover;overflow:hidden;background:linear-gradient(140deg,#1a1a1e,#0a0a0c);display:' + (t.cover ? '' : 'grid') + ';place-items:center;position:relative';
     if (t.cover) {
       const img = new Image(52, 52);
       img.decoding = 'async'; img.referrerPolicy = 'no-referrer'; img.alt = '';
@@ -969,7 +969,7 @@
       $('resultsTitle').textContent = `${l.sys ? '♥ ' : ''}${l.name}`;
       const list = $('resultsList'), hint = $('resultsHint');
       if (!items.length) {
-        list.innerHTML = `<div class="searchmascot">${MASCOT('idle')}<p>Пусто. Добавляй треки кнопкой «В плейлист» на экране трека</p></div>`;
+        list.innerHTML = SEARCH_WAIT('Пусто. Добавляй треки кнопкой «В плейлист» на экране трека');
         hint.hidden = true;
         S.queue = [];
       } else {
@@ -1199,13 +1199,16 @@
   function setCoverImg(img, t, size) {
     if (!img) return;
     const direct = t && t.cover;
+    const forId = (t && t.id) || '';
+    img.dataset.for = forId; // §2.3: поздний ответ чужого трека не перерисует обложку
     let tried = 0;
     img.referrerPolicy = 'no-referrer';
     img.decoding = 'async';
     img.onerror = () => {
+      if (img.dataset.for !== forId) return; // уже показываем другой трек
       tried++;
       if (tried === 1 && direct) { img.src = direct; return; }
-      if (tried === 2) { img.onerror = null; img.src = '/api/cover/' + encodeURIComponent((t && t.id) || 'x') + '?s=' + (size || 320); }
+      if (tried === 2) { img.onerror = null; img.src = '/api/cover/' + encodeURIComponent(forId || 'x') + '?s=' + (size || 320); }
       else { img.onerror = null; img.hidden = true; }
     };
     img.src = coverUrl(t, size);
@@ -1254,7 +1257,8 @@
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeSuggest(); });
   const _openSub0 = openSub;
   openSub = function (id) { closeSuggest(); return _openSub0(id); };
-  const MASCOT = (mood) => `<svg class="mascot ${mood || 'idle'}" viewBox="0 0 80 70" width="74" height="66"><path d="M40 5C40 5 20 30 20 45a20 20 0 0 0 40 0C60 30 40 5 40 5z" fill="rgba(125,211,252,.10)" stroke="#7DD3FC" stroke-width="1.75" stroke-linejoin="round"/><circle class="m-eye1" cx="33" cy="44" r="3" fill="#fff"/><circle class="m-eye2" cx="47" cy="44" r="3" fill="#fff"/><path class="m-arc" d="M12 52q28 12 56 0" stroke="rgba(190,210,255,.4)" stroke-width="1.4" fill="none" stroke-linecap="round"/></svg>`;
+  // капля-персонаж удалена: в поиске — логотип Miras + аккуратная лупа
+  const SEARCH_WAIT = (label) => `<div class="searchwait"><img class="swlogo" src="/brand/logo_w56.png" alt="Miras" width="56" height="56"><span class="swlupa"><svg viewBox="0 0 24 24" width="18" height="18"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="m20 20-3.5-3.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></span><p>${label}</p></div>`;
   async function runSearch() {
     const qRaw = $('searchInput').value.trim();
     if (!qRaw) { toast('Напиши что искать'); return; }
@@ -1266,7 +1270,7 @@
     openSub('scrResults');
     $('resultsTitle').textContent = 'Ищу трек…';
     const list = $('resultsList'), hint = $('resultsHint');
-    list.innerHTML = `<div class="searchmascot">${MASCOT('searching')}<p>слушаю волну…</p></div>`;
+    list.innerHTML = SEARCH_WAIT('Ищем музыку…');
     hint.hidden = true;
     try {
       const d = await api(`/search?q=${encodeURIComponent(qRaw)}`, { signal: searchCtl.signal });
@@ -1285,7 +1289,7 @@
           renderList(list, altItems);
         } else {
           $('resultsTitle').textContent = 'Ничего не нашлось';
-          list.innerHTML = `<div class="searchmascot">${MASCOT('shrug')}<p>Попробуй артиста, кусочек припева или другими словами</p></div>`;
+          list.innerHTML = SEARCH_WAIT('Попробуй артиста, кусочек припева или другими словами');
         }
       } else {
         $('resultsTitle').textContent = 'Нашлось';
@@ -1496,7 +1500,7 @@
     S.cur = t;
     $('tTitle').textContent = t.title || '—';
     $('tArtist').textContent = t.artist || '—';
-    $('tMeta').textContent = [t.genre, t.dur ? fmt(t.dur) : '', t.full === false && !t.preview30 ? '' : 'полный трек'].filter(Boolean).join(' · ');
+    $('tMeta').textContent = [t.genre, t.dur ? fmt(t.dur) : '', t.preview30 ? 'фрагмент 30 с' : 'полный трек'].filter(Boolean).join(' · ');
     const img = $('tCover'), ph = document.querySelector('.tcoverbox .ph-fill');
     initDial();
     try { $('tBlurImg').src = t.cover || ''; } catch {}
@@ -1523,7 +1527,8 @@
     syncPlayIcon(!S.audio.paused && S.playing && S.cur === t);
     $('tPeek').hidden = true;
     loadLyrics(t);
-    coverPalette(t.cover);
+    if (S.settings.effect) coverPalette(t.cover);
+    else { $('tBloom').style.background = 'transparent'; paintHalo('#8e8e96'); } // §3: без эффекта обложка не перекрашивает фон
     startProgLoop();
     // resume position hint: параллельно, старт трека не ждёт его дольше 300мс
     const posP = api(`/progress-get?id=${encodeURIComponent(t.id)}`).catch(() => ({ sec: 0 }));
@@ -1551,9 +1556,22 @@
     const p2 = $('tpage2'), r = $('trackSnap').getBoundingClientRect();
     return Math.min(1, Math.max(0, (r.right - p2.getBoundingClientRect().left) / r.width)) > .5;
   }
+  // §1.2: состояние загрузки на кнопке play — спиннер вместо иконки
+  function setPlayLoading(on) {
+    const ids = ['pPlay', 'pPlay2'];
+    for (const id of ids) { const b = $(id); if (b?.id) b.classList.toggle('loading', !!on); }
+    const mp = $('miniPlay'); if (mp?.id) mp.classList.toggle('loading', !!on);
+    if (on) {
+      $('pPlay')?.classList.remove('playing');
+      $('pPlay2')?.classList.remove('playing');
+      $('miniPlay')?.classList.remove('playing');
+    }
+  }
   async function startRun(posP) {
     const rid = ++S.reqId;
     const t0 = S.cur; if (!t0) return;
+    S._startAt = performance.now();
+    setPlayLoading(true); // §1.2: честный индикатор загрузки вместо ложной pause
     S.retried = false; S.endFired = false; S._unlocking = false;
     S._alt = 0;
     S._tm = { tap: S._tmTap || performance.now(), handler: performance.now(), id: t0.id };
@@ -1580,7 +1598,7 @@
       const qk = S.settings.quality && S.settings.quality !== 'high' ? `&q=${encodeURIComponent(S.settings.quality)}` : '';
       const d = await api(`/track?id=${encodeURIComponent(t0.id)}${qk}`, { signal: S.trackCtl.signal }).catch(() => null);
       if (rid !== S.reqId) return; // superseded by a newer play request
-      if (!d || !d.stream) { if (d && d.unavailable) { tNote('Полная версия этого трека недоступна'); setState('idle'); } else { tNote('Трек не нашёлся, попробуй другой'); setState('error'); } return; }
+      if (!d || !d.stream) { if (d && d.unavailable) { tNote('Полная версия этого трека недоступна'); setState('idle'); setPlayLoading(false); } else { tNote('Трек не нашёлся, попробуй другой'); setState('error'); setPlayLoading(false); } return; }
       S.cur = d.track; url = d.stream;
     }
     if (rid !== S.reqId) return;
@@ -1608,7 +1626,7 @@
         S.audio.play().catch(() => {});
       } else {
         tNote('Не удалось начать воспроизведение — нажми ещё раз');
-        setState('error'); syncPlayIcon(false); S.playing = false;
+        setState('error'); setPlayLoading(false); syncPlayIcon(false); S.playing = false;
         S._tm.fail = true; sendTiming();
       }
     }, 2000);
@@ -1663,14 +1681,14 @@
       if (unavail) {
         if (S.cur) S.cur.unavailable = true;
         tNote('Полная версия этого трека недоступна');
-        S.playing = false; setState('idle'); syncPlayIcon(false);
+        S.playing = false; setState('idle'); setPlayLoading(false); syncPlayIcon(false);
         paintProgress(true);
         return;
       }
     }
     if (!S.retried) {
       S.retried = true;
-      setState('error');
+      setState('error'); setPlayLoading(false);
       const d = await api(`/track?id=${encodeURIComponent(S.cur.id)}&r=${Date.now() % 1e6}`).catch(() => null);
       if (rid !== S.reqId) return;
       if (d?.stream) {
@@ -1701,7 +1719,11 @@
   $('pPlay').onclick = safe(async () => {
     haptic('medium');
     if (!S.cur) return;
-    if (!S.playing && S.state !== 'paused') { startRun(); return; }
+    if (!S.playing && S.state !== 'paused') {
+      // §1.3: повторное нажатие во время загрузки того же трека не создаёт дубли-запросы
+      if (S.state === 'loading' && S.cur && performance.now() - (S._startAt || 0) < 4000) return;
+      startRun(); return;
+    }
     if (S.audio.paused) {
       ensureAudio();
       S._tm = { tap: performance.now(), handler: performance.now(), id: S.cur?.id || '', resume: 1 };
@@ -1709,7 +1731,7 @@
       try { if (S.ctx?.state === 'suspended') S.ctx.resume().catch(() => {}); } catch {}
       setState('buffering');
       try { await S.audio.play(); } catch { syncPlayIcon(false); startRun(); return; }
-      S.playing = true; setState('playing'); syncPlayIcon(true);
+      S.playing = true; setState('playing'); syncPlayIcon(true); setPlayLoading(false);
       if (S.trackOpen && page2Visible()) FXE?.engine.start();
       startProgTimer();
     } else {
@@ -1898,7 +1920,7 @@
     if (S.settings.autoplay !== false && S.queue.length && S.cur) { // autoplay similar
       api('/play', { method: 'POST', body: { track: S.cur, autoplay: true } }).catch(() => {});
     }
-    S.playing = false; setState('idle');
+    S.playing = false; setState('idle'); setPlayLoading(false);
     syncPlayIcon(false); clearInterval(S.progTimer); FXE?.engine.stop();
     paintProgress(true);
   }
@@ -1908,6 +1930,7 @@
   S.audio.addEventListener('canplay', () => { if (S._tm && !S._tm.canplay) S._tm.canplay = performance.now(); });
   S.audio.addEventListener('playing', () => {
     if (S._tm && !S._tm.playing) { S._tm.playing = performance.now(); sendTiming(); }
+    setPlayLoading(false); syncPlayIcon(true); // звук реально пошёл — только теперь pause
   });
   function sendTiming() {
     if (!S._tm || S._tm._sent) return;
@@ -3003,6 +3026,7 @@
   function applySettings() {
     applyLyrStyle(); applyVolume(); applySpeed(); applyTheme(); applyWall(); applyGlass(S.settings.glass);
     if (S.settings.effect) FXE?.engine.setEffect(S.settings.effect, S.settings.effParams);
+    else { FXE?.engine.setEffect(null); $('tBloom').style.background = 'transparent'; paintHalo('#8e8e96'); } // §3: эффект снят — фон чистый чёрный
   }
 
   // sheets generic close

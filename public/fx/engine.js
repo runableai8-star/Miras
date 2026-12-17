@@ -42,10 +42,10 @@
     constructor(canvas) {
       this.cv = canvas;
       this.cx = canvas.getContext('2d', { alpha: false });
-      this.current = 'aurora';
+      this.current = null; // эффект выключен, пока юзер сам не выбрал — фон плеера чёрный
       this.mod = null;
       this.params = { color: 0, intensity: .7, speed: 1, sensitivity: .7, density: .7 };
-      this.pal = [[61,107,255], [143,168,255]];
+      this.pal = [[255,255,255], [190,190,200]];
       this.level = 0; this.bass = 0; this.spectrum = null;
       this.energy = 0; this.pulse = 0;
       this.beatAt = -9; this.beatFlash = 0; this.lastBeat = 0;
@@ -76,7 +76,7 @@
       if (this.mod && this.mod.resize) this.mod.resize(this);
     }
     async setEffect(id, params) {
-      if (!META[id]) id = 'aurora';
+      if (!META[id]) return; // неизвестный эффект игнорируем, остаёмся на чёрном
       this.current = id;
       if (params) Object.assign(this.params, params);
       try { this.mod = await import(`/fx/${id}.js`); this.mod = this.mod.default; }
@@ -137,10 +137,11 @@
       const cx = this.cx, w = this.w, h = this.h;
       cx.lineJoin = 'round'; cx.lineCap = 'round';
       cx.fillStyle = '#000'; cx.fillRect(0, 0, w, h);
+      if (!this.current) { this._raf = requestAnimationFrame(this._loop); return; } // чёрный фон без эффекта
       if (this.mod && this.mod.draw) {
         try { this.mod.draw(this, cx, w, h); }
-        catch { this.mod = null; this._fallbackDraw(cx, w, h); }
-      } else this._fallbackDraw(cx, w, h);
+        catch { this.mod = null; } // упавший эффект → чёрный, без fallback-волн
+      }
       if (this.previewCanvas && this._pmod && this._penv) {
         const pcx = this._pcx, pw = this.pw, ph = this.ph, env = this._penv;
         const dt = Math.max(8, Math.min(50, now - (this._pLast || now))); this._pLast = now;
