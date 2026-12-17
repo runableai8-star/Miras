@@ -834,3 +834,12 @@ label.rowlbl output { color: var(--ink2); font-variant-numeric: tabular-nums; }
   .adbtnrow { flex-direction: column; align-items: stretch; }
   .adbtnrow > * { width: 100%; min-width: 0; }
 }
+
+/* §5: узкие экраны — меню в одну колонку, кнопки в столбик, ничего не обрезается */
+@media (max-width: 480px) {
+  .adnav { grid-template-columns: 1fr; }
+  #scrAdmin .pcard > div[style*="display:flex"] { flex-wrap: wrap; }
+  #scrAdmin .pcard > div[style*="display:flex"] > .btn-ghost,
+  #scrAdmin .pcard > div[style*="display:flex"] > .btn-primary,
+  #scrAdmin .pcard > div[style*="display:flex"] > .btn-white { min-width: 46%; flex: 1 1 46%; }
+}
