@@ -843,3 +843,12 @@ label.rowlbl output { color: var(--ink2); font-variant-numeric: tabular-nums; }
   #scrAdmin .pcard > div[style*="display:flex"] > .btn-primary,
   #scrAdmin .pcard > div[style*="display:flex"] > .btn-white { min-width: 46%; flex: 1 1 46%; }
 }
+
+/* §5: узкие экраны — ряды чартов не сжимают поля в ноль */
+@media (max-width: 480px) {
+  .adchrow { flex-wrap: nowrap; gap: 6px; }
+  .adchrow .adcov { width: 30px; height: 30px; }
+  .adchrow .adbtn { width: 26px; height: 26px; font-size: 12px; border-radius: 8px; }
+  .adchrow .adbtns { gap: 3px; }
+  .adfields input { min-width: 0; }
+}

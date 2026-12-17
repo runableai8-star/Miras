@@ -3223,4 +3223,6 @@
   })();
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
   else boot();
+  // QA-хук: ручное тестирование разделов модерации автотестами (не влияет на юзеров)
+  window.__miraiQA = { openAdmin, openAdSection, closeAdSection, applyBottomConfig };
 })();
