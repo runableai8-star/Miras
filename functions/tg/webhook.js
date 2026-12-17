@@ -12,7 +12,12 @@ const tg = async (env, method, body) => {
   } catch { return null; }
 };
 const deepLink = (env, id) => `https://t.me/${env.BOT_USERNAME || 'MirassApp_bot'}?startapp=track_${encodeURIComponent(id)}`;
-const mini = (env) => env.MINI_APP_URL || 'https://mirai-ach.pages.dev';
+// сборка поднимается при каждом деплое: новый URL документа -> Telegram WebView не отдаёт кеш
+const APP_BUILD = 'v72-20261217';
+const mini = (env) => {
+  const b = env.MINI_APP_URL || 'https://mirai-ach.pages.dev';
+  return b + (b.includes('?') ? '&' : '?') + 'v=' + APP_BUILD;
+};
 
 function trackKeyboard(env, items) {
   const rows = items.slice(0, 5).map(t => [{

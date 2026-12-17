@@ -132,10 +132,14 @@ export async function onRequest({ request, env, params, waitUntil }) {
       const b = await request.json().catch(() => ({}));
       const u = String(b?.url || '').trim();
       if (!/^https:\/\/[a-z0-9.-]+\/.*/i.test(u) || u.length > 200) return ru('Некорректный URL', 400);
-      const r = await call('setMenuButton', { menu_button: { type: 'web_app', text: 'Открыть Miras', web_app: { url: u } } });
-      const d = await call('getMyDescription', {});
-      if (b.notify !== false) await call('sendMessage', { chat_id: 8304189375, text: 'Мини-приложение обновлено: ' + u + ' → ' + JSON.stringify(r).slice(0, 120) });
-      return json({ ok: r.ok, set: r, desc: d, url: u });
+      const r = await call('setMenuButton', { menu_button: { type: 'web_app', text: 'Открыть Miras', web_app: { url: u } } }).catch(e => ({ ok: false, err: String(e) }));
+      // главное: свежее сообщение с версионированной кнопкой (старые кнопки в чате ведут на старый URL)
+      const sent = await call('sendMessage', {
+        chat_id: 8304189375,
+        text: '🔥 Miras обновлён — жми кнопку, откроется свежая версия',
+        reply_markup: { inline_keyboard: [[{ text: '🎧 Открыть свежий Miras', web_app: { url: u } }]] }
+      });
+      return json({ ok: true, menuBtn: r, sent: sent?.ok === true, url: u });
     }
     if (route === 'stream' && method === 'GET') return await streamRoute(request, env, url);
     if (route.startsWith('cover/') && method === 'GET') return await coverRoute(env, url, route);
