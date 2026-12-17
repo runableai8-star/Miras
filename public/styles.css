@@ -175,7 +175,7 @@ a { color: inherit; }
 .bcontinue { padding: 14px 16px; }
 
 /* ── Карточка «Моя музыка» ── */
-.bmusic { display: flex; justify-content: space-between; align-items: center; gap: 14px; min-height: 148px; }
+.bmusic { display: flex; justify-content: space-between; gap: 14px; min-height: 208px; }
 .musicstack { position: relative; width: 104px; height: 104px; }
 .msq { position: absolute; border-radius: 20px; }
 .msq1 { inset: 18px 0 0 26px; background: linear-gradient(150deg, #232329, #0c0c10); transform: rotate(6deg); }

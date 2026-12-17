@@ -3443,6 +3443,25 @@
   })();
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
   else boot();
+  // dotted-wave в hero-карточке (как на референсе 18.12): волна из точек
+  (function buildDotwave() {
+    const g = document.getElementById('dotwaveG');
+    if (!g) return;
+    const NS = 'http://www.w3.org/2000/svg';
+    const COLS = 22, ROWS = 3;
+    for (let i = 0; i < COLS; i++) {
+      for (let j = 0; j < ROWS; j++) {
+        const c = document.createElementNS(NS, 'circle');
+        const phase = i / COLS * Math.PI * 2;
+        const y = 17 + Math.sin(phase) * (10 - j * 4);
+        c.setAttribute('cx', String(6 + i * 10));
+        c.setAttribute('cy', y.toFixed(1));
+        c.setAttribute('r', String(j === 1 ? 1.6 : 1.15));
+        c.style.animationDelay = `${(i % 6) * 0.12 + j * 0.07}s`;
+        g.appendChild(c);
+      }
+    }
+  })();
   // QA-хук: ручное тестирование разделов модерации автотестами (не влияет на юзеров)
   window.__miraiQA = { openAdmin, openAdSection, closeAdSection, applyBottomConfig, openTrack, wallSet, applyWall, saveSettingsDebounced, openMusic,
     setWallPhoto: async (url) => { await wallSet(url); S.settings.wall = 'photo'; saveSettingsDebounced(); paintWall(url); wallClass('photo'); syncWallTiles(); },
