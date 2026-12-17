@@ -730,6 +730,7 @@ export async function onRequest({ request, env, params, waitUntil }) {
           return json({ ok: true, count: norm.length });
         }
         if (method === 'DELETE') {
+          await db.kvSet(env, 'ui:blocks', []);
           await db.kvSet(env, 'ui:blocksdraft', []);
           return json({ ok: true });
         }
