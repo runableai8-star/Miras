@@ -355,7 +355,7 @@
       const d = document.createElement('div');
       d.className = 'sheet-backdrop';
       d.innerHTML = `<div class="sheet glass"><h3 class="sheet-title">Предпросмотр — так увидят пользователи</h3><div style="max-height:52vh;overflow:auto">${items.map((t, i) => `<div class="adprevrow"><span class="num">${String(i + 1).padStart(2, '0')}</span><img src="${esc(t.cover || '')}" onerror="this.style.visibility='hidden'"><div class="t" style="min-width:0"><b style="display:block;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(t.title)}</b><i style="font-style:normal;font-size:12px;color:var(--ink3)">${esc(t.artist)}</i></div></div>`).join('') || '<p class="bs">Пусто</p>'}</div><button class="btn-ghost" style="width:100%;margin-top:12px" id="adPrevClose">Закрыть</button></div>`;
-      document.body.appendChild(d);
+      document.body.appendChild(d); requestAnimationFrame(() => d.classList.add('open'));
       d.querySelector('#adPrevClose').onclick = () => d.remove();
       d.onclick = (e) => { if (e.target === d) d.remove(); };
       haptic('light');
@@ -568,7 +568,7 @@
       ${o ? '<button class="btn-ghost" id="adTrReset" style="width:100%;margin-top:8px">Сбросить правки</button>' : ''}
       <button class="btn-ghost" id="adTrCancel" style="width:100%;margin-top:8px">Отмена</button>
     </div>`;
-    document.body.appendChild(d);
+    document.body.appendChild(d); requestAnimationFrame(() => d.classList.add('open'));
     const close = () => d.remove();
     d.querySelector('#adTrCancel').onclick = close;
     d.onclick = (e) => { if (e.target === d) close(); };
