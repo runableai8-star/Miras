@@ -16,13 +16,20 @@ CREATE TABLE IF NOT EXISTS kvstore (k TEXT PRIMARY KEY, v TEXT);
 CREATE TABLE IF NOT EXISTS progress (uid TEXT, track_id TEXT, sec INTEGER, at INTEGER, PRIMARY KEY (uid, track_id));
 `;
 
-let _ready = null;
-export function init(env) {
-  if (!_ready) {
-    _ready = env.DB.batch(SCHEMA.split(';').map(s => s.trim()).filter(Boolean).map(sql => env.DB.prepare(sql)))
-      .catch(e => { _ready = null; throw e; });
+// ВАЖНО: нельзя кешировать D1-промис в глобале изолята — Cloudflare запрещает
+// await промиса из другого запроса («created by a request that has already ended»).
+// Флаг boolean безопасен: каждый вызов создаёт СВОЙ свежий промис (batch идемпотентен, IF NOT EXISTS).
+let _schemaDone = false;
+export async function init(env) {
+  if (_schemaDone) return;
+  try {
+    await env.DB.batch(SCHEMA.split(';').map(s => s.trim()).filter(Boolean).map(sql => env.DB.prepare(sql)));
+    _schemaDone = true;
+  } catch (e) {
+    // конкурентный batch того же isolate мог уже создать таблицы — это не ошибка
+    if (!/exists|busy/i.test(String(e?.message || e))) throw e;
+    _schemaDone = true;
   }
-  return _ready;
 }
 
 // ── users ──
@@ -92,7 +99,6 @@ export async function getSettings(env, uid) {
   return r ? JSON.parse(r.json) : null;
 }
 export async function saveSettings(env, uid, s) {
-  await init(env);
   await init(env);
   const j = JSON.stringify(s);
   await env.DB.prepare('INSERT INTO settings (uid, json) VALUES (?1,?2) ON CONFLICT(uid) DO UPDATE SET json=excluded.json').bind(String(uid), j).run();
