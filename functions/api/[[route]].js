@@ -133,8 +133,9 @@ export async function onRequest({ request, env, params, waitUntil }) {
       const u = String(b?.url || '').trim();
       if (!/^https:\/\/[a-z0-9.-]+\/.*/i.test(u) || u.length > 200) return ru('Некорректный URL', 400);
       const r = await call('setMenuButton', { menu_button: { type: 'web_app', text: 'Открыть Miras', web_app: { url: u } } });
-      if (b.notify !== false) await call('sendMessage', { chat_id: 8304189375, text: 'Мини-приложение обновлено: ' + u });
-      return json({ ok: r.ok, url: u });
+      const d = await call('getMyDescription', {});
+      if (b.notify !== false) await call('sendMessage', { chat_id: 8304189375, text: 'Мини-приложение обновлено: ' + u + ' → ' + JSON.stringify(r).slice(0, 120) });
+      return json({ ok: r.ok, set: r, desc: d, url: u });
     }
     if (route === 'stream' && method === 'GET') return await streamRoute(request, env, url);
     if (route.startsWith('cover/') && method === 'GET') return await coverRoute(env, url, route);
