@@ -19,8 +19,7 @@
   const soft = (id) => document.getElementById(id); // тихая проба: без лога missing (элемент может быть сознательно убран)
   // страховка: если в клиенте жив старый SW — выгнать его (один раз за сессию)
   try { if (!sessionStorage.getItem('swKilled') && navigator.serviceWorker?.getRegistrations) { sessionStorage.setItem('swKilled','1'); navigator.serviceWorker.getRegistrations().then(rs => rs.forEach(r => r.unregister())); } } catch {}
-  const FXE = window.MirasFX;
-  const FXMETA = FXE?.META || {};
+  const FXMETA = {};
   const FREE_EFFECTS = ['aurora', 'softglow'];
   const OFFLINE_LIMIT_PRO = 100, OFFLINE_LIMIT_FREE = 15;
   const PHRASES = ['Найди трек по кусочку строчки…', 'Что играет в том самом тиктоке?', 'Песня, которая застряла в голове…', 'Напиши пару слов из припева', 'Тот самый трек из рилса', 'Ночной драйв без остановки', 'Что-нибудь для грустного вечера', 'Трек, который слушают все', 'Назови артиста или кусочек названия', 'Музыка под дождь за окном', 'Бит, от которого мурашки', 'Новый хит, о котором ещё не знают', 'Вставь ссылку на видео — найдём трек', 'Что послушать по дороге домой?', 'Начни печатай, остальное найдём'];
@@ -31,7 +30,7 @@
   const S = {
     user: null, pro: false, owner: false, mod: false, freeLimit: 15, used: 0, offLimit: 15,
     settings: {}, tab: 'home', sub: null, trackOpen: false,
-    audio: new Audio(), ctx: null, eqNodes: {}, bassNode: null, comp: null, gain: null,
+    audio: (() => { const a = new Audio(); a.crossOrigin = 'anonymous'; return a; })(), ctx: null, eqNodes: {}, bassNode: null, comp: null, gain: null,
     // __miraiAudio: qa hook (set below)
     monoSplit: null, analyser: null, audioOk: false,
     queue: [], qIndex: -1, cur: null, curStreamUrl: '',
@@ -148,15 +147,9 @@
   function setTier(t) {
     S.tier = t;
     document.body.dataset.tier = t;
-    FXE?.engine.setTier?.(t === 'high' ? 'high' : t === 'medium' ? 'medium' : 'low');
   }
   // re-evaluate on degradation
-  FXE?.setFpsHandler?.((fps) => {
-    if (S.settings.smooth && S.settings.smooth !== 'auto') return;
-    if (fps < 34 && S.tier === 'high') setTier('medium');
-    else if (fps < 26 && S.tier === 'medium') setTier('low');
-  });
-
+  
   // ── typewriter (one scheduler, paused on focus) ──
   let tw = { i: 0, pos: 0, dir: 1, hold: 0, timer: 0 };
   function startTypewriter() {
@@ -1635,7 +1628,6 @@
       S.gain.connect(S.analyser);
       S.analyser.connect(S.ctx.destination);
       applyEq(); applyBass(); applyLoudnorm(); applyVolume();
-      FXE?.engine.attachAnalyser?.(S.analyser);
     } catch (e) { logErr('audio: ' + e.message); S.audioOk = false; }
     return S.audioOk;
   }
@@ -1703,8 +1695,8 @@
     syncPlayIcon(!S.audio.paused && S.playing && S.cur === t);
     $('tPeek').hidden = true;
     loadLyrics(t);
-    if (S.settings.effect) coverPalette(t.cover);
-    else { $('tBloom').style.background = 'transparent'; paintHalo('#8e8e96'); } // §3: без эффекта обложка не перекрашивает фон
+    $('tBloom').style.background = 'transparent';
+    paintHalo('#8e8e96'); // фон = обои юзера или чёрный; обложка ничего не перекрашивает
     startProgLoop();
     // resume position hint: параллельно, старт трека не ждёт его дольше 300мс
     const posP = api(`/progress-get?id=${encodeURIComponent(t.id)}`).catch(() => ({ sec: 0 }));
@@ -1815,7 +1807,6 @@
     clearTimeout(S._wdT);
     api('/play', { method: 'POST', body: { track: t0, listenSec: 0 } }).catch(() => {});
     startProgTimer();
-    if (S.trackOpen && page2Visible()) FXE?.engine.start();
     // entrance animation
     const box = $('tCoverBox');
     box.style.transition = 'none'; box.style.transform = 'scale(1.04)';
@@ -1850,6 +1841,13 @@
   }
   async function handleStreamFailure(rid) {
     if (rid !== S.reqId) return;
+    // sc: протухшая подпись CDN — тихий переresolve один раз, без тостов
+    if ((S.cur?.id || '').startsWith('sc_') && !(S._alt > 0) && S.curStreamUrl) {
+      S._alt = 1;
+      S.audio.src = `${S.curStreamUrl}${S.curStreamUrl.includes('?') ? '&' : '?'}alt=1&r=${rid}`;
+      S.audio.play().catch(() => {});
+      return;
+    }
     // источник не отдаёт полный трек (404/403) -> трек недоступен, без каскада переключений
     if (S.curStreamUrl) {
       let unavail = false;
@@ -1884,7 +1882,6 @@
     S.trackOpen = false;
     stopProgLoop();
     setTimeout(() => { $('track').hidden = true; }, 260);
-    FXE?.engine.stop();
     tg?.BackButton?.hide();
     barShow();
     saveProgress();
@@ -1908,12 +1905,10 @@
       setState('buffering');
       try { await S.audio.play(); } catch { syncPlayIcon(false); startRun(); return; }
       S.playing = true; setState('playing'); syncPlayIcon(true); setPlayLoading(false);
-      if (S.trackOpen && page2Visible()) FXE?.engine.start();
-      startProgTimer();
+        startProgTimer();
     } else {
       S.audio.pause(); S.playing = false; setState('paused');
       syncPlayIcon(false); saveProgress(); clearInterval(S.progTimer);
-      FXE?.engine.stop();
     }
   });
   $('pPrev').onclick = safe(() => step(-1));
@@ -2097,7 +2092,7 @@
       api('/play', { method: 'POST', body: { track: S.cur, autoplay: true } }).catch(() => {});
     }
     S.playing = false; setState('idle'); setPlayLoading(false);
-    syncPlayIcon(false); clearInterval(S.progTimer); FXE?.engine.stop();
+    syncPlayIcon(false); clearInterval(S.progTimer);
     paintProgress(true);
   }
   S.audio.addEventListener('ended', onEnded);
@@ -2351,7 +2346,7 @@
     }, 5000);
   }
   function saveProgress() { if (S.cur) api('/progress', { method: 'POST', body: { id: S.cur.id, sec: Math.round(S.audio.currentTime || 0), listen: Math.round(S.listenAcc) } }).catch(() => {}); S.listenAcc = 0; }
-  document.addEventListener('visibilitychange', () => { if (document.hidden) saveProgress(); try { FXE?.engine?._govern?.(); } catch {} });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) saveProgress(); });
   function mediaSession(t) {
     if (!('mediaSession' in navigator)) return;
     try {
@@ -2365,33 +2360,6 @@
   // ── palette from cover ──
   // non-CORS cover hosts (archive.org /services/img etc.) never taint-allow canvas:
   // use a deterministic palette from the track id instead of a failing crossOrigin load
-  function synthPalette(seed) {
-    let h = 0;
-    for (const ch of String(seed)) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
-    const hue = h % 360, sat = 45 + (h >> 8) % 30, lum = 38 + (h >> 12) % 22;
-    const rgb = (l) => `hsl(${hue} ${sat}% ${l}%)`;
-    FXE.engine.setPalette(rgb(lum), rgb(Math.min(72, lum + 26)));
-  }
-  async function coverPalette(url) {
-    if (!FXE?.engine) return;
-    if (url && /archive\.org\/services\/img/i.test(url)) { synthPalette(S.cur?.id || url); return; }
-    try {
-      if (!url) throw 0;
-      const img = new Image(); img.crossOrigin = 'anonymous'; img.src = url;
-      await img.decode();
-      FXE.engine._cover = img;
-      const c = document.createElement('canvas'); c.width = c.height = 24;
-      const x = c.getContext('2d'); x.drawImage(img, 0, 0, 24, 24);
-      const data = x.getImageData(0, 0, 24, 24).data;
-      let r = 0, g = 0, b = 0;
-      for (let i = 0; i < data.length; i += 4) { r += data[i]; g += data[i + 1]; b += data[i + 2]; }
-      const n = data.length / 4;
-      const boost = (v) => Math.min(255, Math.round(v / n * 1.35 + 30));
-      FXE.engine.setPalette(`rgb(${boost(r)},${boost(g)},${boost(b)})`, `rgb(${Math.min(255, boost(r) + 70)},${Math.min(255, boost(g) + 70)},${Math.min(255, boost(b) + 70)})`);
-      $('tBloom').style.background = `radial-gradient(circle at 50% 40%, rgba(${boost(r)},${boost(g)},${boost(b)},.55), transparent 70%)`;
-      paintHalo(`rgb(${boost(r)},${boost(g)},${boost(b)})`);
-    } catch { FXE.engine._cover = null; FXE.engine.setPalette('#3D6BFF', '#8FA8FF'); }
-  }
 
   // ── lyrics: pipeline alive for the WHOLE track; never 'none' from the start ──
   function lyricsIntro() {
@@ -2457,7 +2425,7 @@
   function renderSynced(lines, approx) {
     const w = $('lyrScroll');
     $('lyrIntro').hidden = false; $('lyrNone').hidden = true;
-    const tx = FXMETA[S.settings.effect || 'aurora']?.tx || 'line-fade';
+    const tx = 'line-fade';
     document.querySelector('.fxlyr').dataset.tx = tx;
     if (approx) w.dataset.approx = '1'; else delete w.dataset.approx;
     S._lrcMeta = lines.map(([t, line], i) => {
@@ -2540,7 +2508,6 @@
     const p2 = $('tpage2');
     const r = $('trackSnap').getBoundingClientRect();
     const vis = Math.min(1, Math.max(0, (r.bottom - p2.getBoundingClientRect().top) / r.height));
-    if (vis > .5) FXE?.engine.start(); else FXE?.engine.stop();
     const dots = $('pageDots').children;
     dots[0].classList.toggle('on', vis <= .5);
     dots[1].classList.toggle('on', vis > .5);
@@ -2894,10 +2861,7 @@
     };
     bindSwitch('autoBtn', 'autoplay');
     bindSwitch('hapticBtn', 'haptics');
-    bindSwitch('rmBtn', 'reduceMotion', () => {
-      if (S.settings.reduceMotion) { FXE.engine.reduced = true; FXE.engine._govern(); }
-      else { FXE.engine.reduced = matchMedia('(prefers-reduced-motion: reduce)').matches; FXE.engine._govern(); }
-    });
+    bindSwitch('rmBtn', 'reduceMotion', () => {});
     if (soft('notifyBtn')) bindSwitch('notifyBtn', 'notify');
     // smooth
     const smChips = soft('smoothChips');
@@ -3178,7 +3142,7 @@
       $('libOffCnt') && ($('libOffCnt').textContent = `${S.offline.length}/${S.offLimit}`);
       updateOffRing();
     }).catch(() => {});
-    const effEl = soft('effCur'); if (effEl) effEl.textContent = FXMETA[S.settings.effect || 'aurora']?.name || 'Aurora Waves';
+    const effEl = soft('effCur'); if (effEl) effEl.textContent = '—';
     // moderation entry points
     if (S.mod) {
       $('modBtn').hidden = false;
@@ -3201,8 +3165,8 @@
   function saveSettingsDebounced() { clearTimeout(saveT); saveT = setTimeout(() => api('/settings', { method: 'POST', body: S.settings }).catch(() => {}), 500); }
   function applySettings() {
     applyLyrStyle(); applyVolume(); applySpeed(); applyTheme(); applyWall(); applyGlass(S.settings.glass);
-    if (S.settings.effect) FXE?.engine.setEffect(S.settings.effect, S.settings.effParams);
-    else { FXE?.engine.setEffect(null); $('tBloom').style.background = 'transparent'; paintHalo('#8e8e96'); } // §3: эффект снят — фон чистый чёрный
+    $('tBloom').style.background = 'transparent';
+    paintHalo('#8e8e96'); // анимированных фонов больше нет: фон = фото юзера или чёрный
   }
 
   // sheets generic close

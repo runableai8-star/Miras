@@ -202,6 +202,34 @@ function buildSidx(tid, segs) {
 }
 
 async function scStreamMeta(env, tid, quality = 'high', force = false) {
+  // ── быстрый путь: прогрессивный mp3 (mp3_0_1). SC ушёл с aac-пресетов: старый
+  // сборщик sidx падал -> 404 -> юзеры ждали звук. Прогрессив = прямая ссылка. ──
+  const pk = `sc:prog:${tid}`;
+  if (!force) {
+    try {
+      const pr = await db.cacheGet(env, pk);
+      if (pr && pr.url && Date.now() - (pr.at || 0) < 600000) return pr; // 10 минут жизни подписи
+      if (pr && pr.url && Date.now() - (pr.at || 0) >= 600000) force = true; // ссылка протухла — переresolve
+    } catch {}
+  }
+  if (!force) {
+    try {
+      const t = await scCall(env, `${SC_API}/tracks/${encodeURIComponent(tid)}`);
+      if (t && t.streamable && t.media) {
+        const prog = (t.media.transcodings || []).find(x => x.format && x.format.protocol === 'progressive')
+          || (t.media.transcodings || []).find(x => /mp3/.test(x.preset || ''));
+        if (prog) {
+          const sj = await jfetch(`${prog.url}?client_id=${(await clientId(env))[0]}`);
+          if (sj && sj.url) {
+            const entry = { prog: true, url: sj.url, at: Date.now() };
+            try { await db.cachePut(env, pk, entry, 7200); } catch {}
+            return entry;
+          }
+        }
+      }
+    } catch {}
+    // прогрессив не нашёлся — падаем в legacy-сборку ниже
+  }
   const q = quality === 'mid' || quality === 'low' ? '96k' : '160k';
   const mk = `${tid}:${q}`;
   const hot = force ? null : META_MEM.get(mk);
@@ -308,6 +336,11 @@ export async function scStream(env, tid, request, quality, alt = 0) {
   try { meta = await scStreamMeta(env, tid, quality, alt === 1); } catch { meta = null; } // encrypted-only / probe fail -> 404
   if (!meta && alt === 1) { try { meta = await scStreamMeta(env, tid, 'mid', false); } catch { meta = null; } }
   if (!meta) return new Response('no origin', { status: 404 });
+  if (meta.prog && meta.url) {
+    // прогрессивный mp3: редирект на CDN — без прокси байтов, с нативными Range.
+    // протухшая подпись -> audio error -> клиент тихо ретраит с alt=1 -> переresolve.
+    return Response.redirect(meta.url, 302);
+  }
   return scRangeResponse(meta, request.headers.get('range'));
 }
 // pre-resolve so the first byte is hot by the time the user presses play

@@ -53,13 +53,6 @@ a { color: inherit; }
   radial-gradient(110% 80% at -10% 105%, #101013 0%, transparent 55%),
   linear-gradient(180deg, #08080a 0%, #050506 60%, #030304 100%);
 }
-.bgblooms { position: fixed; inset: 0; z-index: -2; pointer-events: none; overflow: hidden; }
-.bloom { position: absolute; border-radius: 50%; filter: blur(90px); opacity: .5; will-change: transform; }
-.bloom.b1 { width: 60vw; height: 60vw; left: -18vw; top: -22vw; background: radial-gradient(circle, rgba(255,255,255,.05), transparent 70%); animation: bloomA 26s var(--ease-out) infinite alternate; }
-.bloom.b2 { width: 50vw; height: 50vw; right: -15vw; top: 30vh; background: radial-gradient(circle, rgba(255,255,255,.04), transparent 70%); animation: bloomB 32s var(--ease-out) infinite alternate; }
-.bloom.b3 { width: 44vw; height: 44vw; left: 20vw; bottom: -20vw; background: radial-gradient(circle, rgba(255,255,255,.035), transparent 70%); animation: bloomA 38s var(--ease-out) infinite alternate-reverse; }
-@keyframes bloomA { from { transform: translate(0,0) scale(1); } to { transform: translate(6vw,4vh) scale(1.15); } }
-@keyframes bloomB { from { transform: translate(0,0) scale(1.1); } to { transform: translate(-5vw,-6vh) scale(.95); } }
 #wallpaper { position: fixed; inset: 0; z-index: -1; }
 #wallImg { width: 100%; height: 100%; object-fit: cover; }
 .wallov { position: absolute; inset: 0; background: rgba(3,3,4,.72); }
@@ -366,14 +359,12 @@ a { color: inherit; }
 .storagemeter div { height: 100%; border-radius: 3px; background: var(--white); transition: width .5s var(--ease-out); }
 
 /* ── Экран трека ── */
-#track { position: fixed; inset: 0; z-index: 60; background: var(--bg); transform: translateY(5%); opacity: 0; transition: transform var(--t-slow) var(--ease-out), opacity var(--t-med); overflow: hidden; }
+#track { position: fixed; inset: 0; z-index: 60; background: transparent; transform: translateY(5%); opacity: 0; transition: transform var(--t-slow) var(--ease-out), opacity var(--t-med); overflow: hidden; }
 #track.open { transform: none; opacity: 1; }
 .tblurbg { position: absolute; inset: -60px; z-index: 0; }
 .tblurbg img { width: 100%; height: 100%; object-fit: cover; filter: blur(64px) saturate(.9) brightness(.42); transform: scale(1.15); }
 .tblurbg::after { content: ''; position: absolute; inset: 0; background: rgba(4,4,5,.55); }
-.lyrbg { position: absolute; inset: 0; z-index: 0; width: 100%; height: 100%; opacity: 0; transition: opacity .5s var(--ease-out); }
-#track.page2on .lyrbg { opacity: 1; }
-.snap { position: relative; z-index: 1; height: 100%; display: flex; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; scrollbar-width: none; }
+#track.page2on .snap { position: relative; z-index: 1; height: 100%; display: flex; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; scrollbar-width: none; }
 .snap::-webkit-scrollbar { display: none; }
 .tpage { flex: none; width: 100%; height: 100%; scroll-snap-align: start; overflow-y: auto; display: flex; flex-direction: column; padding: calc(var(--sat) + var(--csat) + 10px) 20px calc(var(--sab) + var(--csab) + 168px); scrollbar-width: none; position: relative; }
 .tpage::-webkit-scrollbar { display: none; }
