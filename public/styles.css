@@ -854,36 +854,28 @@ label.rowlbl output { color: var(--ink2); font-variant-numeric: tabular-nums; }
   .adfields input { min-width: 0; }
 }
 
-/* ── Нижняя панель 1-в-1 с референсом: единый стеклянный блоб, без зазоров ── */
+/* ── Нижняя панель 1-в-1 с референсом: единый стеклянный блоб + тёмная капсула ── */
 .island {
-  gap: 5px;
-  padding: 7px;
-  border-radius: 999px;
+  gap: 5px; padding: 7px; border-radius: 999px;
   background: rgba(22, 22, 26, var(--glass-a));
   -webkit-backdrop-filter: blur(var(--glass-b)) saturate(var(--glass-s));
   backdrop-filter: blur(var(--glass-b)) saturate(var(--glass-s));
   border: 1px solid var(--gbrd);
   box-shadow: 0 18px 44px rgba(0,0,0,.52), inset 0 1px 0 rgba(255,255,255,.15), inset 0 -10px 22px rgba(255,255,255,.05);
 }
-.island .ibtn-round {
-  background: rgba(255,255,255,.05);
-  border: none; box-shadow: none;
-  -webkit-backdrop-filter: none; backdrop-filter: none;
-}
-.island .mini {
-  -webkit-backdrop-filter: none; backdrop-filter: none;
-  border: none; box-shadow: none; background: none;
-}
+.island .ibtn-round, .island .mini { -webkit-backdrop-filter: none; backdrop-filter: none; }
 .island .ibtn-round::after, .island .mini::after { content: none; }
-.island .ibtn-round { width: 56px; height: 56px; margin: 0 2px; }
-/* пилюля — тёмная вставка внутри общего стекла */
+.island .ibtn-round {
+  width: 56px; height: 56px; margin: 0;
+  background: rgba(255,255,255,.06);
+  border: none; box-shadow: none;
+}
 .island .mini {
-  -webkit-backdrop-filter: none; backdrop-filter: none;
   flex: 1; height: 56px; padding: 8px 8px 8px 9px; margin: 0;
-  background: linear-gradient(180deg, rgba(14,14,17,.82), rgba(8,8,10,.86));
   border-radius: 999px;
-  border: 1px solid rgba(255,255,255,.09);
-  box-shadow: inset 0 2px 12px rgba(0,0,0,.6), 0 1px 1px rgba(255,255,255,.05);
+  background: linear-gradient(180deg, rgba(16,16,19,.85), rgba(9,9,11,.92));
+  border: none;
+  box-shadow: inset 0 2px 12px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.07);
 }
 .island .mini .miniava { width: 38px; height: 38px; background: #0c0c10; box-shadow: inset 0 1px 3px rgba(0,0,0,.55), 0 0 0 1px rgba(255,255,255,.08); }
 .island .mini .miniplay { width: 40px; height: 40px; box-shadow: 0 2px 10px rgba(0,0,0,.4); }
