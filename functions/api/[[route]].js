@@ -134,6 +134,7 @@ export async function onRequest({ request, env, params, waitUntil }) {
       return json({ ok: true });
     }
 
+    if (route === 'ping') return json({ ok: true, t: Date.now() });
     if (route === 'guest-start' && method === 'POST') {
       // веб-версия: выдать/подтвердить гостевую сессию (в Telegram не используется)
       const body = await request.json().catch(() => ({}));
