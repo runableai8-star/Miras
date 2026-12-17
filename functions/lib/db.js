@@ -117,6 +117,10 @@ export async function listHistory(env, uid, kind, limit = 50) {
   const r = await env.DB.prepare('SELECT json FROM history WHERE uid=? AND kind=? ORDER BY at DESC LIMIT ?').bind(String(uid), kind, limit).all();
   return (r.results || []).map(x => JSON.parse(x.json));
 }
+export async function delHistoryOne(env, uid, kind, ref) {
+  await init(env);
+  await env.DB.prepare('DELETE FROM history WHERE uid=? AND kind=? AND ref=?').bind(String(uid), kind, String(ref).slice(0, 160)).run();
+}
 export async function clearHistory(env, uid) {
   await init(env);
   await env.DB.prepare('DELETE FROM history WHERE uid=?').bind(String(uid)).run();

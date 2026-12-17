@@ -167,6 +167,7 @@
 
   // ── screens ──
   function showScreen(tab) {
+    if (S.trackOpen) closeTrack(); // смена раздела при открытом плеере: сначала закрываем плеер, чтобы экраны не смешивались
     S.tab = tab;
     $('screenHome').hidden = tab !== 'home';
     $('screenProfile').hidden = tab !== 'profile';
@@ -859,10 +860,19 @@
       img.className = 'cv-fade';
       img.onload = () => img.classList.add('in');
       img.onerror = () => { img.remove(); d.classList.add('ph'); d.classList.remove('cv'); d.innerHTML = MARK_SVG; d.firstElementChild.style.cssText = 'width:26px;height:26px;opacity:.5'; };
-      img.onerror = () => { try { const im2 = new Image(); im2.onload = () => { img.src = im2.src; img.classList.add('in'); }; im2.onerror = () => { img.remove(); d.classList.add('ph'); d.classList.remove('cv'); d.innerHTML = MARK_SVG; d.firstElementChild.style.cssText = 'width:26px;height:26px;opacity:.5'; }; im2.src = `/api/cover/${encodeURIComponent(t.id)}?s=112`; } catch { img.remove(); } };
+      img.onerror = () => { try { const im2 = new Image(); im2.onload = () => { img.src = im2.src; img.classList.add('in'); }; im2.onerror = () => { // не удаляем img: позже может прийти локальная per-user обложка
+        img.hidden = true; d.classList.add('ph'); d.classList.remove('cv'); if (!d.querySelector('svg')) d.insertAdjacentHTML('afterbegin', MARK_SVG), d.firstElementChild.style.cssText = 'width:26px;height:26px;opacity:.5'; }; im2.src = `/api/cover/${encodeURIComponent(t.id)}?s=112`; } catch { img.hidden = true; } };
+      img.dataset.for = t.id; // гонка: поздний ответ чужого трека не перерисует обложку
       img.src = coverUrl(t, 112); img.style.cssText = 'width:100%;height:100%;object-fit:cover;display:block;opacity:0;transition:opacity .4s var(--ease-out)';
       d.appendChild(img);
-    } else { d.innerHTML = MARK_SVG; d.firstElementChild.style.cssText = 'width:26px;height:26px;opacity:.5'; }
+      applyLocalCover(img, t.id, () => img.classList.add('in')); // per-user обложка поверх сетевой
+    } else {
+      d.innerHTML = MARK_SVG; d.firstElementChild.style.cssText = 'width:26px;height:26px;opacity:.5';
+      // нет сетевой обложки — но локальная per-user может быть
+      const li = document.createElement('img'); li.style.cssText = 'width:100%;height:100%;object-fit:cover;display:block'; li.alt = ''; li.hidden = true;
+      li.dataset.for = t.id;
+      applyLocalCover(li, t.id, () => { d.classList.remove('ph'); d.classList.add('cv'); d.innerHTML = ''; d.appendChild(li); li.hidden = false; });
+    }
     return d;
   }
   function trackRow(t, i, opts = {}) {
@@ -1053,6 +1063,7 @@
       case 'tiktok': openSub('scrCharts'); loadCharts('tiktok'); break;
       case 'continue': if (S.lastTrack) { warmTrack(S.lastTrack); openTrackById(S.lastTrack.id); } else toast('Слушай что-нибудь, и тут появится трек'); break;
       case 'surprise': surprise(); break;
+      case 'music': openMusic(); break;
       case 'favs': openFavorites(); break;
       case 'mystats': case 'history': openHistoryList(); break;
       case 'pls': openPlaylists(); break;
@@ -1678,12 +1689,21 @@
     $('pFav').classList.remove('faved');
     $('pFav2') && $('pFav2').classList.remove('faved');
     paintMini(t);
+    // per-user обложка: локальная поверх сетевой (плеер + фон-блюр)
+    applyLocalCover(img, t.id || '', () => { try { $('tBlurImg').src = img.src; } catch {} });
     $('lTitle').textContent = t.title || '—';
     $('lArtist').textContent = t.artist || '—';
     const lc = $('lCover');
     if (lc) { if (t.cover) { lc.onerror = () => { lc.hidden = true; }; lc.src = t.cover; lc.hidden = false; } else lc.hidden = true; }
     $('track').hidden = false; $('track').classList.add('open');
     S.trackOpen = true;
+    // шторка/медиасессия: метаданные текущего трека сразу (а не чужой трек из прошлой сессии)
+    try {
+      if ('mediaSession' in navigator) {
+        navigator.mediaSession.metadata = new MediaMetadata({ title: t.title || 'Miras', artist: t.artist || '', album: 'Miras', artwork: t.cover ? [{ src: t.cover, sizes: '480x480', type: 'image/jpeg' }] : [] });
+        navigator.mediaSession.playbackState = 'paused';
+      }
+    } catch {}
     const tN = $('tNotice'); if (tN) tN.hidden = true;
     // островок остаётся видимым поверх плеера (как на макете)
     $('trackSnap').scrollTop = 0;
@@ -1746,7 +1766,7 @@
     ensureAudio();
     try { if (S.ctx?.state === 'suspended') S.ctx.resume().catch(() => {}); } catch {} // без await — жест не теряем
     setState('loading');
-    syncPlayIcon(true); // оптимистичный флип глифа в момент тапа
+    syncPlayIcon(false); // §1.2: pause-глиф НЕ рисуем до фактического звука; его включит audio 'playing'
     hardResetAudio();
     // сохраняем user-gesture: синхронный play() до любых await
     if (!S._unlocked) {
@@ -1784,8 +1804,8 @@
     setState('buffering');
     S._tm.playCalled = performance.now();
     clearTimeout(S._wdT);
-    S._wdT = setTimeout(() => { // страж: не играет за 2с → alt-кандидат, после 3 — спокойная ошибка
-      if (rid !== S.reqId || S.state === 'playing') return;
+    S._wdT = setTimeout(() => { // страж: за 2с звук не пошёл (currentTime==0) → alt-кандидат, после 3 — спокойная ошибка
+      if (rid !== S.reqId || S.audio.currentTime > 0.05 || S.state === 'error' || S.state === 'paused') return;
       const alt = (S._alt || 0) + 1; S._alt = alt;
       if (alt <= 2) {
         const sep = url.includes('?') ? '&' : '?';
@@ -1800,11 +1820,10 @@
     }, 2000);
     try { await S.audio.play(); } catch (e) { if (rid === S.reqId) { setState('paused'); syncPlayIcon(false); } return; }
     if (rid !== S.reqId) return;
+    // звук может резолвнуться без реального старта — pause-глиф включит 'playing'; здесь только буферизация
     S.playing = true;
     S.listenAcc = 0;
-    setState('playing');
-    syncPlayIcon(true);
-    clearTimeout(S._wdT);
+    if (S.audio.currentTime > 0.05) { setState('playing'); } else { setState('buffering'); }
     api('/play', { method: 'POST', body: { track: t0, listenSec: 0 } }).catch(() => {});
     startProgTimer();
     // entrance animation
@@ -1900,11 +1919,16 @@
     if (S.audio.paused) {
       ensureAudio();
       S._tm = { tap: performance.now(), handler: performance.now(), id: S.cur?.id || '', resume: 1 };
-      syncPlayIcon(true); // мгновенный флип
+      // §1.2: мгновенный флип только когда звук уже забуферизован (resume < 100мс); иначе честный спиннер
+      if (S.audio.readyState >= 3 && S.audio.currentTime > 0.05) syncPlayIcon(true);
+      else { syncPlayIcon(false); setPlayLoading(true); }
       try { if (S.ctx?.state === 'suspended') S.ctx.resume().catch(() => {}); } catch {}
       setState('buffering');
-      try { await S.audio.play(); } catch { syncPlayIcon(false); startRun(); return; }
-      S.playing = true; setState('playing'); syncPlayIcon(true); setPlayLoading(false);
+      try { await S.audio.play(); } catch { syncPlayIcon(false); setPlayLoading(false); startRun(); return; }
+      S.playing = true; if (S.audio.currentTime > 0.05) setState('playing');
+      clearTimeout(S._wdT);
+      S._wdT = setTimeout(() => { if (S.audio.currentTime <= 0.05 && S.state !== 'error') { setPlayLoading(false); syncPlayIcon(false); setState('paused'); } }, 2500);
+      if (S.audio.currentTime > 0.05) setPlayLoading(false);
         startProgTimer();
     } else {
       S.audio.pause(); S.playing = false; setState('paused');
@@ -1998,8 +2022,19 @@
     $('miniArtist').textContent = t.artist || '';
     const mi = $('miniImg');
     if (mi) {
-      if (t.cover) { mi.src = coverUrl(t, 96); mi.hidden = false; }
-      else { mi.removeAttribute('src'); mi.hidden = true; }
+      const tid = t.id || '';
+      if (t.cover) {
+        mi.dataset.for = tid; mi.hidden = false;
+        mi.onerror = () => {
+          if (mi.dataset.for !== tid) return;
+          if (!mi.dataset.retry) { mi.dataset.retry = '1'; mi.src = `/api/cover/${encodeURIComponent(tid)}?s=96`; }
+          else { mi.onerror = null; mi.hidden = true; }
+        };
+        mi.src = coverUrl(t, 96);
+      }
+      else { mi.onerror = null; mi.removeAttribute('src'); mi.hidden = true; }
+      // per-user обложка (локальная) имеет приоритет
+      applyLocalCover(mi, tid, () => { mi.hidden = false; });
     }
     $('islandMini').dataset.has = '1';
   }
@@ -2045,6 +2080,7 @@
 
   // четвёртое действие в меню трека — в плейлист
   $('actPl').onclick = safe(() => { const t = S._actTrack; if (!t) return; closeActSheet(); openPlPick(t); });
+  $('actCover').onclick = safe(() => { const t = S._actTrack; if (!t) return; closeActSheet(); pickCover(t); });
   // ── action sheet: 3 действия, всё обратной связи — текст внутри окна ──
   $('actClose').onclick = closeActSheet;
   $('actSheet').addEventListener('click', (e) => { if (e.target === $('actSheet')) closeActSheet(); });
@@ -2101,6 +2137,8 @@
   S.audio.addEventListener('canplay', () => { if (S._tm && !S._tm.canplay) S._tm.canplay = performance.now(); });
   S.audio.addEventListener('playing', () => {
     if (S._tm && !S._tm.playing) { S._tm.playing = performance.now(); sendTiming(); }
+    clearTimeout(S._wdT); // звук реально пошёл — страж не нужен
+    if (S.playing) setState('playing');
     setPlayLoading(false); syncPlayIcon(true); // звук реально пошёл — только теперь pause
   });
   function sendTiming() {
@@ -2581,6 +2619,204 @@
     });
   }
 
+  // ═══ МОЯ МУЗЫКА ═══
+  S.music = { tab: 'saved', q: '', sort: 'recent', items: [], loaded: 0 };
+  const MUS_SORTS = ['recent', 'title', 'artist'];
+  const MUS_SORT_LBL = { recent: 'Недавние', title: 'По названию', artist: 'По исполнителю' };
+  const MUS_EMPTY = {
+    saved: 'Здесь появятся треки, которые ты сохранишь',
+    dl: 'Скачай трек через меню «⋯» — он будет доступен без сети',
+    hist: 'Здесь появятся треки, которые ты недавно прослушал'
+  };
+  function musNorm(s) { return (s || '').toLowerCase().replace(/ё/g, 'е').replace(/\s+/g, ' ').trim(); }
+  function musData(tab) {
+    if (tab === 'saved') return S._musicFav || [];
+    if (tab === 'dl') return S.offline || [];
+    return S._musicHist || [];
+  }
+  function musFiltered() {
+    const qRaw = (S.music.q || '').trim();
+    const q = musNorm(qRaw);
+    const qFx = qRaw ? musNorm(layoutFix(qRaw)) : '';
+    let items = musData(S.music.tab).slice();
+    if (q) items = items.filter(t => musNorm(t.title).includes(q) || musNorm(t.artist).includes(q) || (qFx && (musNorm(t.title).includes(qFx) || musNorm(t.artist).includes(qFx))));
+    if (S.music.sort === 'title') items.sort((a, b) => (a.title || '').localeCompare(b.title || '', 'ru'));
+    else if (S.music.sort === 'artist') items.sort((a, b) => (a.artist || '').localeCompare(b.artist || '', 'ru') || (a.title || '').localeCompare(b.title || '', 'ru'));
+    return items;
+  }
+  async function loadMusicData() {
+    const [fv, hs] = await Promise.all([
+      api('/favorites').catch(() => ({ items: [] })),
+      api('/history?kind=play').catch(() => ({ items: [] }))
+    ]);
+    S._musicFav = fv.items || [];
+    // история: сервер уже дедуплицирует по ref (ON CONFLICT upsert) — подстраховка дедупом на клиенте
+    const seen = new Set(); S._musicHist = [];
+    for (const t of (hs.items || [])) { if (seen.has(t.id)) continue; seen.add(t.id); S._musicHist.push(t); }
+    S._favSet = new Set(S._musicFav.map(t => t.id));
+  }
+  function renderMusic() {
+    const list = $('musList'); if (!list) return;
+    list.innerHTML = '';
+    const items = musFiltered();
+    const empty = $('musEmpty'), noRes = $('musNoRes');
+    if (!musData(S.music.tab).length) { empty.textContent = MUS_EMPTY[S.music.tab]; empty.hidden = false; noRes.hidden = true; }
+    else if (!items.length) { empty.hidden = true; noRes.hidden = false; }
+    else { empty.hidden = true; noRes.hidden = true; }
+    $('musClear').hidden = S.music.tab !== 'hist' || !musData('hist').length;
+    items.forEach((t, i) => {
+      const row = trackRow(t, i, { menu: false });
+      row.onclick = () => {
+        // при открытии раздела/трека воспроизведение не останавливается: просто меняем очередь позицию
+        if (S.playing && S.cur && S.cur.id === t.id) { openTrack(t, false); return; }
+        playFromList(t);
+      };
+      // «⋯» — контекстное меню раздела
+      const more = document.createElement('button');
+      more.className = 'pillclear'; more.textContent = '⋯'; more.setAttribute('aria-label', 'Действия');
+      more.onclick = (e) => { e.stopPropagation(); haptic('light'); musMenu(t, row); };
+      row.appendChild(more);
+      list.appendChild(row);
+    });
+  }
+  async function musMenu(t, row) {
+    const inFav = !!S._favSet?.has?.(t.id);
+    const inOff = !!S.offline?.some?.(x => x.id === t.id);
+    const inHist = !!S._musicHist?.some?.(x => x.id === t.id);
+    const hasLocal = !!(await coverGet(t.id));
+    const items = [
+      { ic: '▶', lbl: 'Воспроизвести', fn: () => { row.click(); } },
+      { ic: '♥', lbl: inFav ? 'Убрать из сохранённых' : 'Сохранить', fn: async () => { await toggleFav(t); S._musicFav = (S._musicFav || []).filter(x => x.id !== t.id); if (!inFav) S._musicFav.unshift(t); renderMusic(); } },
+      { ic: '🎨', lbl: 'Изменить обложку', fn: () => pickCover(t) },
+    ];
+    if (hasLocal) items.push({ ic: '↩', lbl: 'Вернуть обычную обложку', fn: async () => { await coverDel(t.id); renderMusic(); if (S.cur?.id === t.id) { const img = $('tCover'); if (img) { img.src = coverUrl(S.cur, 640); } paintMini(S.cur); } haptic('medium'); toast('Обложка сброшена'); } });
+    items.push({ ic: '🗑', lbl: 'Удалить из недавних', fn: async () => { await api('/history/del', { method: 'POST', body: { id: t.id } }).catch(() => {}); S._musicHist = (S._musicHist || []).filter(x => x.id !== t.id); renderMusic(); haptic('medium'); toast('Удалено из недавних'); } });
+    if (inOff && S.music.tab === 'dl') items.push({ ic: '✕', lbl: 'Удалить загрузку', fn: async () => { const ci = S.offline.findIndex(x => x.id === t.id); const cache = await caches.open(OFFCACHE); await cache.delete(`/offline/${encodeURIComponent(t.id)}`); if (ci >= 0) S.offline.splice(ci, 1); localStorage.setItem('mirai_offline', JSON.stringify(S.offline)); renderMusic(); updateOffRing(); haptic('medium'); } });
+    const sh = document.createElement('div');
+    sh.className = 'sheet-backdrop';
+    sh.style.cssText = 'z-index:120';
+    sh.innerHTML = `<div class="sheet glass musmenu"><p class="acttitle">${esc(t.title || 'Трек')}</p><p class="actsub">${esc(t.artist || '')}</p>${items.map((it, i) => `<button class="actbtn glass" data-i="${i}"><span class="aico">${it.ic}</span><span class="albl">${it.lbl}</span></button>`).join('')}</div>`;
+    document.body.appendChild(sh);
+    requestAnimationFrame(() => sh.classList.add('open'));
+    const close = () => { sh.classList.remove('open'); setTimeout(() => sh.remove(), 240); };
+    sh.addEventListener('click', (e) => { if (e.target === sh) close(); });
+    sh.querySelectorAll('.actbtn').forEach(b => b.onclick = (e) => { e.stopPropagation(); close(); try { items[+b.dataset.i].fn(); } catch {} });
+  }
+  // ── per-user обложки (локально, IndexedDB на устройстве) ──
+  let _coverDb = null;
+  function coverDb() {
+    if (_coverDb) return Promise.resolve(_coverDb);
+    return new Promise((res) => {
+      try {
+        const rq = indexedDB.open('mirai_covers', 1);
+        rq.onupgradeneeded = () => { try { rq.result.createObjectStore('cov'); } catch {} };
+        rq.onsuccess = () => { _coverDb = rq.result; res(_coverDb); };
+        rq.onerror = () => res(null);
+      } catch { res(null); }
+    });
+  }
+  async function coverSet(tid, dataUrl) {
+    const db = await coverDb(); if (!db) throw new Error('no idb');
+    return new Promise((res, rej) => {
+      const tx = db.transaction('cov', 'readwrite');
+      tx.objectStore('cov').put(dataUrl, tid);
+      tx.oncomplete = res; tx.onerror = () => rej(tx.error);
+    });
+  }
+  async function coverGet(tid) {
+    const db = await coverDb(); if (!db) return null;
+    return new Promise((res) => {
+      try { const rq = db.transaction('cov').objectStore('cov').get(tid); rq.onsuccess = () => res(rq.result || null); rq.onerror = () => res(null); }
+      catch { res(null); }
+    });
+  }
+  async function coverDel(tid) {
+    const db = await coverDb(); if (!db) return;
+    return new Promise((res) => {
+      try { const tx = db.transaction('cov', 'readwrite'); tx.objectStore('cov').delete(tid); tx.oncomplete = res; tx.onerror = res; }
+      catch { res(); }
+    });
+  }
+  async function applyLocalCover(imgEl, tid, onFound) {
+    if (!imgEl || !tid) return;
+    try {
+      const d = await coverGet(tid);
+      // гонку треков решает dataset.for; isConnected не требуем — img может быть ещё не в DOM
+      if (d && imgEl.dataset.for === tid) { imgEl.src = d; imgEl.hidden = false; onFound && onFound(); }
+    } catch {}
+  }
+  let _coverTarget = null;
+  function pickCover(t) {
+    _coverTarget = t ? t.id : (S.cur && S.cur.id);
+    if (!_coverTarget) { toast('Открой трек и попробуй снова'); return; }
+    $('coverFile').value = '';
+    $('coverFile').click();
+  }
+  $('coverFile').onchange = async (e) => {
+    const f = e.target.files && e.target.files[0];
+    if (!f || !_coverTarget) return;
+    try {
+      const dataUrl = await new Promise((res, rej) => {
+        const fr = new FileReader();
+        fr.onload = () => res(fr.result);
+        fr.onerror = () => rej(new Error('read fail'));
+        fr.readAsDataURL(f);
+      });
+      // квадратный кроп 640×640 через canvas
+      const im = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('img fail')); i.src = dataUrl; });
+      const SZ = 640, c = document.createElement('canvas'); c.width = SZ; c.height = SZ;
+      const cx = c.getContext('2d');
+      const k = Math.max(SZ / im.naturalWidth, SZ / im.naturalHeight);
+      cx.drawImage(im, (SZ - im.naturalWidth * k) / 2, (SZ - im.naturalHeight * k) / 2, im.naturalWidth * k, im.naturalHeight * k);
+      const out = c.toDataURL('image/jpeg', .82);
+      await coverSet(_coverTarget, out);
+      // применить везде: открытый плеер, мини-плеер, списки
+      const tid = _coverTarget;
+      const tc = $('tCover');
+      if (tc && S.cur && S.cur.id === tid) { tc.dataset.for = tid; tc.src = out; tc.hidden = false; try { $('tBlurImg').src = out; } catch {} }
+      const mi = $('miniImg');
+      if (mi && S.cur && S.cur.id === tid) { mi.dataset.for = tid; mi.dataset.retry = '1'; mi.src = out; mi.hidden = false; mi.onerror = null; }
+      const vi = $('vinylImg');
+      if (vi && S.cur && S.cur.id === tid) vi.src = out;
+      if (S.trackOpen) { paintDeck(); }
+      haptic('medium'); toast('Обложка обновлена');
+    } catch (err) { toast('Не удалось прочитать фото — выбери другое'); }
+  };
+  // ── управление разделом ──
+  [...$('musTabs').children].forEach(b => b.onclick = () => {
+    haptic('light');
+    S.music.tab = b.dataset.mtab;
+    [...$('musTabs').children].forEach(x => x.classList.toggle('active', x === b));
+    $('musSearch').value = ''; S.music.q = '';
+    renderMusic();
+  });
+  $('musSort').onclick = () => {
+    haptic('light');
+    const i = MUS_SORTS.indexOf(S.music.sort);
+    S.music.sort = MUS_SORTS[(i + 1) % MUS_SORTS.length];
+    $('musSortLbl').textContent = MUS_SORT_LBL[S.music.sort];
+    renderMusic();
+  };
+  let _musSearchT = 0;
+  $('musSearch').oninput = (e) => {
+    const v = e.target.value;
+    clearTimeout(_musSearchT);
+    _musSearchT = setTimeout(() => { S.music.q = v; renderMusic(); }, 160);
+  };
+  $('musSearch').onkeydown = (e) => { if (e.key === 'Escape') { e.target.value = ''; S.music.q = ''; renderMusic(); e.target.blur(); } };
+  $('musClear').onclick = () => confirmSheet('Очистить историю?', 'Вся история прослушиваний будет удалена. Сохранённые и скачанные треки останутся.', async () => {
+    await api('/history/clear', { method: 'POST' }).catch(() => {});
+    S._musicHist = [];
+    if (S.music.tab === 'hist') renderMusic();
+    toast('История очищена');
+  });
+  async function openMusic() {
+    openSub('scrMusic');
+    renderMusic(); // мгновенно из кеша
+    await loadMusicData();
+    if (S.sub === 'scrMusic') renderMusic();
+  }
+
   // ── profile controls ──
   function confirmSheet(title, text, onYes) {
     return safe(() => {
@@ -2645,6 +2881,15 @@
     if (!img) return;
     if (dataUrl) { img.src = dataUrl; img.hidden = false; $('wallReset').hidden = false; }
     else { img.removeAttribute('src'); img.hidden = true; $('wallReset').hidden = true; }
+    // флаг фото-фона: в плеере blur обложки приглушается, фото юзера просвечивает
+    try { document.body.dataset.wall = dataUrl ? 'photo' : ''; } catch {}
+  }
+  // затемнение фото-фона (настройка, сохраняется в профиле)
+  function applyWallDim(v) {
+    const wp = $('wallpaper'); if (!wp) return;
+    const d = Math.min(.8, Math.max(0, (typeof v === 'number' ? v : 42) / 100));
+    wp.style.setProperty('--wall-dim', d.toFixed(3));
+    wp.style.setProperty('--wall-dimk', Math.min(1.6, d / 0.42).toFixed(3));
   }
   function wallClass(w) {
     const box = $('wallpaper');
@@ -2799,7 +3044,18 @@
     $('glS').value = q.s; $('glSo').value = q.s + '%';
     $('glH').value = q.h; $('glHo').value = q.h + '%';
   }
-  function openWallSheet() { const sh = $('wallSheet'); syncWallTiles(); _glassSnap = { ...(S.settings.glass || GLASS_DEF) }; syncGlassUI(); sh.hidden = false; requestAnimationFrame(() => sh.classList.add('open')); haptic('light'); renderUiWallTiles(); }
+  // ── затемнение фото-фона: живой слайдер, сохранение в профиль ──
+  function syncWallDimUI() {
+    const sl = $('wallDimSl'); if (!sl?.id) return;
+    const v = typeof S.settings.wallDim === 'number' ? S.settings.wallDim : 42;
+    sl.value = v; $('wdO').value = v + '%';
+  }
+  (function () {
+    const sl = $('wallDimSl'); if (!sl?.id) return;
+    sl.oninput = () => { const v = +sl.value; $('wdO').value = v + '%'; applyWallDim(v); };
+    sl.onchange = () => { S.settings.wallDim = +sl.value; saveSettingsDebounced(); haptic('light'); };
+  })();
+  function openWallSheet() { const sh = $('wallSheet'); syncWallTiles(); _glassSnap = { ...(S.settings.glass || GLASS_DEF) }; syncGlassUI(); syncWallDimUI(); sh.hidden = false; requestAnimationFrame(() => sh.classList.add('open')); haptic('light'); renderUiWallTiles(); }
   function closeWallSheet() { const sh = $('wallSheet'); sh.classList.remove('open'); setTimeout(() => { sh.hidden = true; }, 220); }
   $('wallBtn').onclick = openWallSheet;
   $('wallBtnTop').onclick = openWallSheet;
@@ -3164,7 +3420,7 @@
   let saveT = null;
   function saveSettingsDebounced() { clearTimeout(saveT); saveT = setTimeout(() => api('/settings', { method: 'POST', body: S.settings }).catch(() => {}), 500); }
   function applySettings() {
-    applyLyrStyle(); applyVolume(); applySpeed(); applyTheme(); applyWall(); applyGlass(S.settings.glass);
+    applyLyrStyle(); applyVolume(); applySpeed(); applyTheme(); applyWall(); applyGlass(S.settings.glass); applyWallDim(S.settings.wallDim);
     $('tBloom').style.background = 'transparent';
     paintHalo('#8e8e96'); // анимированных фонов больше нет: фон = фото юзера или чёрный
   }
@@ -3188,6 +3444,9 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
   else boot();
   // QA-хук: ручное тестирование разделов модерации автотестами (не влияет на юзеров)
-  window.__miraiQA = { openAdmin, openAdSection, closeAdSection, applyBottomConfig, openTrack, wallSet, applyWall, saveSettingsDebounced,
-    setWallPhoto: async (url) => { await wallSet(url); S.settings.wall = 'photo'; saveSettingsDebounced(); paintWall(url); wallClass('photo'); syncWallTiles(); } };
+  window.__miraiQA = { openAdmin, openAdSection, closeAdSection, applyBottomConfig, openTrack, wallSet, applyWall, saveSettingsDebounced, openMusic,
+    setWallPhoto: async (url) => { await wallSet(url); S.settings.wall = 'photo'; saveSettingsDebounced(); paintWall(url); wallClass('photo'); syncWallTiles(); },
+    setWallDim: (v) => { S.settings.wallDim = v; applyWallDim(v); },
+    setLocalCover: async (tid, dataUrl) => { await coverSet(tid, dataUrl); const t = S.cur || { id: tid }; paintMini(t); if (S.trackOpen) openTrack(t, false); },
+    musicState: () => ({ tab: S.music.tab, q: S.music.q, sort: S.music.sort, saved: (S._musicFav || []).length, dl: (S.offline || []).length, hist: (S._musicHist || []).length }) };
 })();

@@ -594,6 +594,15 @@ export async function onRequest({ request, env, params, waitUntil }) {
       }
       case 'history': if (method === 'GET') return json({ items: await db.listHistory(env, uid, url.searchParams.get('kind') === 'search' ? 'search' : 'play') }); break;
       case 'history/clear': if (method === 'POST') { await db.clearHistory(env, uid); return json({ ok: true }); } break;
+      case 'history/del': {
+        if (method === 'POST') {
+          const body = await request.json().catch(() => ({}));
+          if (!body.id) return ru('Не указан трек');
+          await db.delHistoryOne(env, uid, 'play', String(body.id));
+          return json({ ok: true });
+        }
+        break;
+      }
       case 'settings': {
         if (method === 'GET') return json({ settings: (await db.getSettings(env, uid)) || {} });
         if (method === 'POST' || method === 'PATCH') {

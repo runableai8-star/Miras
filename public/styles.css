@@ -55,8 +55,8 @@ a { color: inherit; }
 }
 #wallpaper { position: fixed; inset: 0; z-index: -1; }
 #wallImg { width: 100%; height: 100%; object-fit: cover; }
-.wallov { position: absolute; inset: 0; background: rgba(3,3,4,.42); }
-.wallov::before { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(3,3,4,.5), transparent 26%, transparent 74%, rgba(3,3,4,.55)); pointer-events: none; }
+.wallov { position: absolute; inset: 0; background: rgba(3,3,4,var(--wall-dim, .42)); }
+.wallov::before { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, #030304 0%, transparent 26%, transparent 74%, #030304 100%); pointer-events: none; opacity: calc(var(--wall-dimk, 1) * .8); }
 /* типы обоев без фото */
 #wallpaper.wall-mono { background: linear-gradient(165deg, #ececee 0%, #a8a8ad 38%, #48484d 74%, #17171a 100%); }
 #wallpaper.wall-mosaic { background-image: conic-gradient(#34343a 25%, #101013 0 50%, #4c4c53 0 75%, #1c1c20 0); background-size: 64px 64px; }
@@ -173,6 +173,36 @@ a { color: inherit; }
 .lastcover .tinfo { min-width: 0; flex: 1; }
 .playmini { width: 40px; height: 40px; border-radius: 50%; background: var(--white); display: grid; place-items: center; flex: none; }
 .bcontinue { padding: 14px 16px; }
+
+/* ── Карточка «Моя музыка» ── */
+.bmusic { display: flex; justify-content: space-between; align-items: center; gap: 14px; min-height: 148px; }
+.musicstack { position: relative; width: 104px; height: 104px; }
+.msq { position: absolute; border-radius: 20px; }
+.msq1 { inset: 18px 0 0 26px; background: linear-gradient(150deg, #232329, #0c0c10); transform: rotate(6deg); }
+.msq2 { inset: 8px 10px 10px 10px; background: linear-gradient(150deg, #2c2c34, #101015); transform: rotate(-3deg); box-shadow: 0 10px 30px rgba(0,0,0,.45), inset 0 0 0 1px rgba(255,255,255,.07); }
+.msq3 { inset: 0 26px 18px 0; background: linear-gradient(150deg, #38383f, #17171c); display: grid; place-items: center; box-shadow: 0 14px 40px rgba(0,0,0,.55), inset 0 0 0 1px rgba(255,255,255,.1); }
+
+/* ── Раздел «Моя музыка» ── */
+.mussearch { padding-top: 6px; }
+.musbarmus { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 18px 4px; }
+.mustabs { display: flex; gap: 6px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.mustabs::-webkit-scrollbar { display: none; }
+.mustab { flex: none; padding: 9px 14px; border-radius: 999px; font-size: 13px; font-weight: 600; color: var(--ink2); background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.07); transition: background .2s, color .2s, transform var(--t-fast) var(--ease-spring); }
+.mustab:active { transform: scale(.94); }
+.mustab.active { background: var(--white); color: var(--black); border-color: transparent; }
+.mussort { flex: none; display: inline-flex; align-items: center; gap: 6px; padding: 9px 12px; border-radius: 999px; font-size: 12.5px; color: var(--ink2); background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.07); }
+.mussort:active { transform: scale(.95); }
+.musnote { padding: 4px 18px 0; font-size: 11.5px; color: var(--ink3); }
+/* контекстное меню «Моей музыки» */
+.musmenu { max-width: 340px; }
+.musmenu .actbtn { width: 100%; }
+.musmenu .aico { font-size: 15px; }
+/* меню «Моя музыка»: крупные тап-зоны без обрезки текста */
+.musmenu .albl { white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.3; }
+.acttitle { margin: 0 0 2px; font-size: 16px; font-weight: 600; }
+.actsub { margin: 0 0 10px; font-size: 12.5px; color: var(--ink2); }
+
+
 .controw { margin: 0 -18px; padding: 0 18px; overflow-x: auto; scrollbar-width: none; }
 .controw::-webkit-scrollbar { display: none; }
 .contlist { display: flex; gap: 10px; width: max-content; padding-bottom: 2px; }
@@ -363,7 +393,10 @@ a { color: inherit; }
 #track { position: fixed; inset: 0; z-index: 60; background: transparent; transform: translateY(5%); opacity: 0; transition: transform var(--t-slow) var(--ease-out), opacity var(--t-med); overflow: hidden; }
 #track.open { transform: none; opacity: 1; }
 .tblurbg { position: absolute; inset: -60px; z-index: 0; }
-.tblurbg img { width: 100%; height: 100%; object-fit: cover; filter: blur(64px) saturate(.9) brightness(.42); transform: scale(1.15); }
+.tblurbg img { width: 100%; height: 100%; object-fit: cover; filter: blur(64px) saturate(.9) brightness(.42); transform: scale(1.15); opacity: .58; }
+/* фото-фон юзера просвечивает и в плеере: blur-слой прозрачнее */
+body[data-wall="photo"] .tblurbg img { opacity: .42; }
+body[data-wall="photo"] .tblurbg::after { background: rgba(4,4,5,.38); }
 .tblurbg::after { content: ''; position: absolute; inset: 0; background: rgba(4,4,5,.55); }
 #track.page2on .snap { position: relative; z-index: 1; height: 100%; display: flex; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; scrollbar-width: none; }
 .snap::-webkit-scrollbar { display: none; }
