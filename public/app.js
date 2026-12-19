@@ -3035,7 +3035,7 @@ function bindAdminBlocks() {
   // затемнение фото-фона (настройка, сохраняется в профиле)
   function applyWallDim(v) {
     const wp = $('wallpaper'); if (!wp) return;
-    const d = Math.min(.8, Math.max(0, (typeof v === 'number' ? v : 42) / 100));
+    const d = Math.min(.8, Math.max(0, (typeof v === 'number' ? v : 16) / 100));
     wp.style.setProperty('--wall-dim', d.toFixed(3));
     wp.style.setProperty('--wall-dimk', Math.min(1.6, d / 0.42).toFixed(3));
   }

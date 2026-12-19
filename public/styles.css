@@ -54,7 +54,7 @@ a { color: inherit; }
 .bgfallback { position: fixed; inset: 0; z-index: -3; background: #050506; }
 #wallpaper { position: fixed; inset: 0; z-index: -1; }
 #wallImg { width: 100%; height: 100%; object-fit: cover; }
-.wallov { position: absolute; inset: 0; background: rgba(3,3,4,var(--wall-dim, .42)); }
+.wallov { position: absolute; inset: 0; background: rgba(3,3,4,var(--wall-dim, .16)); }
 .wallov::before { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, #030304 0%, transparent 26%, transparent 74%, #030304 100%); pointer-events: none; opacity: calc(var(--wall-dimk, 1) * .8); }
 /* типы обоев без фото */
 .wtile.has .wphoto-badge { opacity: 1; }
