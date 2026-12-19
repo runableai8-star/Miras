@@ -1151,7 +1151,8 @@ async function resolveUnified(env, id) {
         if (up && !up.unavailable) return up;
       }
     }
-    return { id, title, artist, dur: dur && dur < 45 ? dur : (dur || 30), cover, genre, plays: 0, full: false, preview30: false, unavailable: true };
+    // официальный 30-с превью доступен (streamRoute) — честно помечаем вместо unavailable
+    return { id, title, artist, dur: dur && dur < 45 ? dur : (dur || 30), cover, genre, plays: 0, full: false, preview30: true, preview: true };
   }
   if (id.startsWith('cu_')) {
     const m = await db.kvGet(env, `cu:${id}`);
