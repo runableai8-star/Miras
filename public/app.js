@@ -1887,6 +1887,7 @@ function bindAdminBlocks() {
       if (rid !== S.reqId) return; // superseded by a newer play request
       if (!d || !d.stream) { if (d && d.unavailable) { tNote('Полная версия этого трека недоступна'); setState('idle'); setPlayLoading(false); } else { tNote('Трек не нашёлся, попробуй другой'); setState('error'); setPlayLoading(false); } return; }
       S.cur = d.track; url = d.stream;
+      if (d.track.preview !== undefined) { $('tArtist').textContent = (d.track.artist || '—') + (d.track.preview ? ' · превью 30 с' : ''); $('tMeta').textContent = [d.track.genre, d.track.dur ? fmt(d.track.dur) : '', d.track.preview ? 'фрагмент 30 с' : 'полный трек'].filter(Boolean).join(' · '); }
     }
     if (rid !== S.reqId) return;
     S.curStreamUrl = url;
