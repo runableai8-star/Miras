@@ -9,7 +9,7 @@ self.addEventListener('activate', (e) => {
     await self.clients.claim();
   })());
 });
-const API_CACHE_OK = /^\/api\/(charts|ui|favorites|pl|history|lyrics)/;
+const API_CACHE_OK = /^\/api\/(charts|ui|favorites|pl|history|lyrics|cards)/;
 const API_NEVER = /^\/api\/(search|track|stream|progress|me|settings|log|guest)/;
 self.addEventListener('fetch', (e) => {
   const req = e.request;

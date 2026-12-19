@@ -171,6 +171,10 @@ export async function onRequest({ request, env, params, waitUntil }) {
       return json({ ok: true });
     }
 
+    if (route === 'cards' && method === 'GET') {
+      const d = (await db.kvGet(env, 'cardassets')) || {};
+      return json({ heroCover: d.heroCover || null, cardBg: d.cardBg || null });
+    }
     if (route === 'ping') return json({ ok: true, t: Date.now() });
     if (route === 'guest-start' && method === 'POST') {
       // веб-версия: выдать/подтвердить гостевую сессию (в Telegram не используется)
@@ -820,6 +824,16 @@ export async function onRequest({ request, env, params, waitUntil }) {
           return json({ ok: true, over });
         }
         break;
+      }
+      case 'admin/cards': {
+        if (method !== 'POST') return ru('Метод не поддерживается', 405);
+        const body = await request.json().catch(() => ({}));
+        const cur = (await db.kvGet(env, 'cardassets')) || {};
+        if ('heroCover' in body) cur.heroCover = body.heroCover || null;
+        if ('cardBg' in body) cur.cardBg = body.cardBg || null;
+        await db.kvSet(env, 'cardassets', cur);
+        try { await db.modLog(env, uid, 'cards', JSON.stringify(body).slice(0, 300)); } catch (e) {}
+        return json({ ok: true, data: { heroCover: cur.heroCover || null, cardBg: cur.cardBg || null } });
       }
       case 'admin/modlog': {
         if (!isMod) return ru('Нет доступа', 403);

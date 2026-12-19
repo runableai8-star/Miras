@@ -9,13 +9,14 @@
 <meta name="theme-color" content="#050506">
 <title>Miras</title>
 <link rel="preload" as="image" href="/brand/knot.jpg" fetchpriority="high">
-<link rel="preload" as="image" href="/brand/knot.jpg" fetchpriority="high">
   <!-- brand -->
 <link rel="icon" href="/icons/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/icons/icon-192.png">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="preconnect" href="https://i1.sndcdn.com" crossorigin><link rel="preconnect" href="https://e-cdns-images.dzcdn.net" crossorigin><link rel="preconnect" href="https://is1-ssl.mzstatic.com" crossorigin>
-<link rel="stylesheet" href="/styles.css?v=79">
+<link rel="preload" href="/fonts/onest-600.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/onest-700.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/styles.css?v=80">
 <script>/* Service Worker отключён: кэшировал устаревший shell. public/sw.js — самоуничтожающийся стейбл. */</script>
 </head>
 <body>
@@ -60,7 +61,7 @@
       </div>
       <div class="bento" id="bento">
         <!-- Моя музыка (переход в библиотеку) -->
-        <div class="bcard glass glass-live" data-go="surprise" id="heroMusic">
+        <div class="bcard glass bmusic" data-go="surprise" id="heroMusic">
           <div class="bheroinfo">
             <p class="blabel">Подборка для тебя</p>
             <h2 class="btitle">Мой поток</h2>
@@ -68,7 +69,7 @@
             <span class="btn-white" tabindex="-1"><svg viewBox="0 0 24 24" width="14" height="14"><path d="M9 6.5v11l9.5-5.5z" fill="#0a0a0c"/></svg>Удиви меня</span>
           </div>
           <div class="bheroart">
-            <div class="art3d"><img src="/brand/knot.jpg" alt="" width="112" height="112" fetchpriority="high"></div>
+            <div class="art3d"><img id="heroCoverImg" src="/brand/knot.jpg" alt="" width="112" height="112" fetchpriority="high"></div>
             <svg class="dotwave" viewBox="0 0 220 34" aria-hidden="true">
               <g fill="rgba(255,255,255,.5)"></g>
               <g id="dotwaveG" fill="rgba(255,255,255,.42)"></g>
@@ -470,6 +471,31 @@
           <div class="list" id="adTrList" style="padding:0"></div>
         </div>
       </div>
+      <div class="adsec" id="secCards" hidden>
+        <div class="pcard glass" style="padding:14px">
+          <p class="blabel">Обложка плашки «Удиви меня»</p>
+          <p class="bs" style="margin:4px 0 10px;color:var(--ink3)">Видна всем. Пусто — стандартный knot.</p>
+          <input class="glass-input" id="adHeroCoverUrl" placeholder="URL картинки (https://…)" style="width:100%;margin-bottom:8px">
+          <div style="display:flex;gap:8px;align-items:center">
+            <button class="btn-ghost" id="adHeroCoverFile" style="flex:1">Загрузить файл</button>
+            <button class="btn-primary" id="adHeroCoverSave" style="flex:1">Сохранить</button>
+            <button class="btn-ghost" id="adHeroCoverDel" style="flex:.8">Удалить</button>
+          </div>
+          <input type="file" id="adHeroCoverF" accept="image/*" hidden>
+          <img id="adHeroCoverPrev" alt="" hidden style="width:84px;height:84px;border-radius:16px;margin-top:10px;object-fit:cover">
+        </div>
+        <div class="pcard glass" style="padding:14px;margin-top:12px">
+          <p class="blabel">Фон плашек «Мой поток» / «Пульс настроения»</p>
+          <p class="bs" style="margin:4px 0 10px;color:var(--ink3)">Картинка-фон под стеклом. Применится у всех.</p>
+          <input class="glass-input" id="adCardBgUrl" placeholder="URL картинки (https://…)" style="width:100%;margin-bottom:8px">
+          <div style="display:flex;gap:8px">
+            <button class="btn-ghost" id="adCardBgFile" style="flex:1">Загрузить файл</button>
+            <button class="btn-primary" id="adCardBgSave" style="flex:1">Сохранить</button>
+            <button class="btn-ghost" id="adCardBgDel" style="flex:.8">Удалить</button>
+          </div>
+          <input type="file" id="adCardBgF" accept="image/*" hidden>
+        </div>
+      </div>
       <div class="adsec" id="secWalls" hidden>
       <h2 class="h2" id="secWalls">Стандартные обои</h2>
       <div class="pcard glass">
@@ -608,15 +634,31 @@
       <div class="pcard glass" style="margin-top:14px;padding:14px">
         <label class="rowlbl" style="margin:0 0 10px">Жидкое стекло</label>
         <div class="glassdemo" id="glassDemo"><span>Предпросмотр</span></div>
-        <label class="rowlbl">Прозрачность <output id="glAo">56%</output></label>
+        <label class="rowlbl">Прозрачность стекла <output id="glAo">13%</output></label>
         <input type="range" class="glsl" id="glA" min="8" max="40" step="1" value="13">
-        <label class="rowlbl">Размытие <output id="glBo">22px</output></label>
-        <input type="range" class="glsl" id="glB" min="6" max="40" step="1" value="22">
-        <label class="rowlbl">Насыщенность <output id="glSo">150%</output></label>
-        <input type="range" class="glsl" id="glS" min="80" max="220" step="5" value="150">
-        <label class="rowlbl">Яркость бликов <output id="glHo">14%</output></label>
-        <input type="range" class="glsl" id="glH" min="0" max="35" step="1" value="14">
-        <p class="bs" style="margin:8px 0 0;color:var(--ink3)">Настройка применяется ко всем стеклянным панелям и сохраняется для твоего профиля.</p>
+        <label class="rowlbl">Интенсивность эффекта (Anubis) <output id="glFxo">34</output></label>
+        <input type="range" class="glsl" id="glFx" min="10" max="110" step="2" value="34">
+        <label class="rowlbl">Эффект по внутренним краям <output id="glEdo">40%</output></label>
+        <input type="range" class="glsl" id="glEdge" min="10" max="90" step="2" value="40">
+        <p class="bs" style="margin:8px 0 0;color:var(--ink3)">Эффект жидкого стекла из Anubis Shop на всех плашках. Сохраняется для твоего профиля.</p>
+      </div>
+      <div class="pcard glass" style="margin-top:14px;padding:14px">
+        <label class="rowlbl" style="margin:0 0 10px">Производительность</label>
+        <div class="chips" id="darkCardsChips">
+          <button class="chip" data-dc="0">Стекло Anubis</button>
+          <button class="chip" data-dc="1">Тёмные плашки</button>
+        </div>
+        <p class="bs" style="margin:8px 0 0;color:var(--ink3)">Тёмные плашки заменяют стекло на обычные тёмные карточки — помогает на слабых устройствах.</p>
+      </div>
+      <div class="pcard glass" style="margin-top:14px;padding:14px" id="proGlassCard">
+        <label class="rowlbl" style="margin:0 0 4px">PRO <span class="probadge">PRO</span></label>
+        <p class="bs" style="margin:0 0 10px;color:var(--ink3)">Фон стеклянных плашек — из своего фото, и своя обложка на плашке «Удиви меня».</p>
+        <div style="display:flex;gap:8px">
+          <button class="btn-ghost" id="proWallBtn" style="flex:1">Фон плашек из фото</button>
+          <button class="btn-ghost" id="proCoverBtn" style="flex:1">Обложка «Мой поток»</button>
+          <button class="btn-ghost" id="proCoverDel" style="flex:.7">Убрать</button>
+        </div>
+        <p class="bs" id="proLockHint" style="margin:8px 0 0;color:var(--ink3);display:none">Доступно с PRO.</p>
       </div>
       <div style="display:flex;gap:8px;margin-top:12px">
         <button class="btn-ghost" id="glCancel" style="flex:1">Отмена</button>
@@ -643,21 +685,21 @@
     </div>
   </div>
 
-  <nav class="island" id="island">
-    <button class="tabbtn ibtn-round glass-real active" data-tab="home" aria-label="Главная">
-      <svg viewBox="0 0 24 24"><path d="M4 11.2 12 4l8 7.2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M6.5 10.5V19a1 1 0 0 0 1 1H10v-5h4v5h2.5a1 1 0 0 0 1-1v-8.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
-    </button>
-    <button class="mini glass-real glass-live" id="islandMini" aria-label="Мини-плеер">
-      <span class="miniava"><img id="miniImg" alt="" hidden></span>
-      <span class="minitext"><b id="miniTitle">Miras</b><i id="miniArtist">музыка, которая рядом</i></span>
-      <span class="miniplay" id="miniPlay">
-        <svg class="pic pic-play" viewBox="0 0 24 24"><path d="M9 6.2v11.6c0 .9 1 1.5 1.8 1L20.4 13a1.2 1.2 0 0 0 0-2L10.8 5.2c-.8-.5-1.8.1-1.8 1z" fill="#0a0a0c"/></svg>
-        <svg class="pic pic-pause" viewBox="0 0 24 24"><rect class="pb1" x="7.4" y="5.6" width="3.6" height="12.8" rx="1.6" fill="#0a0a0c"/><rect class="pb2" x="13" y="5.6" width="3.6" height="12.8" rx="1.6" fill="#0a0a0c"/></svg>
-      </span>
-    </button>
-    <button class="tabbtn ibtn-round glass-real" data-tab="profile" aria-label="Профиль">
-      <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.6" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M5 20c.8-3.6 3.6-5.6 7-5.6s6.2 2 7 5.6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
-    </button>
+  <nav class="island" id="island" data-bar="v2">
+    <svg class="ibar-shape" id="ibarShape" aria-hidden="true"></svg>
+    <button class="tabbtn idisc" data-tab="home" aria-label="Главная"><span class="idisc-btn"><svg viewBox="0 0 24 24"><path d="M4 11.2 12 4l8 7.2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M6.5 10.5V19a1 1 0 0 0 1 1H10v-5h4v5h2.5a1 1 0 0 0 1-1v-8.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button>
+    <div class="ipill" id="islandMini" aria-label="Мини-плеер">
+      <div class="iplate">
+        <span class="icov"><img id="miniImg" alt="" hidden></span>
+        <span class="iminitext"><b id="miniTitle">Miras</b><i id="miniArtist">музыка, которая рядом</i></span>
+        <button class="iplay" id="miniPlay" aria-label="Пауза">
+          <svg class="pic pic-play" viewBox="0 0 24 24"><path d="M9 6.2v11.6c0 .9 1 1.5 1.8 1L20.4 13a1.2 1.2 0 0 0 0-2L10.8 5.2c-.8-.5-1.8.1-1.8 1z" fill="#0a0a0c"/></svg>
+          <svg class="pic pic-pause" viewBox="0 0 24 24"><rect class="pb1" x="8.2" y="6" width="3" height="12" rx="1.4" fill="#151517"/><rect class="pb2" x="12.8" y="6" width="3" height="12" rx="1.4" fill="#151517"/></svg>
+        </button>
+      </div>
+    </div>
+    <button class="tabbtn idisc" data-tab="profile" aria-label="Профиль"><span class="idisc-btn"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.6" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M5 20c.8-3.6 3.6-5.6 7-5.6s6.2 2 7 5.6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></span></button>
+    <button class="ixbadge" id="islandX" aria-label="Закрыть плеер"><svg viewBox="0 0 24 24"><path d="m8 8 8 8m0-8-8 8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
   </nav>
 
   <div id="toast" class="toast glass" hidden></div>
@@ -681,6 +723,20 @@
 </script>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <script src="/liquid-glass.js?v=1"></script>
-<script src="/app.js?v=79"></script>
+  <div id="cropModal" class="sheet-backdrop" hidden>
+    <div class="sheet glass">
+      <h3 class="sheet-title">Область фото</h3>
+      <div class="cropstage" id="cropStage"><canvas id="cropCanvas" width="640" height="360"></canvas></div>
+      <label class="rowlbl">Масштаб <output id="cropZO">1.0×</output></label>
+      <input type="range" class="glsl" id="cropZoom" min="1" max="3" step="0.02" value="1">
+      <p class="bs" style="margin:6px 0 10px;color:var(--ink3)">Тяни фото пальцем — выбери область, которая станет плашкой.</p>
+      <div style="display:flex;gap:8px">
+        <button class="btn-ghost" id="cropCancel" style="flex:1">Отмена</button>
+        <button class="btn-primary" id="cropApply" style="flex:1.2">Применить</button>
+      </div>
+    </div>
+  </div>
+<script src="/bar.js?v=1"></script>
+<script src="/app.js?v=80"></script>
 </body>
 </html>

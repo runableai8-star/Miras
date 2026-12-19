@@ -2,6 +2,9 @@
    Miras v3.0 — дизайн-система по утверждённым макетам
    Чёрно-белая система, жидкое стекло, нижний островок
    ═══════════════════════════════════════════════════════════ */
+@font-face { font-family: 'Onest'; src: url('/fonts/onest-400.woff2') format('woff2'); font-weight: 400; font-display: swap; }
+@font-face { font-family: 'Onest'; src: url('/fonts/onest-600.woff2') format('woff2'); font-weight: 600; font-display: swap; }
+@font-face { font-family: 'Onest'; src: url('/fonts/onest-700.woff2') format('woff2'); font-weight: 700; font-display: swap; }
 :root {
   --bg: #050506;
   --bg2: #0b0b0e;
@@ -787,12 +790,6 @@ body[data-tier="medium"] .glass-live, body[data-tier="medium"] .glass-live.glass
   -webkit-backdrop-filter: blur(var(--glass-b)) saturate(var(--glass-s)) !important;
   backdrop-filter: blur(var(--glass-b)) saturate(var(--glass-s)) !important;
 }
-body[data-tier="medium"] * { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
-body[data-tier="medium"] .glass, body[data-tier="medium"] .glass-real { background: rgba(24,24,28,.87); }
-body[data-tier="medium"] .glass-live, body[data-tier="medium"] .glass-live.glass, body[data-tier="medium"] .glass-live.glass-real {
-  -webkit-backdrop-filter: blur(var(--glass-b)) saturate(var(--glass-s)) !important;
-  backdrop-filter: blur(var(--glass-b)) saturate(var(--glass-s)) !important;
-}
 body[data-tier="low"] .bloom, body[data-tier="low"] .dotwave circle, body[data-tier="low"] .moodsphere .eye { animation: none !important; }
 body[data-tier="low"] * { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
 body[data-tier="low"] .glass, body[data-tier="low"] .glass-real { background: rgba(22,22,26,.88); }
@@ -1173,3 +1170,77 @@ label.rowlbl output { color: var(--ink2); font-variant-numeric: tabular-nums; }
 /* perf v79: длинные списки рендерятся лениво, вне экрана пропускаются */
 #recentList, #resultsList, #libGrid, .chrows { content-visibility: auto; contain-intrinsic-size: auto 720px; }
 #scrMusic .musicstack { content-visibility: auto; contain-intrinsic-size: auto 900px; }
+
+/* v80: приложение всегда мобильной ширины (TG webview 705px и десктоп) */
+@media (min-width: 480px) {
+  #app { max-width: 430px; margin: 0 auto; }
+  .topbar { max-width: 430px; margin: 0 auto; }
+  .screen > .view, .view { max-width: 430px; margin: 0 auto; }
+}
+
+/* v80: тёмные стандартные плашки (замена стекла, эконом-режим) */
+body.darkcards * { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+body.darkcards .glass, body.darkcards .glass-real { background: #26262b !important; }
+body.darkcards .glass::after, body.darkcards .glass-real::after { display: none; }
+
+/* v80: PRO — фото-фон внутри стеклянных плашек */
+.glass { position: relative; }
+.gcardwall { background-size: cover; background-position: center; background-repeat: no-repeat; }
+
+/* v80: профиль — композиция как в Telegram */
+#screenProfile .phero { padding-top: calc(var(--sat) + var(--csat) + 26px); display: flex; flex-direction: column; align-items: center; }
+#screenProfile .pavawrap { margin: 10px 0 0; }
+#screenProfile .pavatar-lg { width: 108px !important; height: 108px !important; border-radius: 50% !important; box-shadow: 0 18px 44px rgba(0,0,0,.5), inset 0 0 0 1px rgba(255,255,255,.14); }
+#screenProfile .pavatar-lg img { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; }
+#screenProfile .pnick-lg { font-size: 22px !important; font-weight: 700 !important; margin: 14px 0 2px !important; }
+#screenProfile .phandle { font-size: 13.5px !important; color: var(--ink3) !important; margin: 0 0 14px !important; }
+#screenProfile .pactions { gap: 14px; }
+#screenProfile .pactico { width: 50px; height: 50px; border-radius: 18px; }
+
+/* v80: crop-модалка */
+.cropstage { border-radius: 16px; overflow: hidden; background: #101014; border: 1px solid var(--gbrd); margin-bottom: 10px; touch-action: none; }
+.cropstage canvas { display: block; width: 100%; height: auto; cursor: grab; }
+.probadge { font-size: 10px; font-weight: 700; letter-spacing: .08em; background: linear-gradient(135deg,#f5d982,#c9a13b); color: #14140a; border-radius: 6px; padding: 2px 6px; vertical-align: 1px; }
+
+/* v80: нижняя панель — одна силуэтная капля */
+.island { width: min(430px, 100vw); height: 92px; bottom: max(22px, calc(env(safe-area-inset-bottom, 0px) + 6px)) !important; }
+.island[data-bar="v2"] { pointer-events: none; }
+.island[data-bar="v2"] > * { pointer-events: auto; }
+.ibar-in { position: absolute; left: 50%; bottom: 0; width: 390px; height: 92px; margin-left: -195px; transform-origin: bottom center; pointer-events: none; }
+.ibar-in > * { pointer-events: auto; }
+.ibar-shape { position: absolute; left: 0; bottom: 0; width: 390px; height: 92px; overflow: visible; pointer-events: none; filter: drop-shadow(0 10px 30px rgba(0,0,0,.55)); }
+.ibar-blur { position: absolute; left: 0; bottom: 0; width: 390px; height: 92px; pointer-events: none; }
+.ibar-blur-in { position: absolute; inset: 0; backdrop-filter: blur(24px) saturate(1.4); -webkit-backdrop-filter: blur(24px) saturate(1.4); }
+body.darkcards .ibar-blur-in, body[data-tier="low"] .ibar-blur-in { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
+body.darkcards .ibar-shape { fill-opacity: 1; }
+.idisc { position: absolute; bottom: 5px; width: 53px; height: 53px; background: none; border: none; padding: 0; border-radius: 50%; -webkit-tap-highlight-color: transparent; }
+.idisc-btn { position: absolute; inset: 2.8px; border-radius: 50%; display: grid; place-items: center; color: var(--ink); background: linear-gradient(180deg,#72727b,#5f5f66 38%,#45464d 72%,#383940); box-shadow: inset 0 0 0 .9px rgba(16,16,20,.42), inset 0 1.8px 1px -.6px rgba(216,216,224,.42), inset 0 -1px 1px -.6px rgba(200,200,210,.2); transition: transform .18s var(--ease-spring); }
+.idisc-btn svg { width: 21px; height: 21px; opacity: .92; }
+.idisc.active .idisc-btn { color: #fff; box-shadow: inset 0 1px 0 rgba(255,255,255,.28), inset 0 -1px 0 rgba(255,255,255,.07); }
+.idisc.active .idisc-btn svg { opacity: 1; }
+.idisc:not(.active) .idisc-btn svg { opacity: .55; }
+.idisc:active .idisc-btn { transform: scale(.93); }
+.ipill { position: absolute; bottom: 4px; height: 52px; background: none; border: none; padding: 0; opacity: 0; pointer-events: none; transition: opacity .2s; }
+.ipill.on { opacity: 1; pointer-events: auto; }
+.iplate { position: absolute; inset: 11.2px 5px 5px 5.6px; border-radius: 17.5px; background: linear-gradient(180deg,#3d3d44,#393940 50%,#34353a); box-shadow: inset 0 1px 0 rgba(255,255,255,.14), inset 0 -1px 0 rgba(255,255,255,.04); display: flex; align-items: center; padding: 0 6px 0 9.5px; gap: 9px; overflow: hidden; }
+.icov { width: 27px; height: 27px; border-radius: 50%; flex: none; background: #101013; overflow: hidden; display: grid; place-items: center; margin-left: 2px; }
+.icov img { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; }
+.iminitext { min-width: 0; flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 4px; padding-top: 1px; }
+.iminitext b { font-size: 8.5px; font-weight: 600; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; letter-spacing: .01em; }
+.iminitext i { font-style: normal; font-size: 8px; color: #8b8c92; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.iplay { width: 23px; height: 23px; border-radius: 50%; flex: none; background: #f2f2f2; border: none; display: grid; place-items: center; position: relative; cursor: pointer; }
+.iplay svg.pic { position: absolute; inset: 3px; width: 17px; height: 17px; transition: opacity .15s, transform .15s; }
+.iplay .pic-play { opacity: 0; transform: scale(.6); }
+.iplay .pic-pause { opacity: 1; transform: scale(1); }
+.iplay.paused .pic-play { opacity: 1; transform: scale(1); }
+.iplay.paused .pic-pause { opacity: 0; transform: scale(.6); }
+.ixbadge { position: absolute; width: 20px; height: 20px; border-radius: 50%; background: rgba(34,34,40,.62); border: 1px solid rgba(255,255,255,.2); color: #c9c9cf; display: grid; place-items: center; opacity: 0; pointer-events: none; transform: scale(.6); transition: opacity .2s, transform .25s var(--ease-spring); cursor: pointer; }
+.ixbadge.on { opacity: 1; pointer-events: auto; transform: scale(1); }
+.ixbadge svg { width: 8px; height: 8px; }
+.island.hidden { transform: translateX(-50%) translateY(140%) !important; }
+@media (prefers-reduced-motion: reduce) { .ipill, .ixbadge, .idisc-btn { transition-duration: .01ms !important; } }
+
+/* v80: остров v2 (bar.js) — силуэт рисует SVG, контейнер прозрачен */
+.island[data-bar="v2"] { gap: 0; padding: 0; border-radius: 0; background: none; border: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+.island[data-bar="v2"]::before, .island[data-bar="v2"]::after { content: none !important; }
+.island[data-bar="v2"] .ibtn-round::after { content: none !important; }

@@ -457,6 +457,7 @@
     ['overview', 'Обзор', 'Статистика, рассылка, модераторы', '<svg viewBox="0 0 24 24" width="20" height="20"><path d="M4 13h6V4H4v9zm0 7h6v-4H4v4zm10 0h6V11h-6v9zm0-16v4h6V4h-6z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>'],
     ['charts', 'Чарты', 'Порядок, добавление, публикация', '<svg viewBox="0 0 24 24" width="20" height="20"><path d="M5 20V10m7 10V4m7 16v-7" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round"/></svg>'],
     ['tracks', 'Треки', 'Поиск, правки метаданных', '<svg viewBox="0 0 24 24" width="20" height="20"><path d="M9 18V6l10-2v12M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zm10-2a3 3 0 1 1-6 0 3 3 0 0 1 6 0z" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>'],
+    ['cards', 'Плашки', 'Обложка «Удиви меня», фоны плашек', '<svg viewBox="0 0 24 24" width="20" height="20"><rect x="4" y="4" width="16" height="16" rx="4" fill="none" stroke="currentColor" stroke-width="1.7"/><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>'],
     ['walls', 'Обои', 'Стандартные фоны, по умолчанию', '<svg viewBox="0 0 24 24" width="20" height="20"><rect x="3.5" y="4.5" width="17" height="15" rx="3" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="m6 16 4.5-5 3.5 4 2-2.3L19 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>'],
     ['blocks', 'Главная страница', 'Блоки, названия, порядок', '<svg viewBox="0 0 24 24" width="20" height="20"><path d="M4 6h16M4 12h10M4 18h13" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round"/></svg>'],
     ['bottom', 'Нижняя панель', 'Кнопки внизу приложения', '<svg viewBox="0 0 24 24" width="20" height="20"><rect x="3" y="15" width="18" height="6" rx="3" fill="none" stroke="currentColor" stroke-width="1.7"/><circle cx="8" cy="18" r="1.4" fill="currentColor"/><circle cx="12" cy="18" r="1.4" fill="currentColor"/><circle cx="16" cy="18" r="1.4" fill="currentColor"/></svg>'],
@@ -476,7 +477,7 @@
     adSecOpen = key;
     $('adNav').hidden = true;
     $('adPending').hidden = true;
-    document.querySelectorAll('#adminScroll .adsec').forEach(el => el.hidden = el.id !== 'sec' + key[0].toUpperCase() + key.slice(1));
+    document.querySelectorAll('#adminScroll .adsec').forEach(el => el.hidden = el.id !== 'sec' + key[0].toUpperCase() + key.slice(1)); if (key === 'cards') bindAdminCards();
     const sub = document.querySelector('#scrAdmin .subtitle');
     if (sub) sub.textContent = meta[1];
     const loaders = {
@@ -672,7 +673,7 @@
     openSub('scrAdmin');
     renderAdNav();
     closeAdSection();
-    if (!adBound) { adBound = true; bindAdminCharts(); bindAdminWalls(); bindAdminBlocks(); bindAdminTracks(); bindAdminBottom(); }
+    if (!adBound) { adBound = true; bindAdminCharts(); bindAdminWalls(); bindAdminBlocks(); bindAdminTracks(); bindAdminBottom(); bindAdminCards(); }
     loadAdOverview().catch(() => {});
   }
   // ── админ: блоки интерфейса ──
@@ -716,7 +717,24 @@
       if (pub) pub.textContent = d.published ? 'Опубликовать' : 'Опубликовать (есть черновик)';
     } catch (e) { toast(e.message || 'Блоки: нет доступа'); }
   }
-  function bindAdminBlocks() {
+  
+/* ── v80: модерация плашек (обложка героя, фоны плашек) ── */
+function bindAdminCards() {
+  const url = document.getElementById('adHeroCoverUrl');
+  if (!url || url.dataset.bound) return;
+  url.dataset.bound = '1';
+  const load = async () => { try { const d = await api('/admin/cards'); if (d && d.ok) { url.value = d.heroCover || ''; const bg = document.getElementById('adCardBgUrl'); if (bg) bg.value = d.cardBg || ''; const pv = document.getElementById('adHeroCoverPrev'); if (pv && d.heroCover) { pv.src = d.heroCover; pv.hidden = false; } } } catch {} };
+  const save = (patch, msg) => api('/admin/cards', { method: 'POST', body: patch }).then((d) => { if (d?.ok) { toast(msg); haptic('success'); window.__mirasCards = { ...window.__mirasCards, ...d.data }; window.__applyHeroCover && window.__applyHeroCover(); window.__applyCardBg && window.__applyCardBg(); } else toast(d?.error?.msg || 'Ошибка'); }).catch(() => toast('Сеть недоступна'));
+  document.getElementById('adHeroCoverSave').onclick = () => save({ heroCover: url.value.trim() || null }, 'Обложка сохранена');
+  document.getElementById('adHeroCoverDel').onclick = () => { url.value = ''; save({ heroCover: null }, 'Обложка удалена'); const pv = document.getElementById('adHeroCoverPrev'); if (pv) pv.hidden = true; };
+  document.getElementById('adHeroCoverFile').onclick = () => { const i = document.getElementById('adHeroCoverF'); i.onchange = async () => { const f = i.files?.[0]; if (!f) return; const bmp = await createImageBitmap(f); const k = Math.min(1, 640 / Math.max(bmp.width, bmp.height)); const c = document.createElement('canvas'); c.width = bmp.width * k | 0; c.height = bmp.height * k | 0; c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height); const durl = c.toDataURL('image/jpeg', .8); url.value = 'data:'; save({ heroCover: durl }, 'Обложка сохранена'); const pv = document.getElementById('adHeroCoverPrev'); pv.src = durl; pv.hidden = false; }; i.click(); };
+  const bgUrl = document.getElementById('adCardBgUrl');
+  document.getElementById('adCardBgSave').onclick = () => save({ cardBg: bgUrl.value.trim() || null }, 'Фон плашек сохранён');
+  document.getElementById('adCardBgDel').onclick = () => { bgUrl.value = ''; save({ cardBg: null }, 'Фон плашек удалён'); };
+  document.getElementById('adCardBgFile').onclick = () => { const i = document.getElementById('adCardBgF'); i.onchange = async () => { const f = i.files?.[0]; if (!f) return; const bmp = await createImageBitmap(f); const k = Math.min(1, 960 / Math.max(bmp.width, bmp.height)); const c = document.createElement('canvas'); c.width = bmp.width * k | 0; c.height = bmp.height * k | 0; c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height); save({ cardBg: c.toDataURL('image/jpeg', .8) }, 'Фон плашек сохранён'); }; i.click(); };
+  load();
+}
+function bindAdminBlocks() {
     const w = $('adBlocksList'); if (!w || w.dataset.bound) return;
     w.dataset.bound = '1';
     w.addEventListener('click', (e) => {
@@ -2085,6 +2103,10 @@
   // ── нижний островок: вкладки уже в .tabbtn; мини-плеер ──
   function paintMini(t) {
     if (!t) return;
+    try { window.MirasBar && window.MirasBar.player(); } catch {}
+    const _mt = document.getElementById('miniTitle'), _ma = document.getElementById('miniArtist');
+    if (_mt) { _mt.style.transition = 'none'; _mt.style.opacity = '0'; _mt.style.transform = 'translateY(3px)'; void _mt.offsetWidth; _mt.style.transition = 'opacity .22s, transform .22s'; _mt.style.opacity = '1'; _mt.style.transform = 'none'; }
+    if (_ma) { _ma.style.transition = 'none'; _ma.style.opacity = '0'; _ma.style.transform = 'translateY(3px)'; void _ma.offsetWidth; _ma.style.transition = 'opacity .22s, transform .22s'; _ma.style.opacity = '1'; _ma.style.transform = 'none'; }
     $('miniTitle').textContent = t.title || 'Miras';
     $('miniArtist').textContent = t.artist || '';
     const mi = $('miniImg');
@@ -3044,7 +3066,7 @@
       b.onclick = async () => {
         haptic('medium');
         try { await wallPutKey(w0.id, w0.src); } catch {}
-        S.settings.wall = 'st:' + w0.id; saveSettingsDebounced(); syncWallTiles();
+        S.settings.wall = 'st:' + w0.id; saveSettingsDebounced(); syncWallTiles(); window.dispatchEvent(new CustomEvent('mirai-me'));
         paintWall(w0.src); wallClass(null);
         closeWallSheet(); toast('Обои обновлены');
       };
@@ -3099,7 +3121,7 @@
     const seq = ordered.map(it => it.id).concat(rest);
     seq.forEach(id => uiBlockEls(id).forEach(e => bento.appendChild(e)));
   }
-  const GLASS_DEF = { a: 13, b: 22, s: 150, h: 14 };
+  const GLASS_DEF = { a: 13, fx: 34, edge: 40, b: 22, s: 150, h: 14 };
   let _glassSnap = null;
   function applyGlass(g) {
     const q = { ...GLASS_DEF, ...(g || {}) };
@@ -3108,14 +3130,19 @@
     rs.setProperty('--glass-b', Math.max(6, Math.min(40, +q.b || 22)) + 'px');
     rs.setProperty('--glass-s', (Math.max(80, Math.min(220, +q.s || 150)) / 100).toFixed(2));
     rs.setProperty('--glass-h', (Math.max(0, Math.min(35, +q.h || 14)) / 100).toFixed(3));
+    rs.setProperty('--lg-fx', String(Math.max(10, Math.min(110, +q.fx || 34))));
+    rs.setProperty('--lg-edge', String(Math.max(10, Math.min(90, +q.edge || 40))));
+    document.body.classList.toggle('darkcards', !!S.settings.darkCards);
+    scheduleGlassSweep();
   }
   function syncGlassUI() {
     const q = { ...GLASS_DEF, ...(S.settings.glass || {}) };
-    if (!$('glA').id) return;
+    if (!$('glA')?.id) return;
     $('glA').value = q.a; $('glAo').value = q.a + '%';
-    $('glB').value = q.b; $('glBo').value = q.b + 'px';
-    $('glS').value = q.s; $('glSo').value = q.s + '%';
-    $('glH').value = q.h; $('glHo').value = q.h + '%';
+    const fx = $('glFx');
+    if (fx?.id) { fx.value = q.fx; $('glFxo').value = q.fx; $('glEdge').value = q.edge; $('glEdo').value = q.edge + '%'; }
+    const dc = $('darkCardsChips');
+    if (dc) dc.querySelectorAll('.chip').forEach((c) => c.classList.toggle('active', !!S.settings.darkCards === (c.dataset.dc === '1')));
   }
   // ── затемнение фото-фона: живой слайдер, сохранение в профиль ──
   function syncWallDimUI() {
@@ -3137,8 +3164,22 @@
   soft('qualityBtn')?.addEventListener('click', () => { const w = soft('qChipsWrap'); if (w) w.hidden = !w.hidden; haptic('light'); });
   $('wallClose').onclick = closeWallSheet;
   // ── жидкое стекло: живой предпросмотр, «Отмена» возвращает состояние до открытия ──
-  const GLASS_OUT = () => ({ a: +$('glA').value, b: +$('glB').value, s: +$('glS').value, h: +$('glH').value });
-  ['glA', 'glB', 'glS', 'glH'].forEach(id => { $(id).oninput = () => { const g = GLASS_OUT(); $('glAo').value = g.a + '%'; $('glBo').value = g.b + 'px'; $('glSo').value = g.s + '%'; $('glHo').value = g.h + '%'; applyGlass(g); }; });
+  const GLASS_OUT = () => ({ a: +$('glA').value, fx: +$('glFx').value, edge: +$('glEdge').value, b: 22, s: 150, h: 14 });
+  let glassSweepT = 0;
+  window.scheduleGlassSweep = () => { clearTimeout(glassSweepT); glassSweepT = setTimeout(() => { try { window.__lgSweep && window.__lgSweep(); } catch {} }, 260); };
+  if (!$('glA').dataset.bound) {
+    $('glA').dataset.bound = '1';
+    $('glA').oninput = () => { const g = GLASS_OUT(); $('glAo').value = g.a + '%'; applyGlass(g); };
+    $('glFx').oninput = () => { const g = GLASS_OUT(); $('glFxo').value = g.fx; applyGlass(g); };
+    $('glEdge').oninput = () => { const g = GLASS_OUT(); $('glEdo').value = g.edge + '%'; applyGlass(g); };
+  }
+  document.querySelectorAll('#darkCardsChips .chip').forEach((c) => c.onclick = () => {
+    S.settings.darkCards = c.dataset.dc === '1';
+    document.querySelectorAll('#darkCardsChips .chip').forEach((x) => x.classList.toggle('active', x === c));
+    document.body.classList.toggle('darkcards', !!S.settings.darkCards);
+    saveSettingsDebounced(); haptic('light');
+    toast(S.settings.darkCards ? 'Тёмные плашки включены' : 'Стекло Anubis включено');
+  });
   $('glApply').onclick = () => { S.settings.glass = GLASS_OUT(); saveSettingsDebounced(); closeWallSheet(); toast('Оформление сохранено'); haptic('success'); };
   $('glCancel').onclick = () => { applyGlass(_glassSnap); closeWallSheet(); haptic('light'); };
   $('glReset').onclick = () => { applyGlass(GLASS_DEF); syncGlassUI(); haptic('medium'); toast('Сброшено к оформлению по умолчанию'); };
@@ -3512,7 +3553,7 @@
 
   let saveT = null;
   function saveSettingsDebounced() { clearTimeout(saveT); saveT = setTimeout(() => api('/settings', { method: 'POST', body: S.settings }).catch(() => {}), 500); }
-  function applySettings() {
+  function applySettings() { try { window.dispatchEvent(new CustomEvent("mirai-me")); } catch {} } function applySettings() {
     applyLyrStyle(); applyVolume(); applySpeed(); applyTheme(); applyWall(); applyGlass(S.settings.glass); applyWallDim(S.settings.wallDim);
     $('tBloom').style.background = 'transparent';
     paintHalo('#8e8e96'); // анимированных фонов больше нет: фон = фото юзера или чёрный
@@ -3561,31 +3602,155 @@
     setWallDim: (v) => { S.settings.wallDim = v; applyWallDim(v); },
     setLocalCover: async (tid, dataUrl) => { await coverSet(tid, dataUrl); const t = S.cur || { id: tid }; paintMini(t); if (S.trackOpen) openTrack(t, false); },
     musicState: () => ({ tab: S.music.tab, q: S.music.q, sort: S.music.sort, saved: (S._musicFav || []).length, dl: (S.offline || []).length, hist: (S._musicHist || []).length }) };
-})();
 
-/* ── Liquid glass (Anubis): только ключевые поверхности, только tier high ── */
+/* ── Liquid glass (Anubis) на всех стеклянных плашках; опции из «Изменить фон» ── */
 (function buildLiquidGlassAll(){
-  const OPTS = { scale: -34, chroma: 1, border: .13, mapBlur: 16, blur: 1, saturate: 1.45, fallbackBlur: 12 };
-  const MAX_LIVE = 3;
   let inst = [];
   const run = () => {
     inst.forEach((x) => { try { x.destroy(); } catch {} });
     inst = [];
     if (!window.liquidGlass) return;
-    if (document.body.dataset.tier !== 'high') return;
-    const targets = [...document.querySelectorAll('.glass-live, .topbar .glass, #islandMini')].slice(0, MAX_LIVE);
-    targets.forEach((el) => {
+    if (document.body.dataset.tier === 'low') return;
+    const q = { ...{ a: 13, fx: 34, edge: 40 }, ...(S.settings.glass || {}) };
+    const OPTS = { scale: -(+q.fx || 34), chroma: 1, border: Math.max(.04, Math.min(.16, (+q.edge || 40) / 400)), mapBlur: Math.max(6, Math.min(24, (+q.edge || 40) / 2.6)), blur: 1, saturate: 1.45, fallbackBlur: 12 };
+    document.querySelectorAll('.glass, .glass-real').forEach((el) => {
       if (el.dataset.lgApplied) return;
-      if (el.getClientRects().length === 0) return;
+      if (el.closest('[hidden]') || el.closest('.sheet-backdrop')) return;
+      const r = el.getBoundingClientRect();
+      if (!r.width || !r.height) return;
+      if (r.width * r.height > 640 * 640) return;
       try { el.dataset.lgApplied = '1'; inst.push(window.liquidGlass(el, OPTS)); } catch (e) {}
     });
+    window.__lgApplied = inst.length;
   };
-  let pending = false;
-  const schedule = () => { if (!pending) { pending = true; setTimeout(() => { pending = false; run(); }, 150); } };
-  schedule();
-  window.addEventListener('mirai-tier', schedule);
+  window.__lgSweep = run;
+  let moT = 0;
+  const mo = new MutationObserver(() => { clearTimeout(moT); moT = setTimeout(() => { try { run(); } catch {} }, 200); });
+  mo.observe(document.body, { childList: true, subtree: true });
+  setTimeout(run, 350);
+  window.addEventListener('mirai-tier', () => setTimeout(run, 120));
 })();
 
+
+/* ── v80: PRO-фото на плашках + обложка «Мой поток» + серверные cards ── */
+(function cardsAndPro(){
+  const server = { heroCover: null, cardBg: null };
+  window.__mirasCards = server;
+  function applyCardBg() {
+    const url = S.settings.cardWall || server.cardBg || '';
+    document.querySelectorAll('.bcard.glass, .statcard.glass, .pcard.glass').forEach((el) => {
+      if (!url || S.settings.darkCards) { el.style.backgroundImage = ''; el.classList.remove('gcardwall'); return; }
+      el.style.backgroundImage = `linear-gradient(rgba(10,10,14,.45), rgba(10,10,14,.45)), url("${url}")`;
+      el.classList.add('gcardwall');
+    });
+  }
+  function applyHeroCover() {
+    const img = document.getElementById('heroCoverImg');
+    if (!img) return;
+    const mine = S.settings.heroCover;
+    if (mine === 'none') { img.hidden = true; return; }
+    if (mine) { img.hidden = false; img.src = mine; return; }
+    if (server.heroCover) { img.hidden = false; img.src = server.heroCover; return; }
+    img.hidden = false; img.src = '/brand/knot.jpg';
+  }
+  window.__applyCardBg = applyCardBg;
+  window.__applyHeroCover = applyHeroCover;
+  fetch('/api/cards?r=' + Date.now(), { cache: 'no-store' }).then((r) => r.ok ? r.json() : null).then((d) => {
+    if (!d) return;
+    server.heroCover = d.heroCover || null;
+    server.cardBg = d.cardBg || null;
+    applyHeroCover(); applyCardBg();
+  }).catch(() => {});
+  // crop-модалка
+  let cropSrc = null, cropOnDone = null, cropX = 0, cropY = 0, cropZ = 1;
+  const stage = document.getElementById('cropStage'), cv = document.getElementById('cropCanvas');
+  function drawCrop() {
+    if (!cropSrc || !cv) return;
+    const ctx = cv.getContext('2d');
+    const W = cv.width, H = cv.height;
+    const iw = cropSrc.width, ih = cropSrc.height;
+    const base = Math.max(W / iw, H / ih) * cropZ;
+    const w = iw * base, h = ih * base;
+    cropX = Math.max(W - w, Math.min(0, cropX)); cropY = Math.max(H - h, Math.min(0, cropY));
+    ctx.fillStyle = '#101014'; ctx.fillRect(0, 0, W, H);
+    ctx.drawImage(cropSrc, cropX, cropY, w, h);
+  }
+  function openCrop(fileOrUrl, aspect, onDone) {
+    const done = (img) => {
+      cropSrc = img; cropX = 0; cropY = 0; cropZ = 1;
+      cv.width = aspect >= 1 ? 640 : 360; cv.height = aspect >= 1 ? 360 : 640;
+      cv.width = 640; cv.height = Math.round(640 / aspect);
+      cropX = (cv.width - img.width) / 2; cropY = (cv.height - img.height) / 2;
+      cropOnDone = onDone;
+      document.getElementById('cropZoom').value = 1;
+      document.getElementById('cropZO').value = '1.0×';
+      const m = document.getElementById('cropModal');
+      m.hidden = false; requestAnimationFrame(() => m.classList.add('open'));
+      drawCrop();
+    };
+    if (typeof fileOrUrl === 'string') { const im = new Image(); im.crossOrigin = 'anonymous'; im.onload = () => done(im); im.src = fileOrUrl; }
+    else fileOrUrl.arrayBuffer().then(async (ab) => { const bmp = await createImageBitmap(new Blob([ab])); const c = document.createElement('canvas'); c.width = bmp.width; c.height = bmp.height; c.getContext('2d').drawImage(bmp, 0, 0); done(c); });
+  }
+  if (stage) {
+    let drag = null;
+    stage.addEventListener('pointerdown', (e) => { drag = { x: e.clientX, y: e.clientY, cx: cropX, cy: cropY }; stage.setPointerCapture(e.pointerId); });
+    stage.addEventListener('pointermove', (e) => { if (!drag) return; cropX = drag.cx + (e.clientX - drag.x); cropY = drag.cy + (e.clientY - drag.y); drawCrop(); });
+    stage.addEventListener('pointerup', () => { drag = null; });
+    document.getElementById('cropZoom').oninput = (e) => { cropZ = +e.target.value; document.getElementById('cropZO').value = cropZ.toFixed(1) + '×'; drawCrop(); };
+    document.getElementById('cropCancel').onclick = () => { const m = document.getElementById('cropModal'); m.classList.remove('open'); setTimeout(() => { m.hidden = true; }, 220); };
+    document.getElementById('cropApply').onclick = () => {
+      const out = document.createElement('canvas');
+      out.width = 720; out.height = Math.round(720 * cv.height / cv.width);
+      const ictx = out.getContext('2d');
+      const k = out.width / cv.width;
+      ictx.drawImage(cv, 0, 0, out.width, out.height);
+      void k; void ictx;
+      const url = out.toDataURL('image/jpeg', .82);
+      const m = document.getElementById('cropModal'); m.classList.remove('open'); setTimeout(() => { m.hidden = true; }, 220);
+      cropOnDone && cropOnDone(url);
+    };
+  }
+  function pickFile(cb) { const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.onchange = () => { if (inp.files?.[0]) cb(inp.files[0]); }; inp.click(); }
+  const isPro = () => !!(S.me && (S.me.pro || S.me.owner || S.me.mod));
+  const proUI = () => {
+    const lock = document.getElementById('proLockHint');
+    const on = isPro();
+    ['proWallBtn', 'proCoverBtn', 'proCoverDel'].forEach((id) => { const b = document.getElementById(id); if (b) b.disabled = !on; });
+    if (lock) lock.style.display = on ? 'none' : 'block';
+  };
+  window.__proUI = proUI;
+  const pw = document.getElementById('proWallBtn');
+  if (pw) pw.onclick = () => { if (!isPro()) return toast('Доступно с PRO'); pickFile((f) => openCrop(f, 1.6, (url) => { S.settings.cardWall = url; saveSettingsDebounced(); applyCardBg(); toast('Фон плашек обновлён'); haptic('success'); })); };
+  const pc = document.getElementById('proCoverBtn');
+  if (pc) pc.onclick = () => { if (!isPro()) return toast('Доступно с PRO'); pickFile((f) => openCrop(f, 1, (url) => { S.settings.heroCover = url; saveSettingsDebounced(); applyHeroCover(); toast('Обложка обновлена'); haptic('success'); })); };
+  const pd = document.getElementById('proCoverDel');
+  if (pd) pd.onclick = () => { if (!isPro()) return toast('Доступно с PRO'); S.settings.heroCover = 'none'; saveSettingsDebounced(); applyHeroCover(); toast('Обложка убрана'); haptic('medium'); };
+  window.addEventListener('mirai-me', proUI);
+  setTimeout(() => { applyHeroCover(); applyCardBg(); proUI(); }, 300);
+})();
+
+/* ── v80: интеграция нижней панели (bar.js) ── */
+(function barGlue(){
+  const X = document.getElementById('islandX');
+  if (!X) return;
+  X.onclick = () => {
+    haptic('light');
+    if (S.trackOpen) closeTrack();
+    try { saveProgress(); } catch {}
+    try { S.audio.pause(); } catch {}
+    S.cur = null; S.state = 'idle'; S.playing = false;
+    refreshHomeHistory();
+    window.MirasBar && window.MirasBar.close();
+    const mt = document.getElementById('miniTitle'); if (mt) mt.textContent = 'Miras';
+    const ma = document.getElementById('miniArtist'); if (ma) ma.textContent = 'музыка, которая рядом';
+    const mi = document.getElementById('miniImg'); if (mi) { mi.hidden = true; mi.removeAttribute('src'); }
+  };
+  const oldEnded = S.audio;
+  oldEnded.addEventListener('ended', () => { setTimeout(() => { if (!S.queue || !S.queue.length || (S.qi || 0) >= S.queue.length - 1) { window.MirasBar && window.MirasBar.close(); } }, 400); });
+  const _openTrack0 = openTrack;
+  void _openTrack0;
+  setInterval(() => { try { window.MirasBar && window.MirasBar.setPlayPaused(S.audio.paused); } catch {} }, 300);
+})();
 /* ── perf HUD: ?perf=1 или localStorage.miraiPerfHud=1 ── */
 (function perfHud(){
   const on = new URLSearchParams(location.search).has('perf') || localStorage.getItem('miraiPerfHud') === '1';
@@ -3604,3 +3769,4 @@
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
   addEventListener('load', () => { navigator.serviceWorker.register('/sw.js').catch(() => {}); });
 }
+})();
