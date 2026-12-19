@@ -118,7 +118,7 @@ export async function scTrackMeta(env, tid) {
   // Нет progressive/plain-HLS → легально лишь 30-с превью: помечаем заранее, клиент показывает бейдж и 0:30.
   const trs = (t.media && t.media.transcodings) || [];
   const fullOk = trs.some((x) => (x.format && x.format.protocol === 'progressive') || /mp3/.test(x.preset || '') || (x.format && x.format.protocol === 'hls'));
-  if (!fullOk) return { ...m, full: false, preview: true, dur: 30, src: 'sc-preview' };
+  if (!fullOk) return { ...m, full: false, preview: true, dur: 30, durFull: m.dur, src: 'sc-preview' };
   return m;
 }
 

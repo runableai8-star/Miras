@@ -2552,7 +2552,7 @@ function bindAdminBlocks() {
     $('lyrRing').style.strokeDashoffset = 144.5;
     $('tPeekLine').textContent = 'Текст подгрузится';
     try {
-      const d = await api(`/lyrics?id=${encodeURIComponent(t.id)}&title=${encodeURIComponent(t.title)}&artist=${encodeURIComponent(t.artist)}&dur=${t.dur || 0}${force ? '&force=1' : ''}`, { signal: AbortSignal.timeout(12000) });
+      const d = await api(`/lyrics?id=${encodeURIComponent(t.id)}&title=${encodeURIComponent(t.title)}&artist=${encodeURIComponent(t.artist)}&dur=${t.durFull || t.dur || 0}${force ? '&force=1' : ''}`, { signal: AbortSignal.timeout(12000) });
       if (S.cur?.id !== t.id) return; // stale — другой трек уже открыт (reqId принадлежит стрим-сессии и не должен резать лирику)
       clearTimeout(S._lyrWd);
       S.lrc = d;
