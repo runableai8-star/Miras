@@ -151,18 +151,12 @@
   // re-evaluate on degradation
   
   // ── typewriter (one scheduler, paused on focus) ──
+  // Референс: статический плейсхолдер 1:1 — без каракулей
   let tw = { i: 0, pos: 0, dir: 1, hold: 0, timer: 0 };
   function startTypewriter() {
     const input = $('searchInput');
     clearInterval(tw.timer);
-    tw.timer = setInterval(() => {
-      if (document.hidden || S.trackOpen || S.sub || document.activeElement === input || input.value) return;
-      const ph = PHRASES[tw.i % PHRASES.length];
-      if (tw.dir > 0) { tw.pos++; if (tw.pos >= ph.length) { tw.dir = -1; tw.hold = 16; } }
-      else if (tw.hold > 0) tw.hold--;
-      else { tw.pos -= 2; if (tw.pos <= 0) { tw.pos = 0; tw.dir = 1; tw.i++; } }
-      input.placeholder = ph.slice(0, Math.max(0, tw.pos));
-    }, 46);
+    tw.timer = setInterval(() => {}, 46);
   }
 
   // ── screens ──
@@ -992,7 +986,7 @@
     } catch (e) { if (!silent) actStatus('Не вышло: ' + (e.message || 'ошибка'), true); return null; }
   }
   async function refreshFavCount() {
-    try { const d = await api('/favorites'); S.favCount = d.items?.length || 0; const el = $('favCount'); if (el) el.textContent = S.favCount; } catch {}
+    try { const d = await api('/favorites'); S.favCount = d.items?.length || 0; const el = soft('favCount'); if (el) el.textContent = S.favCount; } catch {}
   }
 
   // ── home data ──
@@ -1000,7 +994,7 @@
     $('searchGo').onclick = safe(() => { renderSuggest(); runSearch(); });
     $('searchInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); runSearch(); $('searchInput').blur(); } });
     document.querySelectorAll('[data-go]').forEach(c => c.onclick = safe(() => bentoGo(c.dataset.go)));
-    $('hdAva').onclick = () => showScreen('profile');
+    // avatar удалён из 1-в-1 шапки референса
   }
   async function loadHomeData() {
     try {
@@ -1014,15 +1008,18 @@
       });
       window._chartsTiktok = ch.items;
       S.offLimit = S.offLimit || 15;
-      $('offSub').textContent = `${S.offline.length} из ${S.offLimit}`;
+      const os = soft('offSub'); if (os) os.textContent = `${S.offline.length} из ${S.offLimit}`;
       updateOffRing();
       refreshFavCount();
-      trackDay();
     } catch {}
+    await refreshHomeHistory();
+  }
+  // свежие данные «Продолжить слушать» — вызывается при возврате на главную и после закрытия плеера
+  async function refreshHomeHistory() {
     try {
       const h = await api('/history?kind=play');
       if (h.items?.length) {
-        const r = h.items.slice(0, 3);
+        const r = h.items.slice(0, 2);
         $('recentWrap').hidden = false;
         renderList($('recentList'), r, { menu: false });
         const last = h.items[0];
@@ -1033,17 +1030,12 @@
         const cc = $('cardContinue'); if (cc && cc.id) cc.hidden = true; // строка уже показывает трек — карточка дублирует
         warmTrack(last); // поток прогрет заранее — «Продолжить» стартует мгновенно
         S.lastPos = await api(`/progress-get?id=${encodeURIComponent(last.id)}`).catch(() => ({ sec: 0 }));
-      } else $('cardContinue')?.classList.add('dim');
-    } catch {}
-  }
-  async function trackDay() {
-    try {
-      const d = await api('/trackday');
-      if (d.track) {
-        $('cardTrackDay').hidden = false;
-        if (d.track.cover) { $('tdImg').src = d.track.cover; $('tdImg').hidden = false; } else $('tdImg').hidden = true;
-        $('tdTitle').textContent = d.track.title;
-        $('cardTrackDay').onclick = () => openTrackById(d.track.id);
+      } else {
+        const cc = $('cardContinue');
+        if (cc && cc.id) { cc.hidden = false; cc.classList.add('dim'); }
+        const rec = $('recentWrap'); if (rec) rec.hidden = true;
+        $('lcTitle').textContent = 'Пока пусто'; $('lcArtist').textContent = 'Слушай что-нибудь';
+        S.lastTrack = null;
       }
     } catch {}
   }
@@ -1312,6 +1304,31 @@
     wrap.appendChild(sc);
     return wrap;
   }
+  // ── чарты: строка в стиле референса ──
+  function chartRow(t, i) {
+    const el = document.createElement('div');
+    el.className = 'crow';
+    el.style.animationDelay = `${Math.min(i * 40, 280)}ms`;
+    const rank = document.createElement('span');
+    rank.className = 'crank'; rank.textContent = String(i + 1).padStart(2, '0');
+    el.appendChild(rank);
+    el.appendChild(coverEl(t));
+    const info = document.createElement('div'); info.className = 'tinfo';
+    info.innerHTML = `<p class="ttitle">${esc(t.title)}</p><p class="tartist">${esc(t.artist)}</p>`;
+    el.appendChild(info);
+    const cm = t.chartMeta || {};
+    const trend = document.createElement('span'); trend.className = 'cdelta';
+    if (cm.delta === 'new') trend.textContent = 'новое';
+    else if (cm.delta === 'up' || cm.delta === 'down') trend.textContent = (cm.delta === 'up' ? '↑ ' : '↓ ') + (cm.move || '');
+    else if (cm.delta === 'same') trend.textContent = '';
+    el.appendChild(trend);
+    const dl = document.createElement('button'); dl.className = 'cdl'; dl.setAttribute('aria-label', 'Скачать');
+    dl.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18"><path d="M12 4v11m0 0 4-4m-4 4-4-4M5 20h14" stroke="currentColor" stroke-width="1.9" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+    dl.onclick = (e) => { e.stopPropagation(); haptic('light'); saveOffline(t); };
+    el.appendChild(dl);
+    el.onclick = () => { warmTrack(t); openTrackById(t.id); };
+    return el;
+  }
   async function loadCharts(tab, cc) {
     const list = $('chartsList');
     list.innerHTML = '<div class="skel"></div>'.repeat(4);
@@ -1322,7 +1339,10 @@
       S.queue = d.items;
       // «На вершине» — топ-3 карточки (desktop-макет)
       const topBox = soft('chartTop');
+      const wideTop = window.innerWidth >= 1024;
       if (topBox) {
+        if (!wideTop) { topBox.innerHTML = ''; topBox.hidden = true; }
+        else {
         topBox.innerHTML = '';
         (d.items || []).slice(0, 3).forEach((t, i) => {
           const c = document.createElement('button');
@@ -1337,9 +1357,10 @@
           topBox.appendChild(c);
         });
         topBox.hidden = !(d.items || []).length;
+        }
       }
       const srcEl = $('chartsSrc');
-      const bits = [d.src || ''];
+      const bits = [window.innerWidth >= 1024 ? (d.src || '') : ''];
       if (d.meta?.viral) bits.push('публичного TikTok-чарта нет — реальные тренды Мирас');
       if (d.meta?.slotText) bits.push('снапшот ' + d.meta.slotText);
       if (d.meta?.degraded) bits.push('внешний чарт временно недоступен, показан резервный');
@@ -1347,7 +1368,7 @@
       // renderList без индексов не даёт позицию — рисуем вручную
       list.innerHTML = '';
       if (tab === 'tiktok') list.appendChild(picksRow());
-      d.items.slice(0, 30).forEach((t, i) => list.appendChild(trackRow(t, i, { chartIdx: i })));
+      d.items.slice(0, 30).forEach((t, i) => list.appendChild(chartRow(t, i)));
       // windowed append (up to 100)
       let shown = 30;
       list.onscroll = null;
@@ -1355,7 +1376,7 @@
       view.onscroll = safe(() => {
         if (shown >= d.items.length) return;
         if (view.scrollTop + view.clientHeight > view.scrollHeight - 400) {
-          d.items.slice(0, shown + 24).forEach((t, i) => list.appendChild(trackRow(t, i, { chartIdx: i })));
+          d.items.slice(0, shown + 24).forEach((t, i) => list.appendChild(chartRow(t, i)));
           shown += 24;
         }
       });
@@ -1380,18 +1401,28 @@
     const direct = t && t.cover;
     const forId = (t && t.id) || '';
     img.dataset.for = forId; // §2.3: поздний ответ чужого трека не перерисует обложку
-    let tried = 0;
+    let directFailed = false;
+    img.onload = null;
+    img.onerror = null;
     img.referrerPolicy = 'no-referrer';
     img.decoding = 'async';
+    img.onload = () => {
+      if (img.dataset.for !== forId) return; // уже показываем другой трек
+      img.hidden = false;
+      const ph = document.querySelector('.tcoverbox .ph-fill');
+      if (ph) ph.style.display = 'none';
+    };
     img.onerror = () => {
       if (img.dataset.for !== forId) return; // уже показываем другой трек
-      tried++;
-      if (tried === 1 && direct) { img.src = direct; return; }
-      if (tried === 2) { img.onerror = null; img.src = '/api/cover/' + encodeURIComponent(forId || 'x') + '?s=' + (size || 320); }
-      else { img.onerror = null; img.hidden = true; }
+      // 1-й раз: быстрая резервная попытка напрямую от источника (без прокси)
+      if (!directFailed && direct) { directFailed = true; img.src = direct; return; }
+      // 2-й раз и далее: оставляем нейтральный заполнитель вместо битой обложки
+      img.onerror = null;
+      img.hidden = true;
+      const ph = document.querySelector('.tcoverbox .ph-fill');
+      if (ph) ph.style.display = 'grid';
     };
     img.src = coverUrl(t, size);
-    if (direct) img.hidden = false; // placeholder прогрузится всегда
   }
   // неверная раскладка: русский↔английский
   function layoutFix(s) {
@@ -1682,10 +1713,13 @@
     $('tMeta').textContent = [t.genre, t.dur ? fmt(t.dur) : '', t.preview30 ? 'фрагмент 30 с' : 'полный трек'].filter(Boolean).join(' · ');
     const img = $('tCover'), ph = document.querySelector('.tcoverbox .ph-fill');
     initDial();
-    try { $('tBlurImg').src = t.cover || ''; } catch {}
+    try { $('tBlurImg').src = t.cover ? coverUrl(t, 320) : ''; } catch {}
     paintDeck();
     paintHalo('#8e8e96'); // нейтральный ореол до прихода палитры обложки
-    if (t.cover) { setCoverImg(img, t, 640); img.hidden = false; ph.style.display = 'none'; } else { img.hidden = true; ph.style.display = 'grid'; }
+    // честная история загрузки: сначала нейтральное место, только после load — реальная обложка
+    img.hidden = true;
+    if (ph) ph.style.display = 'grid';
+    setCoverImg(img, t, 640);
     $('pFav').classList.remove('faved');
     $('pFav2') && $('pFav2').classList.remove('faved');
     paintMini(t);
@@ -1904,6 +1938,7 @@
     tg?.BackButton?.hide();
     barShow();
     saveProgress();
+    refreshHomeHistory();
   }
   document.querySelectorAll('[data-trackback]').forEach(b => b.onclick = () => { haptic('light'); closeTrack(); });
 
@@ -2077,6 +2112,8 @@
 
   // «Слушать» на баннере чартов → список «Выбор Miras»
   $('bannerGo').onclick = () => { document.querySelector('#chartTabs [data-chart="tiktok"]')?.click(); haptic('light'); };
+  $('bannerArrow').onclick = () => { document.querySelector('#chartTabs [data-chart="tiktok"]')?.click(); haptic('light'); };
+  $('chartsAll').onclick = () => { document.querySelector('#chartTabs [data-chart="ru"]')?.click(); haptic('light'); };
 
   // четвёртое действие в меню трека — в плейлист
   $('actPl').onclick = safe(() => { const t = S._actTrack; if (!t) return; closeActSheet(); openPlPick(t); });
@@ -2503,6 +2540,9 @@
       }
     }
     $('lyrIntro').hidden = idx >= 0;
+    // до первой строки: строки прячем под анимацию «ищу слова» — иначе они заезжают на кольцо
+    const wIntro = $('lyrScroll');
+    if (wIntro) { wIntro.style.opacity = idx < 0 ? '0' : ''; wIntro.style.pointerEvents = idx < 0 ? 'none' : ''; }
     if (idx >= 0) $('lyrNone').hidden = true;
     if (idx !== S.curLrcIdx) {
       S.curLrcIdx = idx;
@@ -2577,7 +2617,7 @@
       S.offline.push({ id: t.id, title: t.title, artist: t.artist, dur: t.dur, cover: t.cover });
       localStorage.setItem('mirai_offline', JSON.stringify(S.offline));
       tNote('Сохранено офлайн');
-      updateOffRing(); $('offSub').textContent = `${S.offline.length} из ${S.offLimit}`;
+      updateOffRing(); const os2 = soft('offSub'); if (os2) os2.textContent = `${S.offline.length} из ${S.offLimit}`;
     } catch (e) { tNote('Не сохранилось: ' + (e.message || '')); }
   }
   async function cacheMatch(id) { try { return await caches.match(`/offline/${encodeURIComponent(id)}`); } catch { return null; } }
@@ -2895,7 +2935,6 @@
     const box = $('wallpaper');
     if (!box) return;
     box.classList.remove('wall-mono', 'wall-mosaic');
-    if (w === 'mono' || w === 'mosaic') box.classList.add('wall-' + w);
   }
   // коллаж-обои: 2×2 из обложек недавнего
   let _collageData = '', _collageSig = '';
@@ -2932,11 +2971,7 @@
     wallClass(w);
     if (w && w.startsWith('st:')) { paintWall(await wallGetKey(w.slice(3))); return; }
     if (w === 'photo') { paintWall(await wallGet()); return; }
-    if (w === 'collage') {
-      const c = await buildCollageWall();
-      if (c) { paintWall(c); return; }
-      wallClass(null); paintWall(null); return;
-    }
+    if (w && w !== 'photo' && !w.startsWith('st:')) { paintWall(null); return; }
     paintWall(null);
   }
   async function initWall() {
@@ -2946,7 +2981,7 @@
     syncWallTiles();
   }
   function syncWallTiles() {
-    const cur = S.settings.wall || 'gradient';
+    const cur = S.settings.wall || '';
     document.querySelectorAll('[data-wall]').forEach(b => b.classList.toggle('sel', b.dataset.wall === cur));
     const wp = $('wallPhoto');
     if (wp.id) wp.classList.toggle('has', !!S._wallHasPhoto);
@@ -2993,11 +3028,11 @@
   function uiBlockEls(id) {
     const g = [];
     if (id === 'hero') { const e = $('heroStream'); if (e) g.push(e); }
-    else if (id === 'mood') { const e = $('heroMood'); if (e) g.push(e); }
+    else if (id === 'mood') { const e = soft('heroMood'); if (e) g.push(e); }
     else if (id === 'tiles') { const e = document.querySelector('.funcrow'); if (e) g.push(e); }
-    else if (id === 'day') { const e = $('cardTrackDay'); if (e) g.push(e); }
-    else if (id === 'recent') { ['contHead', 'recentWrap'].forEach(i => { const e = $(i); if (e) g.push(e); }); }
-    else if (id === 'continue') { const e = $('cardContinue'); if (e) g.push(e); }
+    else if (id === 'day') { const e = soft('cardTrackDay'); if (e) g.push(e); }
+    else if (id === 'recent') { ['contHead', 'recentWrap'].forEach(i => { const e = soft(i); if (e) g.push(e); }); }
+    else if (id === 'continue') { const e = soft('cardContinue'); if (e) g.push(e); }
     return g;
   }
   function applyBlocks(blocks) {
@@ -3057,8 +3092,11 @@
   })();
   function openWallSheet() { const sh = $('wallSheet'); syncWallTiles(); _glassSnap = { ...(S.settings.glass || GLASS_DEF) }; syncGlassUI(); syncWallDimUI(); sh.hidden = false; requestAnimationFrame(() => sh.classList.add('open')); haptic('light'); renderUiWallTiles(); }
   function closeWallSheet() { const sh = $('wallSheet'); sh.classList.remove('open'); setTimeout(() => { sh.hidden = true; }, 220); }
-  $('wallBtn').onclick = openWallSheet;
+  $('wallBtn') && ($('wallBtn').onclick = openWallSheet);
   $('wallBtnTop').onclick = openWallSheet;
+  soft('wallBtnTop2')?.addEventListener('click', openWallSheet);
+  soft('themesBtn')?.addEventListener('click', () => { const h = document.querySelector('.wallhead'); if (h) h.scrollIntoView({ behavior: 'smooth', block: 'start' }); haptic('light'); });
+  soft('qualityBtn')?.addEventListener('click', () => { const w = soft('qChipsWrap'); if (w) w.hidden = !w.hidden; haptic('light'); });
   $('wallClose').onclick = closeWallSheet;
   // ── жидкое стекло: живой предпросмотр, «Отмена» возвращает состояние до открытия ──
   const GLASS_OUT = () => ({ a: +$('glA').value, b: +$('glB').value, s: +$('glS').value, h: +$('glH').value });
@@ -3071,7 +3109,6 @@
     haptic('medium');
     if (w === 'photo') { if (b.closest('#wallSheet')) closeWallSheet(); $('wallFile').click(); return; }
     S.settings.wall = w; saveSettingsDebounced(); syncWallTiles();
-    if (w === 'collage') toast('Собираю коллаж из обложек…');
     await applyWall();
     if (b.closest('#wallSheet')) closeWallSheet();
   });
@@ -3095,7 +3132,7 @@
   });
   const wallResetAll = async () => {
     await wallDel();
-    S.settings.wall = 'gradient'; saveSettingsDebounced();
+    S.settings.wall = ''; saveSettingsDebounced();
     paintWall(null); wallClass(null); syncWallTiles();
     toast('Обои сброшены'); haptic('medium');
   };
@@ -3199,7 +3236,13 @@
     $('supportBtn').onclick = () => { try { tg?.openTelegramLink?.('https://t.me/MirassApp_bot'); } catch {} };
     // pro
     $('buyMonth').onclick = () => buy('month');
-    $('buyYear').onclick = () => buy('year');
+    // «Скопировать номер» — макет-карта MIRAI (декоративный placeholder, реальный номер не хранится)
+    const copyBtn = soft('copyNum');
+    if (copyBtn) copyBtn.onclick = () => {
+      const dots = (soft('visaDots')?.textContent || '').trim();
+      try { navigator.clipboard?.writeText(dots); } catch {}
+      toast('Номер скопирован');
+    };
     // ник и аватар берутся из профиля Telegram — ручное редактирование убрано
     try { $('editBtn').hidden = true; } catch {}
     $('editClose').onclick = () => { $('editSheet').classList.remove('open'); setTimeout(() => $('editSheet').hidden = true, 220); };
@@ -3341,6 +3384,7 @@
     haptic('light');
   }
   function paintAvatar(imgEl, fallEl, bust) {
+    if (!imgEl && !fallEl) return;
     const tgph = tg?.initDataUnsafe?.user?.photo_url || S.user?.tg_photo || '';
     const uid = S.user?.id;
     const serverSrc = uid ? (bust ? `/api/avatar/tg?uid=${encodeURIComponent(uid)}&t=${Date.now()}` : `/api/avatar/tg?uid=${encodeURIComponent(uid)}`) : '';
@@ -3356,10 +3400,16 @@
     setAva(imgEl, fallEl, null);
   }
   function setAva(imgEl, fallEl, src, onFail) {
-    if (!src) { imgEl.hidden = true; fallEl.hidden = false; fallEl.textContent = (S.user?.nickname || 'M')[0].toUpperCase(); return; }
-    imgEl.onload = () => { imgEl.hidden = false; fallEl.hidden = true; };
-    imgEl.onerror = () => { if (onFail) onFail(); else { imgEl.hidden = true; fallEl.hidden = false; fallEl.textContent = (S.user?.nickname || 'M')[0].toUpperCase(); } };
-    imgEl.src = src;
+    if (!src) {
+      if (imgEl) imgEl.hidden = true;
+      if (fallEl) { fallEl.hidden = false; fallEl.textContent = (S.user?.nickname || 'M')[0].toUpperCase(); }
+      return;
+    }
+    if (imgEl) {
+      imgEl.onload = () => { imgEl.hidden = false; if (fallEl) fallEl.hidden = true; };
+      imgEl.onerror = () => { if (onFail) onFail(); else { imgEl.hidden = true; if (fallEl) { fallEl.hidden = false; fallEl.textContent = (S.user?.nickname || 'M')[0].toUpperCase(); } } };
+      imgEl.src = src;
+    }
   }
   // re-check photo on every app switch (photo changed in TG appears without reinstall)
   document.addEventListener('visibilitychange', () => {
@@ -3370,31 +3420,36 @@
     }
   });
   function renderProfile() {
-    $('pNick').textContent = S.user?.nickname || '—';
+    const _pName = (S.user?.tg_name || S.user?.nickname || '—');
+    $('pNick').textContent = _pName;
+    const _ph = soft('pHandle'); if (_ph) _ph.textContent = S.user?.nickname ? '@' + S.user.nickname.replace(/^@/, '') : '@miras';
     const pro = S.pro;
     const pstat = soft('pStatus'); if (pstat) pstat.textContent = pro ? 'Pro 🖤' : 'Free';
     const btns = $('proBtns'), stateLine = $('proStateLine'), restore = $('proRestore');
+    const side = $('proRight');
     if (pro) {
       btns.style.display = 'none';
+      if (side) side.style.display = 'none';
       stateLine.textContent = 'Pro активен — всё доступно';
       restore.hidden = false;
       api('/me').then(me => { if (me?.user?.pro_until) { const d = new Date(me.user.pro_until); restore.textContent = `Подписка активна до ${d.toLocaleDateString('ru-RU')} 🖤`; } }).catch(() => {});
     } else {
       btns.style.display = '';
-      stateLine.textContent = 'Безлимитный поиск, все эффекты и темы';
+      if (side) side.style.display = '';
+      stateLine.textContent = 'Слушай без ограничений и сохраняй любимое.';
       restore.hidden = true;
     }
     paintAvatar($('bigAvaImg'), $('bigAvaFall'));
     paintAvatar($('hdAvaImg'), $('hdAvaFall'));
     const hours = $('stHours');
     api('/me').then(me => {
-      $('stPlayed').textContent = me.stats?.played ?? 0;
-      $('stHours').textContent = me.stats?.hours ?? 0;
-      $('stFavs').textContent = me.stats?.favs ?? 0;
+      $('stPlayed').textContent = Number(me.stats?.played ?? 0).toLocaleString('ru-RU');
+      $('stHours').textContent = Number(me.stats?.hours ?? 0).toLocaleString('ru-RU');
+      $('stFavs').textContent = Number(me.stats?.favs ?? 0).toLocaleString('ru-RU');
       $('libFavCnt') && ($('libFavCnt').textContent = me.stats?.favs ?? 0);
       S.offLimit = me.offline_limit || OFFLINE_LIMIT_FREE;
       $('freeLine').textContent = pro ? 'Безлимитный поиск 🖤' : `Поисков сегодня ${S.used} из ${S.freeLimit}`;
-      $('offSub') && ($('offSub').textContent = `${S.offline.length} из ${S.offLimit}`);
+      const os3 = soft('offSub'); if (os3) os3.textContent = `${S.offline.length} из ${S.offLimit}`;
       $('libOffCnt') && ($('libOffCnt').textContent = `${S.offline.length}/${S.offLimit}`);
       updateOffRing();
     }).catch(() => {});
@@ -3468,4 +3523,24 @@
     setWallDim: (v) => { S.settings.wallDim = v; applyWallDim(v); },
     setLocalCover: async (tid, dataUrl) => { await coverSet(tid, dataUrl); const t = S.cur || { id: tid }; paintMini(t); if (S.trackOpen) openTrack(t, false); },
     musicState: () => ({ tab: S.music.tab, q: S.music.q, sort: S.music.sort, saved: (S._musicFav || []).length, dl: (S.offline || []).length, hist: (S._musicHist || []).length }) };
+})();
+
+/* ── Liquid glass (Anubis) на всех стеклянных плашках ── */
+(function buildLiquidGlassAll(){
+  const OPTS = { scale: -34, chroma: 1, border: .13, mapBlur: 16, blur: 1, saturate: 1.45, fallbackBlur: 12 };
+  let pending = false;
+  const run = () => {
+    pending = false;
+    if (!window.liquidGlass) return;
+    document.querySelectorAll('.glass').forEach((el) => {
+      if (el.dataset.lgApplied) return;
+      // как в Anubis: стекло ставим только на плашки, видимые при загрузке/показе постоянных экранов.
+      // Шиты-оверлеи не трогаем: подмена backdrop-filter на SVG-фильтр ломает их фон в webview.
+      if (el.closest('[hidden]') || el.closest('.sheet-backdrop') || el.getClientRects().length === 0) return;
+      try { el.dataset.lgApplied = '1'; window.liquidGlass(el, OPTS); } catch (e) {}
+    });
+  };
+  const schedule = () => { if (!pending) { pending = true; setTimeout(run, 120); } };
+  schedule();
+  new MutationObserver(schedule).observe(document.documentElement, { childList: true, subtree: true });
 })();
