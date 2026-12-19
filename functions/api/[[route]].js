@@ -1297,38 +1297,6 @@ async function musicHealth(env) {
   return rec;
 }
 
-
-
-// ── music health-check: lazy каждые 15 мин, 3 трека-маяка, алерт владельцу при сбое ──
-async function musicHealth(env) {
-  const last = await db.kvGet(env, 'musichealth') || {};
-  if (last.ts && Date.now() - last.ts < 15 * 60 * 1000) return last;
-  const probes = ['sc_2220184487', 'au_2x6rAy', 'dz_4144483362'];
-  const res = {};
-  for (const pid of probes) {
-    try {
-      let ok = false;
-      if (pid.startsWith('sc_')) { const m = await scTrackMeta(env, pid.slice(3)); ok = !!(m && m.title); }
-      else if (pid.startsWith('au_')) { const m = await audiusTrack(pid.slice(3)); ok = !!(m && m.title); }
-      else if (pid.startsWith('dz_')) { const m = await lookupPreview(pid); ok = !!(m && m.hint); }
-      res[pid.slice(0, 2)] = ok ? 'ok' : 'fail';
-    } catch { res[pid.slice(0, 2)] = 'fail'; }
-  }
-  const failed = Object.values(res).filter(v => v === 'fail').length;
-  const rec = { ts: Date.now(), res, failed, alerted: false };
-  if (failed >= 2 && !last.alertedAtSpike) {
-    try {
-      const msg = `Miras music health: ${failed}/3 источников не ответили (${JSON.stringify(res)})`;
-      await fetch(`https://api.telegram.org/bot${env.BOT_TOKEN}/sendMessage`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ chat_id: OWNER(env), text: msg }) });
-      rec.alerted = true;
-    } catch {}
-  }
-  if (failed < 2) rec.alertedAtSpike = false;
-  else rec.alertedAtSpike = last.alertedAtSpike || true;
-  await db.kvSet(env, 'musichealth', rec, 86400);
-  return rec;
-}
-
 async function lyricsRoute(env, url) {
   const id = url.searchParams.get('id') || '';
   const title = (url.searchParams.get('title') || '').trim();
