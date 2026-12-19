@@ -114,6 +114,11 @@ export async function scTrackMeta(env, tid) {
   const t = await scCall(env, `${SC_API}/tracks/${encodeURIComponent(tid)}`);
   const m = scMap(t);
   if (!m || !t.streamable || t.policy === 'SNIPPET') return null;
+  // честные метаданные: у MONETIZE-треков полный звук только в encrypted-HLS (обход = DRM, запрещён).
+  // Нет progressive/plain-HLS → легально лишь 30-с превью: помечаем заранее, клиент показывает бейдж и 0:30.
+  const trs = (t.media && t.media.transcodings) || [];
+  const fullOk = trs.some((x) => (x.format && x.format.protocol === 'progressive') || /mp3/.test(x.preset || '') || (x.format && x.format.protocol === 'hls'));
+  if (!fullOk) return { ...m, full: false, preview: true, dur: 30, src: 'sc-preview' };
   return m;
 }
 

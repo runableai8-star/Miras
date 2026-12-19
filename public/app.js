@@ -2325,6 +2325,7 @@ function bindAdminBlocks() {
   }
   function updateDial(p, t, dur) {
     const hand = soft('dialHand'), dialSvg = soft('tDial'); if (!hand || !dialSvg || !dialSvg.dataset.init) return;
+    if (!isFinite(p) || !isFinite(t) || !isFinite(dur)) return; // NaN-диал: рисуем только с числами
     const pc = Math.max(0, Math.min(1, p));
     const deg = -120 + pc * 240;
     hand.setAttribute('transform', `rotate(${deg.toFixed(2)} 150 150)`);
