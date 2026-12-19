@@ -1088,6 +1088,38 @@ async function lookupPreview(id) {
   } catch {}
   return null;
 }
+// ── официальный 30-с превью по имени (Deezer → iTunes поиск) — легальный фолбэк,
+// когда SC отдаёт только cbc/ctr-encrypted-hls (расшифровка = DRM-обход, запрещён) ──
+async function findPreviewByName(env, cacheKey, title, artist) {
+  try {
+    const cached = await db.kvGet(env, `pv:${cacheKey}`);
+    if (cached && cached.url) return cached;
+    const q = encodeURIComponent(`${artist || ''} ${title || ''}`.trim());
+    try {
+      const d = await fetch(`https://api.deezer.com/search?q=${q}&limit=5`, { signal: AbortSignal.timeout(4000) }).then(r => r.json());
+      const hit = (d.data || []).find(x => x.preview && x.title);
+      if (hit) { const pv = { url: hit.preview, title: hit.title_short || hit.title, artist: hit.artist?.name || '', dur: 30, preview: true }; await db.kvSet(env, `pv:${cacheKey}`, pv, 86400); return pv; }
+    } catch {}
+    try {
+      const d = await fetch(`https://itunes.apple.com/search?term=${q}&entity=song&limit=5`, { signal: AbortSignal.timeout(4000) }).then(r => r.json());
+      const hit = (d.results || []).find(x => x.previewUrl);
+      if (hit) { const pv = { url: hit.previewUrl, title: hit.trackName, artist: hit.artistName, dur: 30, preview: true }; await db.kvSet(env, `pv:${cacheKey}`, pv, 86400); return pv; }
+    } catch {}
+  } catch {}
+  return null;
+}
+async function streamPreviewUrl(request, url, pv) {
+  const range = request.headers.get('range');
+  const upc = await fetch(pv.url, { headers: range ? { Range: range } : {}, redirect: 'follow', signal: AbortSignal.timeout(7000) });
+  const hc = new Headers();
+  for (const k of ['content-type', 'content-length', 'content-range', 'accept-ranges']) { const v = upc.headers.get(k); if (v) hc.set(k, v); }
+  if (!hc.has('accept-ranges')) hc.set('accept-ranges', 'bytes');
+  hc.set('Content-Type', hc.get('content-type') || 'audio/mpeg');
+  hc.set('Access-Control-Allow-Origin', '*');
+  hc.set('Cache-Control', 'public, max-age=86400, immutable');
+  hc.set('X-Preview-30', '1');
+  return new Response(upc.body, { status: upc.status, headers: hc });
+}
 async function resolveUnified(env, id) {
   if (id.startsWith('sc_')) return scTrackMeta(env, id.slice(3));
   if (id.startsWith('au_')) return audiusTrack(id.slice(3));
@@ -1146,7 +1178,17 @@ async function streamRoute(request, env, url) {
   if (range) headers.set('Range', range);
 
   let origin = null;
-  if (id.startsWith('sc_')) return await scStream(env, id.slice(3), request, url.searchParams.get('q') || '', Number(url.searchParams.get('alt') || 0));
+  if (id.startsWith('sc_')) {
+    const r = await scStream(env, id.slice(3), request, url.searchParams.get('q') || '', Number(url.searchParams.get('alt') || 0));
+    if (r.status !== 404) return r;
+    // SC отдал только encrypted-hls: легальный фолбэк — официальный 30-с превью по имени
+    try {
+      const t = await scTrackMeta(env, id.slice(3));
+      const pv = t && t.title ? await findPreviewByName(env, id, t.title, t.artist || '') : null;
+      if (pv) return await streamPreviewUrl(request, url, pv);
+    } catch {}
+    return r;
+  }
   if (id.startsWith('vs_')) return await vsbStream(request, env, id);
   if (id.startsWith('cu_')) {
     const m = await db.kvGet(env, `cu:${id}`);
@@ -1176,14 +1218,7 @@ async function streamRoute(request, env, url) {
       pv = { url: meta.hint };
       await db.kvSet(env, `pv:${id}`, pv, 86400);
     }
-    const upc = await fetch(pv.url, { headers: range ? { Range: range } : {}, redirect: 'follow', signal: AbortSignal.timeout(7000) });
-    const hc = new Headers();
-    for (const k of ['content-type', 'content-length', 'content-range', 'accept-ranges']) { const v = upc.headers.get(k); if (v) hc.set(k, v); }
-    if (!hc.has('accept-ranges')) hc.set('accept-ranges', 'bytes');
-    hc.set('Content-Type', hc.get('content-type') || 'audio/mpeg');
-    hc.set('Access-Control-Allow-Origin', '*');
-    hc.set('Cache-Control', 'public, max-age=86400, immutable');
-    return new Response(upc.body, { status: upc.status, headers: hc });
+    return await streamPreviewUrl(request, url, pv);
   } else {
     let hint = await db.cacheGet(env, `hint:${id}`);
     if (!hint || !hint.hint) {
