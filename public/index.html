@@ -16,7 +16,7 @@
 <link rel="preconnect" href="https://i1.sndcdn.com" crossorigin><link rel="preconnect" href="https://e-cdns-images.dzcdn.net" crossorigin><link rel="preconnect" href="https://is1-ssl.mzstatic.com" crossorigin>
 <link rel="preload" href="/fonts/onest-600.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/onest-700.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/styles.css?v=80">
+<link rel="stylesheet" href="/styles.css?v=81">
 <script>/* Service Worker отключён: кэшировал устаревший shell. public/sw.js — самоуничтожающийся стейбл. */</script>
 </head>
 <body>
@@ -636,6 +636,12 @@
         <div class="glassdemo" id="glassDemo"><span>Предпросмотр</span></div>
         <label class="rowlbl">Прозрачность стекла <output id="glAo">13%</output></label>
         <input type="range" class="glsl" id="glA" min="8" max="40" step="1" value="13">
+        <label class="rowlbl">Размытие <output id="glBo">22px</output></label>
+        <input type="range" class="glsl" id="glB" min="6" max="40" step="1" value="22">
+        <label class="rowlbl">Насыщенность <output id="glSo">150%</output></label>
+        <input type="range" class="glsl" id="glS" min="80" max="220" step="5" value="150">
+        <label class="rowlbl">Яркость бликов <output id="glHo">14%</output></label>
+        <input type="range" class="glsl" id="glH" min="0" max="35" step="1" value="14">
         <label class="rowlbl">Интенсивность эффекта (Anubis) <output id="glFxo">34</output></label>
         <input type="range" class="glsl" id="glFx" min="10" max="110" step="2" value="34">
         <label class="rowlbl">Эффект по внутренним краям <output id="glEdo">40%</output></label>
@@ -722,7 +728,7 @@
   })();
 </script>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
-<script src="/liquid-glass.js?v=1"></script>
+<script src="/liquid-glass.js?v=2"></script>
   <div id="cropModal" class="sheet-backdrop" hidden>
     <div class="sheet glass">
       <h3 class="sheet-title">Область фото</h3>
@@ -736,7 +742,7 @@
       </div>
     </div>
   </div>
-<script src="/bar.js?v=1"></script>
-<script src="/app.js?v=80"></script>
+<script src="/bar.js?v=2"></script>
+<script src="/app.js?v=82"></script>
 </body>
 </html>

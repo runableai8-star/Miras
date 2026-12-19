@@ -91,7 +91,7 @@
   // Three displacement passes at staggered scales (R strongest), channels
   // isolated with feColorMatrix and recombined with screen blends — the
   // faint prism fringe at the rim.
-  function buildFilter(id, scales) {
+  function buildFilter(id, scales, blurPx, satur) {
     const filter = document.createElementNS(SVG_NS, "filter");
     filter.setAttribute("id", id);
     filter.setAttribute("x", "0");
@@ -145,7 +145,26 @@
     blend2.setAttribute("in", "c01");
     blend2.setAttribute("in2", channels[2]);
     blend2.setAttribute("mode", "screen");
+    blend2.setAttribute("result", "c01x");
     filter.appendChild(blend2);
+
+    // Часть 2: размытие/насыщенность ВНУТРИ фильтра — иначе Chromium игнорирует
+    // blur()/saturate() рядом с url() в backdrop-filter и слайдеры не работают.
+    if (blurPx > 0) {
+      const gb = document.createElementNS(SVG_NS, "feGaussianBlur");
+      gb.setAttribute("in", "c01x");
+      gb.setAttribute("stdDeviation", String(blurPx));
+      gb.setAttribute("result", "blurred");
+      filter.appendChild(gb);
+      blend2.setAttribute("result", "c01x");
+    }
+    if (satur && satur !== 1) {
+      const cm = document.createElementNS(SVG_NS, "feColorMatrix");
+      cm.setAttribute("in", blurPx > 0 ? "blurred" : "c01x");
+      cm.setAttribute("type", "saturate");
+      cm.setAttribute("values", String(satur));
+      filter.appendChild(cm);
+    }
 
     ensureDefs().appendChild(filter);
     return { filter, feImage };
@@ -167,7 +186,7 @@
    * @param {number} [opts.chroma=6]       Per-channel scale stagger; 0 disables the prism fringe.
    * @param {number} [opts.border=0.07]    Neutral inset as a fraction of the smaller side.
    * @param {number} [opts.mapBlur=12]     Edge-curvature softness (px) of the map's gray inset.
-   * @param {number} [opts.blur=3]         Backdrop blur (px) behind the glass interior.
+   * @param {number} [opts.blur=3]         Backdrop blur (px) behind the glass interior (embedded in the SVG filter).
    * @param {number} [opts.saturate=1.5]   Backdrop saturation boost.
    * @param {number} [opts.radius]         Corner radius override (px); default reads border-radius.
    * @param {number} [opts.fallbackBlur=16] Frosted blur (px) where refraction is unsupported.
@@ -194,7 +213,7 @@
 
     const id = "lg-filter-" + (++uid);
     const scales = [o.scale, o.scale + o.chroma, o.scale + 2 * o.chroma];
-    const parts = buildFilter(id, scales);
+    const parts = buildFilter(id, scales, o.filterBlur || 0, o.filterSaturate || 0);
 
     function refresh() {
       const w = el.offsetWidth;
@@ -207,8 +226,8 @@
     }
 
     refresh();
-    el.style.backdropFilter =
-      "url(#" + id + ") blur(" + o.blur + "px) saturate(" + o.saturate + ")";
+    el.style.backdropFilter = "url(#" + id + ")";
+    el.style.webkitBackdropFilter = "url(#" + id + ")";
 
     let timer = null;
     const ro = new ResizeObserver(function () {
@@ -225,6 +244,7 @@
         clearTimeout(timer);
         parts.filter.remove();
         el.style.backdropFilter = "";
+        el.style.webkitBackdropFilter = "";
       },
     };
   }

@@ -3132,6 +3132,7 @@ function bindAdminBlocks() {
     rs.setProperty('--glass-h', (Math.max(0, Math.min(35, +q.h || 14)) / 100).toFixed(3));
     rs.setProperty('--lg-fx', String(Math.max(10, Math.min(110, +q.fx || 34))));
     rs.setProperty('--lg-edge', String(Math.max(10, Math.min(90, +q.edge || 40))));
+    window.__lgGlassOverride = q; // живое превью для liquid-glass sweep
     document.body.classList.toggle('darkcards', !!S.settings.darkCards);
     scheduleGlassSweep();
   }
@@ -3139,8 +3140,9 @@ function bindAdminBlocks() {
     const q = { ...GLASS_DEF, ...(S.settings.glass || {}) };
     if (!$('glA')?.id) return;
     $('glA').value = q.a; $('glAo').value = q.a + '%';
-    const fx = $('glFx');
-    if (fx?.id) { fx.value = q.fx; $('glFxo').value = q.fx; $('glEdge').value = q.edge; $('glEdo').value = q.edge + '%'; }
+    const pairs = [['glB', 'glBo', q.b + 'px'], ['glS', 'glSo', q.s + '%'], ['glH', 'glHo', q.h + '%']];
+    pairs.forEach(([id, oid, v]) => { const el = $(id); if (el?.id) { el.value = q[id.slice(2).toLowerCase()] ?? { glB: q.b, glS: q.s, glH: q.h }[id]; $(oid).value = v; } });
+    if ($('glFx')?.id) { $('glFx').value = q.fx; $('glFxo').value = q.fx; $('glEdge').value = q.edge; $('glEdo').value = q.edge + '%'; }
     const dc = $('darkCardsChips');
     if (dc) dc.querySelectorAll('.chip').forEach((c) => c.classList.toggle('active', !!S.settings.darkCards === (c.dataset.dc === '1')));
   }
@@ -3164,14 +3166,20 @@ function bindAdminBlocks() {
   soft('qualityBtn')?.addEventListener('click', () => { const w = soft('qChipsWrap'); if (w) w.hidden = !w.hidden; haptic('light'); });
   $('wallClose').onclick = closeWallSheet;
   // ── жидкое стекло: живой предпросмотр, «Отмена» возвращает состояние до открытия ──
-  const GLASS_OUT = () => ({ a: +$('glA').value, fx: +$('glFx').value, edge: +$('glEdge').value, b: 22, s: 150, h: 14 });
+  const GLASS_OUT = () => ({ a: +$('glA').value, b: +$('glB').value, s: +$('glS').value, h: +$('glH').value, fx: +$('glFx').value, edge: +$('glEdge').value });
   let glassSweepT = 0;
   window.scheduleGlassSweep = () => { clearTimeout(glassSweepT); glassSweepT = setTimeout(() => { try { window.__lgSweep && window.__lgSweep(); } catch {} }, 260); };
   if (!$('glA').dataset.bound) {
     $('glA').dataset.bound = '1';
-    $('glA').oninput = () => { const g = GLASS_OUT(); $('glAo').value = g.a + '%'; applyGlass(g); };
-    $('glFx').oninput = () => { const g = GLASS_OUT(); $('glFxo').value = g.fx; applyGlass(g); };
-    $('glEdge').oninput = () => { const g = GLASS_OUT(); $('glEdo').value = g.edge + '%'; applyGlass(g); };
+    const outs = { glA: 'glAo', glB: 'glBo', glS: 'glSo', glH: 'glHo' };
+    Object.entries(outs).forEach(([id, oid]) => {
+      const el = $(id), o = $(oid);
+      if (!el?.id) return;
+      const fmt = (v) => id === 'glB' ? v + 'px' : v + '%';
+      el.oninput = () => { o.value = fmt(+el.value); applyGlass(GLASS_OUT()); };
+    });
+    $('glFx').oninput = () => { $('glFxo').value = +$('glFx').value; applyGlass(GLASS_OUT()); };
+    $('glEdge').oninput = () => { $('glEdo').value = $('glEdge').value + '%'; applyGlass(GLASS_OUT()); };
   }
   document.querySelectorAll('#darkCardsChips .chip').forEach((c) => c.onclick = () => {
     S.settings.darkCards = c.dataset.dc === '1';
@@ -3597,7 +3605,7 @@ function bindAdminBlocks() {
     }
   })();
   // QA-хук: ручное тестирование разделов модерации автотестами (не влияет на юзеров)
-  window.__miraiQA = { openAdmin, openAdSection, closeAdSection, applyBottomConfig, openTrack, wallSet, applyWall, saveSettingsDebounced, openMusic,
+  window.__miraiQA = { openAdmin, openAdSection, closeAdSection, applyBottomConfig, openTrack, wallSet, applyWall, saveSettingsDebounced, openMusic, applyGlass,
     setWallPhoto: async (url) => { await wallSet(url); S.settings.wall = 'photo'; saveSettingsDebounced(); paintWall(url); wallClass('photo'); syncWallTiles(); },
     setWallDim: (v) => { S.settings.wallDim = v; applyWallDim(v); },
     setLocalCover: async (tid, dataUrl) => { await coverSet(tid, dataUrl); const t = S.cur || { id: tid }; paintMini(t); if (S.trackOpen) openTrack(t, false); },
@@ -3610,26 +3618,44 @@ function bindAdminBlocks() {
     inst.forEach((x) => { try { x.destroy(); } catch {} });
     inst = [];
     if (!window.liquidGlass) return;
-    if (document.body.dataset.tier === 'low') return;
-    const q = { ...{ a: 13, fx: 34, edge: 40 }, ...(S.settings.glass || {}) };
-    const OPTS = { scale: -(+q.fx || 34), chroma: 1, border: Math.max(.04, Math.min(.16, (+q.edge || 40) / 400)), mapBlur: Math.max(6, Math.min(24, (+q.edge || 40) / 2.6)), blur: 1, saturate: 1.45, fallbackBlur: 12 };
-    document.querySelectorAll('.glass, .glass-real').forEach((el) => {
-      if (el.dataset.lgApplied) return;
+    if (S.settings.darkCards) { window.__lgApplied = 0; return; }
+    const q = { ...{ a: 13, fx: 34, edge: 40, b: 22, s: 150, h: 14 }, ...(window.__lgGlassOverride || S.settings.glass || {}) };
+    const OPTS = {
+      scale: -(+q.fx || 34),
+      chroma: 1,
+      border: Math.max(.04, Math.min(.16, (+q.edge || 40) / 400)),
+      mapBlur: Math.max(6, Math.min(24, (+q.edge || 40) / 2.6)),
+      blur: Math.max(1, Math.round((+q.b || 22) * .45)),
+      saturate: Math.max(1, (+q.s || 150) / 100),
+      fallbackBlur: Math.max(6, Math.min(30, +q.b || 22)),
+      filterBlur: Math.max(0, (+q.b || 22) * .35),
+      filterSaturate: Math.max(0.4, (+q.s || 150) / 100)
+    };
+    document.querySelectorAll('.glass, .glass-real, #island .iplate, #island .idisc-btn').forEach((el) => {
       if (el.closest('[hidden]') || el.closest('.sheet-backdrop')) return;
+      if (el.closest('#cropModal')) return;
       const r = el.getBoundingClientRect();
       if (!r.width || !r.height) return;
       if (r.width * r.height > 640 * 640) return;
-      try { el.dataset.lgApplied = '1'; inst.push(window.liquidGlass(el, OPTS)); } catch (e) {}
+      try {
+        const g = window.liquidGlass(el, OPTS);
+        el.classList.add('lg-live');
+        inst.push({ destroy() { try { g.destroy(); } catch {} el.classList.remove('lg-live'); el.style.backdropFilter = ''; el.style.webkitBackdropFilter = ''; } });
+      } catch (e) {}
     });
     window.__lgApplied = inst.length;
   };
   window.__lgSweep = run;
   let moT = 0;
-  const mo = new MutationObserver(() => { clearTimeout(moT); moT = setTimeout(() => { try { run(); } catch {} }, 200); });
-  mo.observe(document.body, { childList: true, subtree: true });
+  const mo = new MutationObserver(() => {
+    clearTimeout(moT);
+    moT = setTimeout(() => { mo.disconnect(); try { run(); } catch {} setTimeout(() => { try { mo.observe(document.body, { childList: true, subtree: true }); } catch {} }, 400); }, 260);
+  });
+  try { mo.observe(document.body, { childList: true, subtree: true }); } catch {}
   setTimeout(run, 350);
   window.addEventListener('mirai-tier', () => setTimeout(run, 120));
 })();
+
 
 
 /* ── v80: PRO-фото на плашках + обложка «Мой поток» + серверные cards ── */

@@ -784,15 +784,10 @@ body[data-wall="photo"] .tblurbg::after { background: rgba(4,4,5,.38); }
 }
 
 /* ── Слабые устройства / reduced motion ── */
-body[data-tier="medium"] * { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
-body[data-tier="medium"] .glass, body[data-tier="medium"] .glass-real { background: rgba(24,24,28,.87); }
-body[data-tier="medium"] .glass-live, body[data-tier="medium"] .glass-live.glass, body[data-tier="medium"] .glass-live.glass-real {
-  -webkit-backdrop-filter: blur(var(--glass-b)) saturate(var(--glass-s)) !important;
-  backdrop-filter: blur(var(--glass-b)) saturate(var(--glass-s)) !important;
-}
+body[data-tier="medium"] *:not(.lg-live) { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+body[data-tier="medium"] .glass:not(.lg-live), body[data-tier="medium"] .glass-real:not(.lg-live) { background: rgba(24,24,28,.87); }
 body[data-tier="low"] .bloom, body[data-tier="low"] .dotwave circle, body[data-tier="low"] .moodsphere .eye { animation: none !important; }
-body[data-tier="low"] * { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
-body[data-tier="low"] .glass, body[data-tier="low"] .glass-real { background: rgba(22,22,26,.88); }
+body[data-tier="low"] .glass:not(.lg-live), body[data-tier="low"] .glass-real:not(.lg-live) { background: rgba(22,22,26,.88); }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
 }
