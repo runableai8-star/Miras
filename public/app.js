@@ -3080,7 +3080,8 @@ function bindAdminBlocks() {
     if (w && w.startsWith('st:')) { paintWall(await wallGetKey(w.slice(3))); return; }
     if (w === 'photo') { paintWall(await wallGet()); return; }
     if (w && w !== 'photo' && !w.startsWith('st:')) { paintWall(null); return; }
-    paintWall(null);
+    paintWall('/brand/vinyl.jpg'); // стандарт: винил-пластинка
+    document.querySelectorAll('[data-wall="vinyl"]').forEach(b => b.classList.add('sel'));
   }
   async function initWall() {
     if (!S.settings.wall || S.settings.wall === '') { // стандарт: винил-пластинка для всех; своё фото — по выбору
