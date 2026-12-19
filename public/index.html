@@ -8,16 +8,14 @@
 <meta http-equiv="Expires" content="0">
 <meta name="theme-color" content="#050506">
 <title>Miras</title>
+<link rel="preload" as="image" href="/brand/knot.jpg" fetchpriority="high">
+<link rel="preload" as="image" href="/brand/knot.jpg" fetchpriority="high">
   <!-- brand -->
 <link rel="icon" href="/icons/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/icons/icon-192.png">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="preconnect" href="https://i1.sndcdn.com" crossorigin><link rel="preconnect" href="https://e-cdns-images.dzcdn.net" crossorigin><link rel="preconnect" href="https://is1-ssl.mzstatic.com" crossorigin>
-<link rel="preload" href="/fonts/onest-400.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="/fonts/onest-600.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="/fonts/onest-700.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="/fonts/marck-script-cyr.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/styles.css?v=78">
+<link rel="stylesheet" href="/styles.css?v=79">
 <script>/* Service Worker отключён: кэшировал устаревший shell. public/sw.js — самоуничтожающийся стейбл. */</script>
 </head>
 <body>
@@ -62,7 +60,7 @@
       </div>
       <div class="bento" id="bento">
         <!-- Моя музыка (переход в библиотеку) -->
-        <div class="bcard glass bmusic" data-go="surprise" id="heroMusic">
+        <div class="bcard glass glass-live" data-go="surprise" id="heroMusic">
           <div class="bheroinfo">
             <p class="blabel">Подборка для тебя</p>
             <h2 class="btitle">Мой поток</h2>
@@ -70,7 +68,7 @@
             <span class="btn-white" tabindex="-1"><svg viewBox="0 0 24 24" width="14" height="14"><path d="M9 6.5v11l9.5-5.5z" fill="#0a0a0c"/></svg>Удиви меня</span>
           </div>
           <div class="bheroart">
-            <div class="art3d"><img src="/brand/knot.jpg" alt="" width="112" height="112" loading="lazy" decoding="async"></div>
+            <div class="art3d"><img src="/brand/knot.jpg" alt="" width="112" height="112" fetchpriority="high"></div>
             <svg class="dotwave" viewBox="0 0 220 34" aria-hidden="true">
               <g fill="rgba(255,255,255,.5)"></g>
               <g id="dotwaveG" fill="rgba(255,255,255,.42)"></g>
@@ -649,7 +647,7 @@
     <button class="tabbtn ibtn-round glass-real active" data-tab="home" aria-label="Главная">
       <svg viewBox="0 0 24 24"><path d="M4 11.2 12 4l8 7.2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M6.5 10.5V19a1 1 0 0 0 1 1H10v-5h4v5h2.5a1 1 0 0 0 1-1v-8.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
     </button>
-    <button class="mini glass-real" id="islandMini" aria-label="Мини-плеер">
+    <button class="mini glass-real glass-live" id="islandMini" aria-label="Мини-плеер">
       <span class="miniava"><img id="miniImg" alt="" hidden></span>
       <span class="minitext"><b id="miniTitle">Miras</b><i id="miniArtist">музыка, которая рядом</i></span>
       <span class="miniplay" id="miniPlay">
@@ -683,6 +681,6 @@
 </script>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <script src="/liquid-glass.js?v=1"></script>
-<script src="/app.js?v=78"></script>
+<script src="/app.js?v=79"></script>
 </body>
 </html>

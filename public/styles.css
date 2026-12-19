@@ -28,7 +28,7 @@
 }
 * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 img { background: rgba(255,255,255,.05); }
-.glass, .glass-real, .bcard, .pcard { transform: translateZ(0); }
+.glass-live { transform: translateZ(0); }
 .bgchip:active { filter: brightness(.9); background: rgba(255,255,255,.07) }
 html { height: 100%; }
 body {
@@ -781,6 +781,18 @@ body[data-wall="photo"] .tblurbg::after { background: rgba(4,4,5,.38); }
 }
 
 /* ── Слабые устройства / reduced motion ── */
+body[data-tier="medium"] * { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+body[data-tier="medium"] .glass, body[data-tier="medium"] .glass-real { background: rgba(24,24,28,.87); }
+body[data-tier="medium"] .glass-live, body[data-tier="medium"] .glass-live.glass, body[data-tier="medium"] .glass-live.glass-real {
+  -webkit-backdrop-filter: blur(var(--glass-b)) saturate(var(--glass-s)) !important;
+  backdrop-filter: blur(var(--glass-b)) saturate(var(--glass-s)) !important;
+}
+body[data-tier="medium"] * { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+body[data-tier="medium"] .glass, body[data-tier="medium"] .glass-real { background: rgba(24,24,28,.87); }
+body[data-tier="medium"] .glass-live, body[data-tier="medium"] .glass-live.glass, body[data-tier="medium"] .glass-live.glass-real {
+  -webkit-backdrop-filter: blur(var(--glass-b)) saturate(var(--glass-s)) !important;
+  backdrop-filter: blur(var(--glass-b)) saturate(var(--glass-s)) !important;
+}
 body[data-tier="low"] .bloom, body[data-tier="low"] .dotwave circle, body[data-tier="low"] .moodsphere .eye { animation: none !important; }
 body[data-tier="low"] * { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
 body[data-tier="low"] .glass, body[data-tier="low"] .glass-real { background: rgba(22,22,26,.88); }
@@ -1153,3 +1165,11 @@ label.rowlbl output { color: var(--ink2); font-variant-numeric: tabular-nums; }
 @media (min-width: 1024px) {
   .wallcard { display: flex; flex-direction: column; gap: 18px; background: rgba(255,255,255,.045); border: 1px solid var(--gbrd2); border-radius: 24px; padding: 26px; }
 }
+
+/* perf v79: длинные списки рендерятся лениво, вне экрана пропускаются */
+#recentList, #resultsList, #libGrid, .chrows { content-visibility: auto; contain-intrinsic-size: auto 720px; }
+#scrMusic .musicstack { content-visibility: auto; contain-intrinsic-size: auto 900px; }
+
+/* perf v79: длинные списки рендерятся лениво, вне экрана пропускаются */
+#recentList, #resultsList, #libGrid, .chrows { content-visibility: auto; contain-intrinsic-size: auto 720px; }
+#scrMusic .musicstack { content-visibility: auto; contain-intrinsic-size: auto 900px; }

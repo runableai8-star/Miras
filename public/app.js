@@ -140,13 +140,45 @@
         if (weak || slow > frames * .3) setTier('medium');
         else setTier(mem <= 3 || cores <= 4 ? 'medium' : 'high');
         if (slow > frames * .55) setTier('low');
+        startFpsMonitor();
       }
     };
     requestAnimationFrame(probe);
   }
   function setTier(t) {
+    const prev = S.tier;
     S.tier = t;
     document.body.dataset.tier = t;
+    if (prev !== t) window.dispatchEvent(new CustomEvent('mirai-tier', { detail: t }));
+  }
+  // постоянный монитор: падение ниже 50fps на 3с — шаг вниз (только вниз, не вверх)
+  window.__miraiPerf = { fps: 0, tier: 'high', longTasks: 0, heapMB: 0 };
+  function startFpsMonitor() {
+    if (startFpsMonitor.on) return;
+    startFpsMonitor.on = true;
+    let frames = 0;
+    const tick = (now) => {
+      frames++;
+      const dt = now - (tick.p || now); tick.p = now;
+      if (dt > 0 && dt < 1000) tick.acc = (tick.acc || 0) + dt;
+      if (dt > 50) window.__miraiPerf.longTasks++;
+      if (!tick.t0) tick.t0 = now;
+      if (now - tick.t0 >= 1000) {
+        const fps = Math.round(frames * 1000 / (tick.acc || 1000));
+        window.__miraiPerf.fps = fps;
+        window.__miraiPerf.tier = S.tier;
+        try { if (performance.memory) window.__miraiPerf.heapMB = Math.round(performance.memory.usedJSHeapSize / 1048576); } catch {}
+        frames = 0; tick.acc = 0; tick.t0 = now;
+        tick.bad = (fps && fps < 50) ? (tick.bad || 0) + 1 : 0;
+        if (tick.bad >= 3 && S.settings.smooth !== 'max') {
+          tick.bad = 0;
+          if (S.tier === 'high') setTier('medium');
+          else if (S.tier === 'medium') setTier('low');
+        }
+      }
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
   }
   // re-evaluate on degradation
   
@@ -2582,14 +2614,20 @@
     }
   }
   // fx page visibility gating
+  let snapRaf = 0;
   $('trackSnap').addEventListener('scroll', () => {
+    if (snapRaf) return;
+    snapRaf = requestAnimationFrame(() => { snapRaf = 0; snapScrollSync(); });
+  }, { passive: true });
+  function snapScrollSync() {
     const p2 = $('tpage2');
+    if (!p2) return;
     const r = $('trackSnap').getBoundingClientRect();
     const vis = Math.min(1, Math.max(0, (r.bottom - p2.getBoundingClientRect().top) / r.height));
     const dots = $('pageDots').children;
     dots[0].classList.toggle('on', vis <= .5);
     dots[1].classList.toggle('on', vis > .5);
-  }, { passive: true });
+  }
   $('lyrRetry').onclick = () => { if (S.cur) { haptic('light'); loadLyrics(S.cur, true); } };
   $('tPeek').onclick = () => { $('trackSnap').scrollTo({ left: $('trackSnap').clientWidth, behavior: 'smooth' }); haptic('light'); };
 
@@ -3525,22 +3563,44 @@
     musicState: () => ({ tab: S.music.tab, q: S.music.q, sort: S.music.sort, saved: (S._musicFav || []).length, dl: (S.offline || []).length, hist: (S._musicHist || []).length }) };
 })();
 
-/* ── Liquid glass (Anubis) на всех стеклянных плашках ── */
+/* ── Liquid glass (Anubis): только ключевые поверхности, только tier high ── */
 (function buildLiquidGlassAll(){
   const OPTS = { scale: -34, chroma: 1, border: .13, mapBlur: 16, blur: 1, saturate: 1.45, fallbackBlur: 12 };
-  let pending = false;
+  const MAX_LIVE = 3;
+  let inst = [];
   const run = () => {
-    pending = false;
+    inst.forEach((x) => { try { x.destroy(); } catch {} });
+    inst = [];
     if (!window.liquidGlass) return;
-    document.querySelectorAll('.glass').forEach((el) => {
+    if (document.body.dataset.tier !== 'high') return;
+    const targets = [...document.querySelectorAll('.glass-live, .topbar .glass, #islandMini')].slice(0, MAX_LIVE);
+    targets.forEach((el) => {
       if (el.dataset.lgApplied) return;
-      // как в Anubis: стекло ставим только на плашки, видимые при загрузке/показе постоянных экранов.
-      // Шиты-оверлеи не трогаем: подмена backdrop-filter на SVG-фильтр ломает их фон в webview.
-      if (el.closest('[hidden]') || el.closest('.sheet-backdrop') || el.getClientRects().length === 0) return;
-      try { el.dataset.lgApplied = '1'; window.liquidGlass(el, OPTS); } catch (e) {}
+      if (el.getClientRects().length === 0) return;
+      try { el.dataset.lgApplied = '1'; inst.push(window.liquidGlass(el, OPTS)); } catch (e) {}
     });
   };
-  const schedule = () => { if (!pending) { pending = true; setTimeout(run, 120); } };
+  let pending = false;
+  const schedule = () => { if (!pending) { pending = true; setTimeout(() => { pending = false; run(); }, 150); } };
   schedule();
-  new MutationObserver(schedule).observe(document.documentElement, { childList: true, subtree: true });
+  window.addEventListener('mirai-tier', schedule);
 })();
+
+/* ── perf HUD: ?perf=1 или localStorage.miraiPerfHud=1 ── */
+(function perfHud(){
+  const on = new URLSearchParams(location.search).has('perf') || localStorage.getItem('miraiPerfHud') === '1';
+  if (!on) return;
+  const d = document.createElement('div');
+  d.style.cssText = 'position:fixed;z-index:99999;top:6px;right:6px;background:rgba(0,0,0,.78);color:#0f0;font:11px/1.5 monospace;padding:8px 10px;border-radius:10px;pointer-events:auto;white-space:pre';
+  document.body.appendChild(d);
+  setInterval(() => {
+    const p = window.__miraiPerf || {};
+    d.textContent = 'FPS ' + (p.fps || 0) + '\nTier ' + (p.tier || '?') + '\nLT ' + (p.longTasks || 0) + '\nHeap ' + (p.heapMB || 0) + 'MB';
+  }, 500);
+  d.onclick = () => { localStorage.setItem('miraiPerfHud', '0'); d.remove(); };
+})();
+
+/* ── Service Worker: shell + обложки + API-чтения (SWR) ── */
+if ('serviceWorker' in navigator && location.protocol === 'https:') {
+  addEventListener('load', () => { navigator.serviceWorker.register('/sw.js').catch(() => {}); });
+}
