@@ -976,7 +976,7 @@ function bindAdminBlocks() {
     };
     return el;
   }
-  function renderList(el, items, opts) { el.innerHTML = ''; items.forEach((t, i) => el.appendChild(trackRow(t, i, opts))); try { if (!opts || opts.menu !== false) (window.requestIdleCallback || ((f) => setTimeout(f, 180)))(() => { warmTrack(items[0]); warmTrack(items[1]); }); } catch {} }
+  function renderList(el, items, opts) { el.innerHTML = ''; items.forEach((t, i) => el.appendChild(trackRow(t, i, opts))); try { if (!opts || opts.menu !== false) (window.requestIdleCallback || ((f) => setTimeout(f, 80)))(() => { warmTrack(items[0]); warmTrack(items[1]); }); } catch {} }
 
   // ── stream prefetch: pointerdown warms /api/track (target: start <=600ms) ──
   S._warm = S._warm || new Map();
