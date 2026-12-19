@@ -45,3 +45,16 @@
 | Модерация | trackover перекрывает title/cover в /api/track и /api/search; cardBg виден на bento-плашках; label «Фон стеклянных плашек (везде)» |
 | Health | /api/ping → musicHealth lazy 15 мин + TG-алерт при ≥2 фейлах |
 | Ссылка | https://mirai-ach.pages.dev/?v=88 отправлена в TG (sent:true) |
+
+## v83 (20.12, утро) — задания юзера по референсам
+
+| # | Задание | Реализация | Пруф |
+|---|---|---|---|
+| 1 | Дефолты стекла = Ф1 (a8/b6/h21/fx44/edge48, dim 16%) | GLASS_DEF, sanitize, value=, миграция старых настроек | glassDef=true на проде |
+| 2 | Стандартный фон = винил (Ф2) у всех; своё фото остаётся выбором | /brand/vinyl.jpg, applyWall default, тайл «Винил (стандарт)» | wall=true |
+| 3 | Обложка Soul'd (Ф3) в «Удиви меня» и «Продолжить слушать» | /brand/herocover.jpg, server.heroCover default, lcImg fallback, placeholder-обложки | hero=true |
+| 4 | Стекло ВЕЗДЕ (панель, профиль, шиты, все плашки) | sweep: +sheet.glass, guard'ы сняты, MutationObserver attributes | 11 фильтров на b6=40 (2.1→14 stdDeviation у всех) |
+| 5 | Бар «ровнее в 100 раз» | bar.js v4: Catmull-Rom→безье, smoothstep-шея, ζ≈0.92 пружины, velocity-limits, DOM-skip в простое, сон при hidden | морф 60fps, path без фасеток |
+| 6 | Плеер без задержек | warm списка (80ms idle), warm поиска #1, старт 1.3с warm / 3.2с холодный | start=1339ms |
+| 7 | Тексты ПОД звук | rAF-синхронизация лирики (не timeupdate 4Гц), durFull матчинг | lyr=31 строка, seek/pause OK |
+| 8 | Бот: музыка как ЗВУК | webhook sendAudio первого трека; sendtrack без sendDocument-фолбэка | /tmp/wh.js check OK |
