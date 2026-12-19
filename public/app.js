@@ -1903,22 +1903,24 @@ function bindAdminBlocks() {
     setState('buffering');
     S._tm.playCalled = performance.now();
     clearTimeout(S._wdT);
-    S._wdT = setTimeout(() => { // страж: за 2с звук не пошёл (currentTime==0) → alt-кандидат, после 3 — спокойная ошибка
-      clearTimeout(S._playWd);
-      clearTimeout(S._playWd);
-      if (rid !== S.reqId || S.audio.currentTime > 0.05 || S.state === 'error' || S.state === 'paused') return;
+    const wdTick = () => { // страж: перезагрузка src убивала медленный старт (abort→alt→abort) — теперь ждём буферизацию,
+      if (rid !== S.reqId) return;          // alt-ретрай только по реальной media-ошибке, жёсткий лимит — 12с watchdog
+      if (S.audio.currentTime > 0.05 || S.state === 'error' || S.state === 'paused') return;
+      if (!S.audio.error) { S._wdT = setTimeout(wdTick, 2000); return; } // ещё качается/буферизуется
       const alt = (S._alt || 0) + 1; S._alt = alt;
       if (alt <= 2) {
         const sep = url.includes('?') ? '&' : '?';
         S.audio.src = `${url}${sep}alt=${alt}&r=${rid}`;
         S._tm.playCalled = performance.now();
         S.audio.play().catch(() => {});
-      } else {
-        tNote('Не удалось начать воспроизведение — нажми ещё раз');
-        setState('error'); setPlayLoading(false); syncPlayIcon(false); S.playing = false;
-        S._tm.fail = true; sendTiming();
+        S._wdT = setTimeout(wdTick, 2000);
+        return;
       }
-    }, 2000);
+      tNote('Не удалось начать воспроизведение — нажми ещё раз');
+      setState('error'); setPlayLoading(false); syncPlayIcon(false); S.playing = false;
+      S._tm.fail = true; sendTiming();
+    };
+    S._wdT = setTimeout(wdTick, 2000);
     try { await S.audio.play(); } catch (e) { if (rid === S.reqId) { setState('paused'); syncPlayIcon(false); } return; }
     if (rid !== S.reqId) return;
     // звук может резолвнуться без реального старта — pause-глиф включит 'playing'; здесь только буферизация
