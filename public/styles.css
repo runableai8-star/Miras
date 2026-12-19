@@ -988,7 +988,7 @@ label.rowlbl output { color: var(--ink2); font-variant-numeric: tabular-nums; }
 #screenHome .pillgo { padding: 11px 20px !important; font-size: 14px !important; font-weight: 600; border-radius: 999px; }
 
 /* hero card */
-#screenHome .bmusic { padding: 22px 20px 18px; min-height: 196px; border-radius: 28px !important; gap: 8px; box-shadow: none; border: 1px solid var(--gbrd2); background: rgba(255,255,255,.055) !important; }
+#screenHome .bmusic { padding: 22px 20px 18px; min-height: 196px; border-radius: 28px !important; gap: 8px; box-shadow: none; border: 1px solid var(--gbrd2); background-color: rgba(255,255,255,.055) !important; }
 #screenHome .blabel { font-size: 10.5px !important; letter-spacing: .22em; color: rgba(255,255,255,.5); font-weight: 600; text-transform: uppercase; white-space: nowrap !important; }
 #screenHome .bmusic .btitle { font-size: 30px !important; font-weight: 700; letter-spacing: -.015em; line-height: 1.12; margin: 7px 0 7px; }
 #screenHome .bmusic .bsub { font-size: 14px; color: rgba(255,255,255,.62); margin-bottom: 14px; white-space: nowrap; }
@@ -998,7 +998,7 @@ label.rowlbl output { color: var(--ink2); font-variant-numeric: tabular-nums; }
 #screenHome .dotwave { width: 168px; margin-top: 8px; opacity: .7; }
 
 /* mood card */
-#screenHome .bmood { padding: 20px; border-radius: 28px !important; border: 1px solid var(--gbrd2); background: rgba(255,255,255,.045) !important; box-shadow: none; min-height: 128px; }
+#screenHome .bmood { padding: 20px; border-radius: 28px !important; border: 1px solid var(--gbrd2); background-color: rgba(255,255,255,.045) !important; box-shadow: none; min-height: 128px; }
 #screenHome .bmood .blabel { font-size: 10.5px !important; letter-spacing: .14em; color: rgba(255,255,255,.5); font-weight: 600; }
 #screenHome .bmood .btitle { font-size: 22px !important; font-weight: 700; letter-spacing: -.01em; margin: 8px 0 6px; }
 #screenHome .bmood .bsub { font-size: 13.5px; color: rgba(255,255,255,.6); white-space: nowrap; }
