@@ -1239,3 +1239,11 @@ body.darkcards .ibar-shape { fill-opacity: 1; }
 .island[data-bar="v2"] { gap: 0; padding: 0; border-radius: 0; background: none; border: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
 .island[data-bar="v2"]::before, .island[data-bar="v2"]::after { content: none !important; }
 .island[data-bar="v2"] .ibtn-round::after { content: none !important; }
+
+/* v82: бейдж превью 30с + компакты PRO-кнопок */
+.pvbadge { display: inline-flex; align-items: center; font-size: 10px; font-weight: 600; letter-spacing: .04em; color: #ffd977; background: rgba(255,190,60,.12); border: 1px solid rgba(255,190,60,.35); border-radius: 999px; padding: 3px 9px; margin-left: 8px; vertical-align: 2px; }
+#proGlassCard .btn-ghost { border-radius: 14px; }
+
+/* v82: бейдж превью 30с + компакты PRO-кнопок */
+.pvbadge { display: inline-flex; align-items: center; font-size: 10px; font-weight: 600; letter-spacing: .04em; color: #ffd977; background: rgba(255,190,60,.12); border: 1px solid rgba(255,190,60,.35); border-radius: 999px; padding: 3px 9px; margin-left: 8px; vertical-align: 2px; }
+#proGlassCard .btn-ghost { border-radius: 14px; }

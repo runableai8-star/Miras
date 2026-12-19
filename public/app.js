@@ -727,7 +727,7 @@ function bindAdminCards() {
   const save = (patch, msg) => api('/admin/cards', { method: 'POST', body: patch }).then((d) => { if (d?.ok) { toast(msg); haptic('success'); window.__mirasCards = { ...window.__mirasCards, ...d.data }; window.__applyHeroCover && window.__applyHeroCover(); window.__applyCardBg && window.__applyCardBg(); } else toast(d?.error?.msg || 'Ошибка'); }).catch(() => toast('Сеть недоступна'));
   document.getElementById('adHeroCoverSave').onclick = () => save({ heroCover: url.value.trim() || null }, 'Обложка сохранена');
   document.getElementById('adHeroCoverDel').onclick = () => { url.value = ''; save({ heroCover: null }, 'Обложка удалена'); const pv = document.getElementById('adHeroCoverPrev'); if (pv) pv.hidden = true; };
-  document.getElementById('adHeroCoverFile').onclick = () => { const i = document.getElementById('adHeroCoverF'); i.onchange = async () => { const f = i.files?.[0]; if (!f) return; const bmp = await createImageBitmap(f); const k = Math.min(1, 640 / Math.max(bmp.width, bmp.height)); const c = document.createElement('canvas'); c.width = bmp.width * k | 0; c.height = bmp.height * k | 0; c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height); const durl = c.toDataURL('image/jpeg', .8); url.value = 'data:'; save({ heroCover: durl }, 'Обложка сохранена'); const pv = document.getElementById('adHeroCoverPrev'); pv.src = durl; pv.hidden = false; }; i.click(); };
+  document.getElementById('adHeroCoverFile').onclick = () => { const i = document.getElementById('adHeroCoverF'); i.onchange = async () => { const f = i.files?.[0]; if (!f) return; const bmp = await createImageBitmap(f); const k = Math.min(1, 640 / Math.max(bmp.width, bmp.height)); const c = document.createElement('canvas'); c.width = bmp.width * k | 0; c.height = bmp.height * k | 0; c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height); const durl = c.toDataURL('image/jpeg', .8); save({ heroCover: durl }, 'Обложка сохранена'); url.value = '(загружено из файла)'; const pv = document.getElementById('adHeroCoverPrev'); pv.src = durl; pv.hidden = false; }; i.click(); };
   const bgUrl = document.getElementById('adCardBgUrl');
   document.getElementById('adCardBgSave').onclick = () => save({ cardBg: bgUrl.value.trim() || null }, 'Фон плашек сохранён');
   document.getElementById('adCardBgDel').onclick = () => { bgUrl.value = ''; save({ cardBg: null }, 'Фон плашек удалён'); };
@@ -849,6 +849,7 @@ function bindAdminBlocks() {
       const [me, st] = await Promise.all([api('/me'), api('/settings')]);
       S.user = me.user; S.user.hasAvatar = !!me.has_avatar; S.user.hasTgPhoto = !!me.has_tg_photo;
       S.pro = me.pro; S.owner = me.owner; S.mod = !!me.mod;
+      try { window.dispatchEvent(new CustomEvent('mirai-me')); } catch {}
       S.freeLimit = me.free_limit; S.used = me.used_searches; S.offLimit = me.offline_limit || OFFLINE_LIMIT_FREE;
       S.settings = st.settings || {};
       if (S.settings.effect) { delete S.settings.effect; delete S.settings.effParams; saveSettingsDebounced(); } // fx-фоны по умолчанию выключены (галерея удалена)
@@ -894,6 +895,10 @@ function bindAdminBlocks() {
 
   // ── track row rendering ──
   const MARK_SVG = '<svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="46" fill="none" stroke="#fff" stroke-width="10" opacity=".3"/><circle cx="60" cy="60" r="9" fill="#fff"/></svg>';
+
+  function previewBadge(t) {
+    return (t && t.preview) ? '<span class="pvbadge">Превью 30с</span>' : '';
+  }
   function coverEl(t, cls = 'tcover') {
     const d = document.createElement('div');
     d.className = t.cover ? `${cls} cv` : `${cls} ph`;
@@ -1759,7 +1764,7 @@ function bindAdminBlocks() {
     const rid = ++S.reqId; // invalidate in-flight stream/lyrics of the previous track
     S.cur = t;
     $('tTitle').textContent = t.title || '—';
-    $('tArtist').textContent = t.artist || '—';
+    $('tArtist').textContent = (t.artist || '—') + (t.preview ? ' · превью 30 с' : '');
     $('tMeta').textContent = [t.genre, t.dur ? fmt(t.dur) : '', t.preview30 ? 'фрагмент 30 с' : 'полный трек'].filter(Boolean).join(' · ');
     const img = $('tCover'), ph = document.querySelector('.tcoverbox .ph-fill');
     initDial();
@@ -1850,6 +1855,7 @@ function bindAdminBlocks() {
     ensureAudio();
     try { if (S.ctx?.state === 'suspended') S.ctx.resume().catch(() => {}); } catch {} // без await — жест не теряем
     setState('loading');
+    armPlayWatchdog(S.cur, S.reqId);
     syncPlayIcon(false); // §1.2: pause-глиф НЕ рисуем до фактического звука; его включит audio 'playing'
     hardResetAudio();
     // сохраняем user-gesture: синхронный play() до любых await
@@ -1889,6 +1895,8 @@ function bindAdminBlocks() {
     S._tm.playCalled = performance.now();
     clearTimeout(S._wdT);
     S._wdT = setTimeout(() => { // страж: за 2с звук не пошёл (currentTime==0) → alt-кандидат, после 3 — спокойная ошибка
+      clearTimeout(S._playWd);
+      clearTimeout(S._playWd);
       if (rid !== S.reqId || S.audio.currentTime > 0.05 || S.state === 'error' || S.state === 'paused') return;
       const alt = (S._alt || 0) + 1; S._alt = alt;
       if (alt <= 2) {
@@ -2465,6 +2473,28 @@ function bindAdminBlocks() {
     const j = S.queue.findIndex(x => x.id === t.id);
     S.qIndex = j >= 0 ? j : i;
     playFromList(t);
+  }
+  function prefetchNextLyrics() {
+    try {
+      if (!S.queue || !S.queue.length || !S.cur) return;
+      const i = S.queue.findIndex((x) => x.id === S.cur.id);
+      const nx = S.queue[(i + 1) % S.queue.length];
+      if (nx && nx.id && !S._lrcPrefetched?.has?.(nx.id)) {
+        (S._lrcPrefetched = S._lrcPrefetched || new Set()).add(nx.id);
+        api(`/lyrics?id=${encodeURIComponent(nx.id)}&title=${encodeURIComponent(nx.title || '')}&artist=${encodeURIComponent(nx.artist || '')}&dur=${nx.dur || 0}`).catch(() => {});
+      }
+    } catch {}
+  }
+  function prefetchNextLyrics() {
+    try {
+      if (!S.queue || !S.queue.length || !S.cur) return;
+      const i = S.queue.findIndex((x) => x.id === S.cur.id);
+      const nx = S.queue[(i + 1) % S.queue.length];
+      if (nx && nx.id && !S._lrcPrefetched?.has?.(nx.id)) {
+        (S._lrcPrefetched = S._lrcPrefetched || new Set()).add(nx.id);
+        api(`/lyrics?id=${encodeURIComponent(nx.id)}&title=${encodeURIComponent(nx.title || '')}&artist=${encodeURIComponent(nx.artist || '')}&dur=${nx.dur || 0}`).catch(() => {});
+      }
+    } catch {}
   }
   function startProgTimer() {
     clearInterval(S.progTimer);
@@ -3140,8 +3170,8 @@ function bindAdminBlocks() {
     const q = { ...GLASS_DEF, ...(S.settings.glass || {}) };
     if (!$('glA')?.id) return;
     $('glA').value = q.a; $('glAo').value = q.a + '%';
-    const pairs = [['glB', 'glBo', q.b + 'px'], ['glS', 'glSo', q.s + '%'], ['glH', 'glHo', q.h + '%']];
-    pairs.forEach(([id, oid, v]) => { const el = $(id); if (el?.id) { el.value = q[id.slice(2).toLowerCase()] ?? { glB: q.b, glS: q.s, glH: q.h }[id]; $(oid).value = v; } });
+    const pairs = [['glB', 'glBo', q.b + 'px'], ['glH', 'glHo', q.h + '%']];
+    pairs.forEach(([id, oid, v]) => { const el = $(id); if (el?.id) { el.value = { glB: q.b, glH: q.h }[id]; $(oid).value = v; } });
     if ($('glFx')?.id) { $('glFx').value = q.fx; $('glFxo').value = q.fx; $('glEdge').value = q.edge; $('glEdo').value = q.edge + '%'; }
     const dc = $('darkCardsChips');
     if (dc) dc.querySelectorAll('.chip').forEach((c) => c.classList.toggle('active', !!S.settings.darkCards === (c.dataset.dc === '1')));
@@ -3166,12 +3196,12 @@ function bindAdminBlocks() {
   soft('qualityBtn')?.addEventListener('click', () => { const w = soft('qChipsWrap'); if (w) w.hidden = !w.hidden; haptic('light'); });
   $('wallClose').onclick = closeWallSheet;
   // ── жидкое стекло: живой предпросмотр, «Отмена» возвращает состояние до открытия ──
-  const GLASS_OUT = () => ({ a: +$('glA').value, b: +$('glB').value, s: +$('glS').value, h: +$('glH').value, fx: +$('glFx').value, edge: +$('glEdge').value });
+  const GLASS_OUT = () => ({ a: +$('glA').value, b: +$('glB').value, s: 150, h: +$('glH').value, fx: +$('glFx').value, edge: +$('glEdge').value });
   let glassSweepT = 0;
   window.scheduleGlassSweep = () => { clearTimeout(glassSweepT); glassSweepT = setTimeout(() => { try { window.__lgSweep && window.__lgSweep(); } catch {} }, 260); };
   if (!$('glA').dataset.bound) {
     $('glA').dataset.bound = '1';
-    const outs = { glA: 'glAo', glB: 'glBo', glS: 'glSo', glH: 'glHo' };
+    const outs = { glA: 'glAo', glB: 'glBo', glH: 'glHo' };
     Object.entries(outs).forEach(([id, oid]) => {
       const el = $(id), o = $(oid);
       if (!el?.id) return;
@@ -3675,6 +3705,8 @@ function bindAdminBlocks() {
     if (!img) return;
     const mine = S.settings.heroCover;
     if (mine === 'none') { img.hidden = true; return; }
+    if (mine === '') { img.hidden = false; img.src = server.heroCover || '/brand/knot.jpg'; return; }
+    if (mine === '') { img.hidden = false; img.src = server.heroCover || '/brand/knot.jpg'; return; }
     if (mine) { img.hidden = false; img.src = mine; return; }
     if (server.heroCover) { img.hidden = false; img.src = server.heroCover; return; }
     img.hidden = false; img.src = '/brand/knot.jpg';
@@ -3737,20 +3769,21 @@ function bindAdminBlocks() {
     };
   }
   function pickFile(cb) { const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.onchange = () => { if (inp.files?.[0]) cb(inp.files[0]); }; inp.click(); }
-  const isPro = () => !!(S.me && (S.me.pro || S.me.owner || S.me.mod));
+  const isPro = () => !!(S.pro || S.owner || S.mod);
   const proUI = () => {
     const lock = document.getElementById('proLockHint');
     const on = isPro();
-    ['proWallBtn', 'proCoverBtn', 'proCoverDel'].forEach((id) => { const b = document.getElementById(id); if (b) b.disabled = !on; });
     if (lock) lock.style.display = on ? 'none' : 'block';
+    const wl = document.getElementById('proWallDel');
+    if (wl) wl.hidden = !S.settings.cardWall;
   };
   window.__proUI = proUI;
-  const pw = document.getElementById('proWallBtn');
-  if (pw) pw.onclick = () => { if (!isPro()) return toast('Доступно с PRO'); pickFile((f) => openCrop(f, 1.6, (url) => { S.settings.cardWall = url; saveSettingsDebounced(); applyCardBg(); toast('Фон плашек обновлён'); haptic('success'); })); };
-  const pc = document.getElementById('proCoverBtn');
-  if (pc) pc.onclick = () => { if (!isPro()) return toast('Доступно с PRO'); pickFile((f) => openCrop(f, 1, (url) => { S.settings.heroCover = url; saveSettingsDebounced(); applyHeroCover(); toast('Обложка обновлена'); haptic('success'); })); };
-  const pd = document.getElementById('proCoverDel');
-  if (pd) pd.onclick = () => { if (!isPro()) return toast('Доступно с PRO'); S.settings.heroCover = 'none'; saveSettingsDebounced(); applyHeroCover(); toast('Обложка убрана'); haptic('medium'); };
+  const bind = (id, fn) => { const b = document.getElementById(id); if (b && !b.dataset.pb) { b.dataset.pb = '1'; b.onclick = fn; } };
+  const need = () => { if (!isPro()) { toast('Свои обои плашек доступны с PRO'); return false; } return true; };
+  bind('proWallBtn', () => { if (!need()) return; pickFile((f) => openCrop(f, 1.6, (url) => { S.settings.cardWall = url; saveSettingsDebounced(); applyCardBg(); proUI(); toast('Фон плашек обновлён'); haptic('success'); })); });
+  bind('proCoverBtn', () => { if (!need()) return; pickFile((f) => openCrop(f, 1, (url) => { S.settings.heroCover = url; saveSettingsDebounced(); applyHeroCover(); toast('Обложка обновлена'); haptic('success'); })); });
+  bind('proWallDel', () => { if (!need()) return; S.settings.cardWall = ''; saveSettingsDebounced(); applyCardBg(); proUI(); toast('Обычный фон плашек'); haptic('medium'); });
+  bind('proCoverDel', () => { if (!need()) return; S.settings.heroCover = ''; saveSettingsDebounced(); applyHeroCover(); toast('Стандартная обложка'); haptic('medium'); });
   window.addEventListener('mirai-me', proUI);
   setTimeout(() => { applyHeroCover(); applyCardBg(); proUI(); }, 300);
 })();

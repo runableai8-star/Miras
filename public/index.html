@@ -16,7 +16,7 @@
 <link rel="preconnect" href="https://i1.sndcdn.com" crossorigin><link rel="preconnect" href="https://e-cdns-images.dzcdn.net" crossorigin><link rel="preconnect" href="https://is1-ssl.mzstatic.com" crossorigin>
 <link rel="preload" href="/fonts/onest-600.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/onest-700.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/styles.css?v=81">
+<link rel="stylesheet" href="/styles.css?v=82">
 <script>/* Service Worker отключён: кэшировал устаревший shell. public/sw.js — самоуничтожающийся стейбл. */</script>
 </head>
 <body>
@@ -485,7 +485,7 @@
           <img id="adHeroCoverPrev" alt="" hidden style="width:84px;height:84px;border-radius:16px;margin-top:10px;object-fit:cover">
         </div>
         <div class="pcard glass" style="padding:14px;margin-top:12px">
-          <p class="blabel">Фон плашек «Мой поток» / «Пульс настроения»</p>
+          <p class="blabel">Фон стеклянных плашек (везде)</p>
           <p class="bs" style="margin:4px 0 10px;color:var(--ink3)">Картинка-фон под стеклом. Применится у всех.</p>
           <input class="glass-input" id="adCardBgUrl" placeholder="URL картинки (https://…)" style="width:100%;margin-bottom:8px">
           <div style="display:flex;gap:8px">
@@ -638,11 +638,9 @@
         <input type="range" class="glsl" id="glA" min="8" max="40" step="1" value="13">
         <label class="rowlbl">Размытие <output id="glBo">22px</output></label>
         <input type="range" class="glsl" id="glB" min="6" max="40" step="1" value="22">
-        <label class="rowlbl">Насыщенность <output id="glSo">150%</output></label>
-        <input type="range" class="glsl" id="glS" min="80" max="220" step="5" value="150">
         <label class="rowlbl">Яркость бликов <output id="glHo">14%</output></label>
         <input type="range" class="glsl" id="glH" min="0" max="35" step="1" value="14">
-        <label class="rowlbl">Интенсивность эффекта (Anubis) <output id="glFxo">34</output></label>
+        <label class="rowlbl">Эффект краев <output id="glFxo">34</output></label>
         <input type="range" class="glsl" id="glFx" min="10" max="110" step="2" value="34">
         <label class="rowlbl">Эффект по внутренним краям <output id="glEdo">40%</output></label>
         <input type="range" class="glsl" id="glEdge" min="10" max="90" step="2" value="40">
@@ -657,12 +655,13 @@
         <p class="bs" style="margin:8px 0 0;color:var(--ink3)">Тёмные плашки заменяют стекло на обычные тёмные карточки — помогает на слабых устройствах.</p>
       </div>
       <div class="pcard glass" style="margin-top:14px;padding:14px" id="proGlassCard">
-        <label class="rowlbl" style="margin:0 0 4px">PRO <span class="probadge">PRO</span></label>
-        <p class="bs" style="margin:0 0 10px;color:var(--ink3)">Фон стеклянных плашек — из своего фото, и своя обложка на плашке «Удиви меня».</p>
-        <div style="display:flex;gap:8px">
-          <button class="btn-ghost" id="proWallBtn" style="flex:1">Фон плашек из фото</button>
-          <button class="btn-ghost" id="proCoverBtn" style="flex:1">Обложка «Мой поток»</button>
-          <button class="btn-ghost" id="proCoverDel" style="flex:.7">Убрать</button>
+        <label class="rowlbl" style="margin:0 0 4px">Свои обои плашек <span class="probadge">PRO</span></label>
+        <p class="bs" style="margin:0 0 10px;color:var(--ink3)">Поставь свою фотографию внутрь стеклянных плашек и на обложку «Мой поток». Выбери область фото пальцем.</p>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+          <button class="btn-ghost" id="proWallBtn" style="padding:10px 8px;font-size:13px">🖼 Фон плашек</button>
+          <button class="btn-ghost" id="proCoverBtn" style="padding:10px 8px;font-size:13px">🎵 Обложка «Мой поток»</button>
+          <button class="btn-ghost" id="proWallDel" style="padding:10px 8px;font-size:13px">↩ Вернуть фон</button>
+          <button class="btn-ghost" id="proCoverDel" style="padding:10px 8px;font-size:13px">↩ Вернуть обложку</button>
         </div>
         <p class="bs" id="proLockHint" style="margin:8px 0 0;color:var(--ink3);display:none">Доступно с PRO.</p>
       </div>
@@ -742,7 +741,7 @@
       </div>
     </div>
   </div>
-<script src="/bar.js?v=2"></script>
-<script src="/app.js?v=82"></script>
+<script src="/bar.js?v=3"></script>
+<script src="/app.js?v=83"></script>
 </body>
 </html>

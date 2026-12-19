@@ -49,6 +49,16 @@ function overApplyAll(map, items) {
 }
 
 function publicTrack(t) {
+  if (t && (t.id || '').startsWith('dz_')) t = { ...t, preview: true, src: 'deezer-preview' };
+  if (t && (t.id || '').startsWith('it_')) t = { ...t, preview: true, src: 'itunes-preview' };
+  if (t && (t.id || '').startsWith('dz_')) t = { ...t, preview: true, src: 'deezer-preview' };
+  if (t && (t.id || '').startsWith('it_')) t = { ...t, preview: true, src: 'itunes-preview' };
+  if (t && (t.id || '').startsWith('dz_')) t = { ...t, preview: true, src: 'deezer-preview' };
+  if (t && (t.id || '').startsWith('it_')) t = { ...t, preview: true, src: 'itunes-preview' };
+  if (t && (t.id || '').startsWith('dz_')) t = { ...t, preview: true, src: 'deezer-preview' };
+  if (t && (t.id || '').startsWith('it_')) t = { ...t, preview: true, src: 'itunes-preview' };
+  if (t && (t.id || '').startsWith('dz_')) t = { ...t, preview: true, src: 'deezer-preview' };
+  if (t && (t.id || '').startsWith('it_')) t = { ...t, preview: true, src: 'itunes-preview' };
   if (!t) return t;
   const { streamHint, sid, _src, _w, _score, ia, ...rest } = t;
   return rest; // never expose internal source names or raw stream hints
@@ -175,7 +185,7 @@ export async function onRequest({ request, env, params, waitUntil }) {
       const d = (await db.kvGet(env, 'cardassets')) || {};
       return json({ heroCover: d.heroCover || null, cardBg: d.cardBg || null });
     }
-    if (route === 'ping') return json({ ok: true, t: Date.now() });
+    if (route === 'ping') { musicHealth(env).catch(() => {}); return json({ ok: true, t: Date.now() }); }
     if (route === 'guest-start' && method === 'POST') {
       // веб-версия: выдать/подтвердить гостевую сессию (в Telegram не используется)
       const body = await request.json().catch(() => ({}));
@@ -1158,8 +1168,22 @@ async function streamRoute(request, env, url) {
       origin = `https://archive.org/download/${rest.slice(0, cut)}/${encodeURIComponent(rest.slice(cut + 1))}`;
     }
   } else if (id.startsWith('it_') || id.startsWith('dz_')) {
-    // full-length rule: previews are never streamed
-    return new Response('no origin', { status: 404 });
+    // official 30s preview (Deezer/iTunes public API field) — единственный легальный источник для этих id
+    let pv = await db.kvGet(env, `pv:${id}`);
+    if (!pv || !pv.url) {
+      const meta = await lookupPreview(id);
+      if (!meta || !meta.hint) return new Response('no preview', { status: 404 });
+      pv = { url: meta.hint };
+      await db.kvSet(env, `pv:${id}`, pv, 86400);
+    }
+    const upc = await fetch(pv.url, { headers: range ? { Range: range } : {}, redirect: 'follow', signal: AbortSignal.timeout(7000) });
+    const hc = new Headers();
+    for (const k of ['content-type', 'content-length', 'content-range', 'accept-ranges']) { const v = upc.headers.get(k); if (v) hc.set(k, v); }
+    if (!hc.has('accept-ranges')) hc.set('accept-ranges', 'bytes');
+    hc.set('Content-Type', hc.get('content-type') || 'audio/mpeg');
+    hc.set('Access-Control-Allow-Origin', '*');
+    hc.set('Cache-Control', 'public, max-age=86400, immutable');
+    return new Response(upc.body, { status: upc.status, headers: hc });
   } else {
     let hint = await db.cacheGet(env, `hint:${id}`);
     if (!hint || !hint.hint) {
@@ -1242,6 +1266,69 @@ async function vsbStream(request, env, id) {
 }
 
 // ── lyrics (LRCLIB only when Grok disabled) ──
+
+// ── music health-check: lazy каждые 15 мин, 3 трека-маяка, алерт владельцу при сбое ──
+async function musicHealth(env) {
+  const last = await db.kvGet(env, 'musichealth') || {};
+  if (last.ts && Date.now() - last.ts < 15 * 60 * 1000) return last;
+  const probes = ['sc_2220184487', 'au_2x6rAy', 'dz_4144483362'];
+  const res = {};
+  for (const pid of probes) {
+    try {
+      let ok = false;
+      if (pid.startsWith('sc_')) { const m = await scTrackMeta(env, pid.slice(3)); ok = !!(m && m.title); }
+      else if (pid.startsWith('au_')) { const m = await audiusTrack(pid.slice(3)); ok = !!(m && m.title); }
+      else if (pid.startsWith('dz_')) { const m = await lookupPreview(pid); ok = !!(m && m.hint); }
+      res[pid.slice(0, 2)] = ok ? 'ok' : 'fail';
+    } catch { res[pid.slice(0, 2)] = 'fail'; }
+  }
+  const failed = Object.values(res).filter(v => v === 'fail').length;
+  const rec = { ts: Date.now(), res, failed, alerted: false };
+  if (failed >= 2 && !last.alertedAtSpike) {
+    try {
+      const msg = `Miras music health: ${failed}/3 источников не ответили (${JSON.stringify(res)})`;
+      await fetch(`https://api.telegram.org/bot${env.BOT_TOKEN}/sendMessage`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ chat_id: OWNER(env), text: msg }) });
+      rec.alerted = true;
+    } catch {}
+  }
+  if (failed < 2) rec.alertedAtSpike = false;
+  else rec.alertedAtSpike = last.alertedAtSpike || true;
+  await db.kvSet(env, 'musichealth', rec, 86400);
+  return rec;
+}
+
+
+
+// ── music health-check: lazy каждые 15 мин, 3 трека-маяка, алерт владельцу при сбое ──
+async function musicHealth(env) {
+  const last = await db.kvGet(env, 'musichealth') || {};
+  if (last.ts && Date.now() - last.ts < 15 * 60 * 1000) return last;
+  const probes = ['sc_2220184487', 'au_2x6rAy', 'dz_4144483362'];
+  const res = {};
+  for (const pid of probes) {
+    try {
+      let ok = false;
+      if (pid.startsWith('sc_')) { const m = await scTrackMeta(env, pid.slice(3)); ok = !!(m && m.title); }
+      else if (pid.startsWith('au_')) { const m = await audiusTrack(pid.slice(3)); ok = !!(m && m.title); }
+      else if (pid.startsWith('dz_')) { const m = await lookupPreview(pid); ok = !!(m && m.hint); }
+      res[pid.slice(0, 2)] = ok ? 'ok' : 'fail';
+    } catch { res[pid.slice(0, 2)] = 'fail'; }
+  }
+  const failed = Object.values(res).filter(v => v === 'fail').length;
+  const rec = { ts: Date.now(), res, failed, alerted: false };
+  if (failed >= 2 && !last.alertedAtSpike) {
+    try {
+      const msg = `Miras music health: ${failed}/3 источников не ответили (${JSON.stringify(res)})`;
+      await fetch(`https://api.telegram.org/bot${env.BOT_TOKEN}/sendMessage`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ chat_id: OWNER(env), text: msg }) });
+      rec.alerted = true;
+    } catch {}
+  }
+  if (failed < 2) rec.alertedAtSpike = false;
+  else rec.alertedAtSpike = last.alertedAtSpike || true;
+  await db.kvSet(env, 'musichealth', rec, 86400);
+  return rec;
+}
+
 async function lyricsRoute(env, url) {
   const id = url.searchParams.get('id') || '';
   const title = (url.searchParams.get('title') || '').trim();
@@ -1261,21 +1348,24 @@ async function lyricsRoute(env, url) {
     // candidate pairs: cleaned title × cleaned artist ( tolerate ±5s via no-duration retry )
     const pairs = lyricCandidates(title, artist);
     const UA = { 'User-Agent': 'mirai-app' };
-    const gets = await Promise.all(pairs.map(([t, a, withDur]) => {
+    const gets = await Promise.all(pairs.filter(([t, a]) => a).map(([t, a, withDur]) => {
       const u = `https://lrclib.net/api/get?track_name=${encodeURIComponent(t)}&artist_name=${encodeURIComponent(a)}${withDur && dur ? `&duration=${dur}` : ''}`;
       return fetch(u, { headers: UA, signal: AbortSignal.timeout(3800) }).then(r => r.json()).catch(() => null);
     }));
-    const okDur = (x) => !dur || !x.duration || Math.abs(x.duration - dur) <= 8;
+    const okDur = (x) => !dur || !x.duration || Math.abs(x.duration - dur) <= 3;
     const usable = (x) => x && (x.syncedLyrics || x.plainLyrics) && langOk(x.syncedLyrics || x.plainLyrics) && okDur(x);
     const pick = gets.find(usable) || null;
     let best = pick;
     if (!best) {
-      const sr = await fetch(`https://lrclib.net/api/search?q=${encodeURIComponent(`${artist} ${title}`)}`, { headers: UA, signal: AbortSignal.timeout(3800) }).then(r => r.json()).catch(() => []);
-      if (Array.isArray(sr)) {
-        // synced + duration close + same language wins; never a foreign-language text
-        best = sr.find(x => x.syncedLyrics && langOk(x.syncedLyrics) && okDur(x))
-          || sr.find(x => x.syncedLyrics && langOk(x.syncedLyrics))
-          || sr.find(x => x.plainLyrics && langOk(x.plainLyrics) && okDur(x)) || null;
+      // step 2: поиск «артист + тайтл»; step 3: только тайтл (re-upload кейсы), фильтр ±3с
+      const attempts = [`${artist} ${title}`.trim(), title];
+      for (const q of attempts) {
+        const sr = await fetch(`https://lrclib.net/api/search?q=${encodeURIComponent(q)}`, { headers: UA, signal: AbortSignal.timeout(3800) }).then(r => r.json()).catch(() => []);
+        if (!Array.isArray(sr) || !sr.length) continue;
+        const sim = (a, b) => { const A = normalize(a), B = normalize(b); if (!A || !B) return 0; let hit = 0; for (let i = 0; i < Math.min(A.length, 40); i++) if (B.includes(A.slice(0, 12))) hit++; return Math.min(1, (B.includes(A.slice(0, Math.min(16, A.length))) ? 1 : 0) + hit * 0.02); };
+        const pool = sr.filter(x => (x.syncedLyrics || x.plainLyrics) && langOk(x.syncedLyrics || x.plainLyrics));
+        best = pool.filter(okDur).sort((a, b) => (b.syncedLyrics ? 1 : 0) - (a.syncedLyrics ? 1 : 0) || sim(b.trackName, title) - sim(a.trackName, title))[0] || null;
+        if (best) break;
       }
     }
     if (best && best.syncedLyrics) result = { status: 'synced', lines: parseLrc(best.syncedLyrics) };
@@ -1486,7 +1576,8 @@ function lyricCandidates(title, artist) {
     pairs.push([t, a, true], [t, a, false]);
   }
   if (t !== title) pairs.push([title, artist, false]);
-  return pairs.slice(0, 5);
+  pairs.push([t, '', false]); // title-only: поиск без артиста (re-upload/feat кейсы)
+  return pairs.slice(0, 6);
 }
 
 // ── mini track shape for playlists ──
