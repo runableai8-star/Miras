@@ -2,6 +2,7 @@
 import { search } from '../lib/provider.js';
 import * as db from '../lib/db.js';
 import { FREE_SEARCH_LIMIT, PRO_PLANS, OWNER } from '../config.js';
+import { streamToken } from '../lib/auth.js';
 
 const API = (env) => `https://api.telegram.org/bot${env.BOT_TOKEN}`;
 const tg = async (env, method, body) => {
@@ -307,6 +308,29 @@ async function handleMessage(env, msg) {
   if (!res.items || !res.items.length) {
     await tg(env, 'sendMessage', { chat_id: cid, text: 'Ничего не нашлось, попробуй другими словами или кусочек припева' });
     return;
+  }
+  // 🔊 название в чат → музыка приходит как ЗВУК (аудио-сообщение, не файл)
+  const first = res.items[0];
+  if (first) {
+    try {
+      const origin = String(env.MINI_APP_URL || 'https://mirai-ach.pages.dev').replace(/\/$/, '');
+      const tok = await streamToken(env.STREAM_SECRET, String(uid), first.id, 3600);
+      const fileUrl = `${origin}/api/stream?id=${encodeURIComponent(first.id)}&uid=${encodeURIComponent(String(uid))}&s=${tok}`;
+      const au = await tg(env, 'sendAudio', {
+        chat_id: cid, audio: fileUrl,
+        title: String(first.title || 'Трек').slice(0, 60),
+        performer: String(first.artist || 'Miras').slice(0, 60),
+        duration: Math.max(1, Math.round(first.dur || 0)),
+      });
+      if (au && au.ok) {
+        await tg(env, 'sendMessage', {
+          chat_id: cid,
+          text: '🎧 Трек пришёл звуком выше. Остальное — тапни, откроется в Miras:',
+          reply_markup: trackKeyboard(env, res.items.slice(1).length ? res.items.slice(1) : res.items),
+        });
+        return;
+      }
+    } catch (e) { /* не удалось аудио — падаем в обычные кнопки */ }
   }
   await tg(env, 'sendMessage', {
     chat_id: cid,

@@ -852,6 +852,10 @@ function bindAdminBlocks() {
       try { window.dispatchEvent(new CustomEvent('mirai-me')); } catch {}
       S.freeLimit = me.free_limit; S.used = me.used_searches; S.offLimit = me.offline_limit || OFFLINE_LIMIT_FREE;
       S.settings = st.settings || {};
+      // миграция: точный старый дефолт стекла → новый стандарт (референс панели 4:03)
+      const _og = S.settings.glass || {};
+      if (_og.a === 13 && _og.b === 22 && _og.h === 14 && _og.fx === 34 && _og.edge === 40 && !_og.__keep) { S.settings.glass = { a: 8, b: 6, s: 150, h: 21, fx: 44, edge: 48 }; saveSettingsDebounced(); }
+      if (S.settings.wallDim === 42 || S.settings.wallDim === undefined) { S.settings.wallDim = 16; }
       if (S.settings.effect) { delete S.settings.effect; delete S.settings.effParams; saveSettingsDebounced(); } // fx-фоны по умолчанию выключены (галерея удалена)
       detectTier();
       applySettings();
@@ -916,7 +920,7 @@ function bindAdminBlocks() {
       d.appendChild(img);
       applyLocalCover(img, t.id, () => img.classList.add('in')); // per-user обложка поверх сетевой
     } else {
-      d.innerHTML = MARK_SVG; d.firstElementChild.style.cssText = 'width:26px;height:26px;opacity:.5';
+      d.innerHTML = MARK_SVG; d.firstElementChild.style.cssText = 'width:26px;height:26px;opacity:.5'; d.style.background = 'linear-gradient(140deg,#1a1a1e,#0a0a0c) url(/brand/herocover.jpg) center/cover';
       // нет сетевой обложки — но локальная per-user может быть
       const li = document.createElement('img'); li.style.cssText = 'width:100%;height:100%;object-fit:cover;display:block'; li.alt = ''; li.hidden = true;
       li.dataset.for = t.id;
@@ -972,7 +976,7 @@ function bindAdminBlocks() {
     };
     return el;
   }
-  function renderList(el, items, opts) { el.innerHTML = ''; items.forEach((t, i) => el.appendChild(trackRow(t, i, opts))); }
+  function renderList(el, items, opts) { el.innerHTML = ''; items.forEach((t, i) => el.appendChild(trackRow(t, i, opts))); try { if (!opts || opts.menu !== false) (window.requestIdleCallback || ((f) => setTimeout(f, 180)))(() => { warmTrack(items[0]); warmTrack(items[1]); }); } catch {} }
 
   // ── stream prefetch: pointerdown warms /api/track (target: start <=600ms) ──
   S._warm = S._warm || new Map();
@@ -1078,7 +1082,7 @@ function bindAdminBlocks() {
         $('recentWrap').hidden = false;
         renderList($('recentList'), r, { menu: false });
         const last = h.items[0];
-        if (last.cover) { $('lcImg').src = last.cover; $('lcImg').hidden = false; } else $('lcImg').hidden = true;
+        $('lcImg').src = last.cover || (window.__mirasCards && window.__mirasCards.heroCover) || '/brand/herocover.jpg'; $('lcImg').hidden = false;
         $('lcTitle').textContent = last.title; $('lcArtist').textContent = last.artist;
         $('cardContinue').dataset.track = last.id;
         S.lastTrack = last;
@@ -1557,6 +1561,7 @@ function bindAdminBlocks() {
           list.innerHTML = SEARCH_WAIT('Попробуй артиста, кусочек припева или другими словами');
         }
       } else {
+        try { warmTrack(S.queue[0]); } catch {} // первый результат греем сразу: старт почти мгновенный
         $('resultsTitle').textContent = 'Нашлось';
         renderList(list, S.queue);
       }
@@ -3078,14 +3083,20 @@ function bindAdminBlocks() {
     paintWall(null);
   }
   async function initWall() {
-    if (!S.settings.wall) { const p = await wallGet(); if (p) { S._wallHasPhoto = true; paintWall(p); return; } } // старые настройки: фото без типа
+    if (!S.settings.wall || S.settings.wall === '') { // стандарт: винил-пластинка для всех; своё фото — по выбору
+      S._wallHasPhoto = !!(await wallGet());
+      paintWall('/brand/vinyl.jpg');
+      document.querySelectorAll('[data-wall="vinyl"]').forEach(b => b.classList.add('sel'));
+      return;
+    }
     S._wallHasPhoto = !!(await wallGet());
     await applyWall();
     syncWallTiles();
   }
+  document.querySelectorAll('[data-wall="vinyl"]').forEach(b => { b.onclick = () => { haptic('medium'); S.settings.wall = ''; saveSettingsDebounced(); syncWallTiles(); paintWall('/brand/vinyl.jpg'); wallClass(null); closeWallSheet(); toast('Стандартный фон'); }; });
   function syncWallTiles() {
     const cur = S.settings.wall || '';
-    document.querySelectorAll('[data-wall]').forEach(b => b.classList.toggle('sel', b.dataset.wall === cur));
+    document.querySelectorAll('[data-wall]').forEach(b => b.classList.toggle('sel', b.dataset.wall === cur || (b.dataset.wall === 'vinyl' && !cur)));
     const wp = $('wallPhoto');
     if (wp.id) wp.classList.toggle('has', !!S._wallHasPhoto);
   }
@@ -3164,7 +3175,7 @@ function bindAdminBlocks() {
     const seq = ordered.map(it => it.id).concat(rest);
     seq.forEach(id => uiBlockEls(id).forEach(e => bento.appendChild(e)));
   }
-  const GLASS_DEF = { a: 13, fx: 34, edge: 40, b: 22, s: 150, h: 14 };
+  const GLASS_DEF = { a: 8, fx: 44, edge: 48, b: 6, s: 150, h: 21 };
   let _glassSnap = null;
   function applyGlass(g) {
     const q = { ...GLASS_DEF, ...(g || {}) };
@@ -3674,12 +3685,11 @@ function bindAdminBlocks() {
       filterBlur: Math.max(0, (+q.b || 22) * .35),
       filterSaturate: Math.max(0.4, (+q.s || 150) / 100)
     };
-    document.querySelectorAll('.glass, .glass-real, #island .iplate, #island .idisc-btn').forEach((el) => {
-      if (el.closest('[hidden]') || el.closest('.sheet-backdrop')) return;
-      if (el.closest('#cropModal')) return;
+    document.querySelectorAll('.glass, .glass-real, .sheet.glass, #island .iplate, #island .idisc-btn').forEach((el) => {
+      if (el.closest('[hidden]')) return;
       const r = el.getBoundingClientRect();
       if (!r.width || !r.height) return;
-      if (r.width * r.height > 640 * 640) return;
+      if (r.width * r.height > 1280 * 1280) return;
       try {
         const g = window.liquidGlass(el, OPTS);
         el.classList.add('lg-live');
@@ -3692,9 +3702,9 @@ function bindAdminBlocks() {
   let moT = 0;
   const mo = new MutationObserver(() => {
     clearTimeout(moT);
-    moT = setTimeout(() => { mo.disconnect(); try { run(); } catch {} setTimeout(() => { try { mo.observe(document.body, { childList: true, subtree: true }); } catch {} }, 400); }, 260);
+    moT = setTimeout(() => { mo.disconnect(); try { run(); } catch {} setTimeout(() => { try { mo.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden', 'class'] }); } catch {} }, 250); }, 140);
   });
-  try { mo.observe(document.body, { childList: true, subtree: true }); } catch {}
+  try { mo.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden', 'class'] }); } catch {}
   setTimeout(run, 350);
   window.addEventListener('mirai-tier', () => setTimeout(run, 120));
 })();
@@ -3718,11 +3728,10 @@ function bindAdminBlocks() {
     if (!img) return;
     const mine = S.settings.heroCover;
     if (mine === 'none') { img.hidden = true; return; }
-    if (mine === '') { img.hidden = false; img.src = server.heroCover || '/brand/knot.jpg'; return; }
-    if (mine === '') { img.hidden = false; img.src = server.heroCover || '/brand/knot.jpg'; return; }
+    if (mine === '') { img.hidden = false; img.src = server.heroCover || '/brand/herocover.jpg'; return; }
     if (mine) { img.hidden = false; img.src = mine; return; }
     if (server.heroCover) { img.hidden = false; img.src = server.heroCover; return; }
-    img.hidden = false; img.src = '/brand/knot.jpg';
+    img.hidden = false; img.src = server.heroCover || '/brand/herocover.jpg';
   }
   window.__applyCardBg = applyCardBg;
   window.__applyHeroCover = applyHeroCover;

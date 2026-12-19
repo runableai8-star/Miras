@@ -623,27 +623,28 @@
         <button class="wtile wphoto" id="wallPhoto" data-wall="photo"><span class="wprev w-photo"><img id="wallPrevImg" alt="" hidden><svg viewBox="0 0 24 24" width="22" height="22"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></span><i>Своё фото</i></button>
         <input type="file" id="wallFile" accept="image/*" hidden>
         <button id="wallReset" hidden></button>
+        <button class="wtile" data-wall="vinyl" id="wallVinyl"><span class="wprev"><img src="/brand/vinyl.jpg" alt=""></span><i>Винил (стандарт)</i></button>
         <button id="wallQuickReset" class="wtile wide"><i>Сбросить</i></button>
       </div>
       <div class="pcard glass" style="margin-top:14px;padding:14px" id="wallDimCard">
         <label class="rowlbl" style="margin:0 0 10px">Фото-фон</label>
-        <label class="rowlbl">Затемнение фото <output id="wdO">42%</output></label>
-        <input type="range" class="glsl" id="wallDimSl" min="0" max="80" step="1" value="42">
+        <label class="rowlbl">Затемнение фото <output id="wdO">16%</output></label>
+        <input type="range" class="glsl" id="wallDimSl" min="0" max="80" step="1" value="16">
         <p class="bs" style="margin:8px 0 0;color:var(--ink3)">Работает и на главном экране, и в плеере. Сохраняется для твоего профиля.</p>
       </div>
       <div class="pcard glass" style="margin-top:14px;padding:14px">
         <label class="rowlbl" style="margin:0 0 10px">Жидкое стекло</label>
         <div class="glassdemo" id="glassDemo"><span>Предпросмотр</span></div>
-        <label class="rowlbl">Прозрачность стекла <output id="glAo">13%</output></label>
-        <input type="range" class="glsl" id="glA" min="8" max="40" step="1" value="13">
-        <label class="rowlbl">Размытие <output id="glBo">22px</output></label>
-        <input type="range" class="glsl" id="glB" min="6" max="40" step="1" value="22">
-        <label class="rowlbl">Яркость бликов <output id="glHo">14%</output></label>
-        <input type="range" class="glsl" id="glH" min="0" max="35" step="1" value="14">
-        <label class="rowlbl">Эффект краев <output id="glFxo">34</output></label>
-        <input type="range" class="glsl" id="glFx" min="10" max="110" step="2" value="34">
-        <label class="rowlbl">Эффект по внутренним краям <output id="glEdo">40%</output></label>
-        <input type="range" class="glsl" id="glEdge" min="10" max="90" step="2" value="40">
+        <label class="rowlbl">Прозрачность стекла <output id="glAo">8%</output></label>
+        <input type="range" class="glsl" id="glA" min="8" max="40" step="1" value="8">
+        <label class="rowlbl">Размытие <output id="glBo">6px</output></label>
+        <input type="range" class="glsl" id="glB" min="6" max="40" step="1" value="6">
+        <label class="rowlbl">Яркость бликов <output id="glHo">21%</output></label>
+        <input type="range" class="glsl" id="glH" min="0" max="35" step="1" value="21">
+        <label class="rowlbl">Эффект краев <output id="glFxo">44</output></label>
+        <input type="range" class="glsl" id="glFx" min="10" max="110" step="2" value="44">
+        <label class="rowlbl">Эффект по внутренним краям <output id="glEdo">48%</output></label>
+        <input type="range" class="glsl" id="glEdge" min="10" max="90" step="2" value="48">
         <p class="bs" style="margin:8px 0 0;color:var(--ink3)">Эффект жидкого стекла из Anubis Shop на всех плашках. Сохраняется для твоего профиля.</p>
       </div>
       <div class="pcard glass" style="margin-top:14px;padding:14px">
@@ -741,7 +742,7 @@
       </div>
     </div>
   </div>
-<script src="/bar.js?v=3"></script>
-<script src="/app.js?v=88"></script>
+<script src="/bar.js?v=4"></script>
+<script src="/app.js?v=89"></script>
 </body>
 </html>

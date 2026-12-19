@@ -553,9 +553,8 @@ export async function onRequest({ request, env, params, waitUntil }) {
           if (fidNew) { try { await db.kvSet(env, fidKey, fidNew); } catch {} }
           return json({ ok: true });
         }
-        const doc = await tgApi(env, 'sendDocument', { chat_id: Number(uid), document: fileUrl, caption: `🖤 ${t0.title || 'Трек'} — ${t0.artist || 'Miras'}` });
-        if (doc && doc.ok) return json({ ok: true });
-        const why = (aud && aud.description) || (doc && doc.description) || 'Telegram не принял файл';
+        // музыка приходит ТОЛЬКО как звук (sendAudio); если Telegram не принял — честная ошибка
+        const why = (aud && aud.description) || 'Telegram не принял аудио';
         if (/chat not found/i.test(why)) return ru('Сначала напиши боту /start, тогда файл придёт в чат');
         return ru('Не получилось отправить в чат, попробуй позже');
       }
@@ -1418,12 +1417,12 @@ function sanitizeSettings(s) {
     if ('volume' in s) out.volume = Math.min(1, Math.max(0, +s.volume));
     if ('glass' in s && typeof s.glass === 'object' && s.glass) {
       const g = s.glass, og = {};
-      if ('a' in g) og.a = Math.min(40, Math.max(8, +g.a || 13));
-      if ('b' in g) og.b = Math.min(40, Math.max(6, +g.b || 22));
+      if ('a' in g) og.a = Math.min(40, Math.max(8, +g.a || 8));
+      if ('b' in g) og.b = Math.min(40, Math.max(6, +g.b || 6));
       if ('s' in g) og.s = Math.min(220, Math.max(80, +g.s || 150));
-      if ('h' in g) og.h = Math.min(35, Math.max(0, +g.h || 14));
-      if ('fx' in g) og.fx = Math.min(110, Math.max(10, +g.fx || 34));
-      if ('edge' in g) og.edge = Math.min(90, Math.max(10, +g.edge || 40));
+      if ('h' in g) og.h = Math.min(35, Math.max(0, +g.h || 21));
+      if ('fx' in g) og.fx = Math.min(110, Math.max(10, +g.fx || 44));
+      if ('edge' in g) og.edge = Math.min(90, Math.max(10, +g.edge || 48));
       if (Object.keys(og).length) out.glass = og;
     }
     if ('eq' in s && typeof s.eq === 'object') {
@@ -1448,7 +1447,7 @@ function sanitizeSettings(s) {
     if ('reduceMotion' in s) out.reduceMotion = !!s.reduceMotion;
     if ('notify' in s) out.notify = !!s.notify;
     if ('darkCards' in s) out.darkCards = !!s.darkCards;
-    if ('wallDim' in s) out.wallDim = Math.min(80, Math.max(0, Math.round(+s.wallDim || 0)));
+    if ('wallDim' in s) out.wallDim = Math.min(80, Math.max(0, Math.round(+s.wallDim || 16)));
     const pic = (v, max) => { const w = String(v || ''); return (w.startsWith('data:image/') && w.length <= max) || (/^https:\/\//.test(w) && w.length <= 600) ? w.slice(0, max) : ''; };
     if ('cardWall' in s) out.cardWall = pic(s.cardWall, 520000);
     if ('heroCover' in s) out.heroCover = pic(s.heroCover, 520000);
