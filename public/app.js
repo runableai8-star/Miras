@@ -1931,6 +1931,7 @@ function bindAdminBlocks() {
     if (rid !== S.reqId) return;
     // звук может резолвнуться без реального старта — pause-глиф включит 'playing'; здесь только буферизация
     S.playing = true;
+    try { window.dispatchEvent(new CustomEvent('mirai-play-state', { detail: { playing: true } })); window.__lyrRafOn && window.__lyrRafOn(); } catch {}
     S.listenAcc = 0;
     if (S.audio.currentTime > 0.05) { setState('playing'); } else { setState('buffering'); }
     api('/play', { method: 'POST', body: { track: t0, listenSec: 0 } }).catch(() => {});
@@ -2003,6 +2004,7 @@ function bindAdminBlocks() {
     }
     tNote('Трек не играет, включаю следующий');
     S.playing = false;
+    try { window.dispatchEvent(new CustomEvent('mirai-play-state', { detail: { playing: false } })); } catch {}
     step(1);
   }
   function closeTrack() {
@@ -2035,13 +2037,13 @@ function bindAdminBlocks() {
       try { if (S.ctx?.state === 'suspended') S.ctx.resume().catch(() => {}); } catch {}
       setState('buffering');
       try { await S.audio.play(); } catch { syncPlayIcon(false); setPlayLoading(false); startRun(); return; }
-      S.playing = true; if (S.audio.currentTime > 0.05) setState('playing');
+      S.playing = true; try { window.dispatchEvent(new CustomEvent('mirai-play-state', { detail: { playing: true } })); window.__lyrRafOn && window.__lyrRafOn(); } catch {} if (S.audio.currentTime > 0.05) setState('playing');
       clearTimeout(S._wdT);
       S._wdT = setTimeout(() => { if (S.audio.currentTime <= 0.05 && S.state !== 'error') { setPlayLoading(false); syncPlayIcon(false); setState('paused'); } }, 2500);
       if (S.audio.currentTime > 0.05) setPlayLoading(false);
         startProgTimer();
     } else {
-      S.audio.pause(); S.playing = false; setState('paused');
+      S.audio.pause(); S.playing = false; try { window.dispatchEvent(new CustomEvent('mirai-play-state', { detail: { playing: false } })); } catch {} setState('paused');
       syncPlayIcon(false); saveProgress(); clearInterval(S.progTimer);
     }
   });
@@ -2243,7 +2245,7 @@ function bindAdminBlocks() {
     if (S.settings.autoplay !== false && S.queue.length && S.cur) { // autoplay similar
       api('/play', { method: 'POST', body: { track: S.cur, autoplay: true } }).catch(() => {});
     }
-    S.playing = false; setState('idle'); setPlayLoading(false);
+    S.playing = false; try { window.dispatchEvent(new CustomEvent('mirai-play-state', { detail: { playing: false } })); } catch {} setState('idle'); setPlayLoading(false);
     syncPlayIcon(false); clearInterval(S.progTimer);
     paintProgress(true);
   }
@@ -2625,6 +2627,22 @@ function bindAdminBlocks() {
     S.curLrcIdx = -1;
     w.style.transform = 'translateY(0)';
   }
+  // плавная синхронизация лирики: rAF пока играет (timeupdate даёт лишь ~4Гц → строки «отстают»)
+  (function lyrRaf() {
+    let on = false;
+    const loop = () => {
+      if (!on) return;
+      try { if (S.playing && S.lrc) tickLrc(S.audio.currentTime || 0); } catch {}
+      requestAnimationFrame(loop);
+    };
+    document.addEventListener('visibilitychange', () => { if (!document.hidden && S.playing && !on) { on = true; requestAnimationFrame(loop); } });
+    window.addEventListener('mirai-play-state', (e) => {
+      const p = !!(e.detail && e.detail.playing);
+      if (p && !on && !document.hidden) { on = true; requestAnimationFrame(loop); }
+      if (!p) on = false;
+    });
+    window.__lyrRafOn = () => { on = true; requestAnimationFrame(loop); };
+  })();
   function tickLrc(cur) {
     if (!S.lrc || !S._lrcMeta || (S.lrc.status !== 'synced' && S.lrc.status !== 'approx')) return;
     const off = S.settings.lyrOffset || 0;
