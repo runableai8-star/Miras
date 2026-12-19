@@ -1844,6 +1844,15 @@ function bindAdminBlocks() {
       $('miniPlay')?.classList.remove('playing');
     }
   }
+  function armPlayWatchdog(t, rid) {
+    clearTimeout(S._playWd);
+    S._playWd = setTimeout(() => {
+      if (S.state !== 'loading' || S.cur?.id !== t.id || rid !== S.reqId) return;
+      setState('error'); setPlayLoading(false); syncPlayIcon(false); S.playing = false;
+      tNote('Источник не отвечает за 12 с — нажми ▶ чтобы повторить');
+      try { logErr('play watchdog 12s: ' + t.id); } catch {}
+    }, 12000);
+  }
   async function startRun(posP) {
     const rid = ++S.reqId;
     const t0 = S.cur; if (!t0) return;
