@@ -1,6 +1,6 @@
 // Miras API router — Pages Function /api/* (D1 storage, Workers AI voice, source registry)
 import { validateInitData, streamToken, verifyStreamToken } from '../lib/auth.js';
-import { sendAudioSmart } from './lib/audiosend.js';
+import { sendAudioSmart } from '../lib/audiosend.js';
 import * as db from '../lib/db.js';
 import { searchAll, resolveStream, charts as chartsFn, audiusTrack, audiusSearch } from '../lib/sources.js';
 import { chartsV2, chartSlot, slotLabel } from '../lib/charts.js';
