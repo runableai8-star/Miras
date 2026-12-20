@@ -969,27 +969,50 @@ function bindAdminBlocks() {
       m.onclick = (e) => { e.stopPropagation(); trackMenu(t); };
       el.appendChild(m);
     }
-    el.addEventListener('pointerdown', () => { try { warmTrack(t); } catch {} }, { passive: true });
+    el.addEventListener('pointerdown', () => { try { warmTrack(t, true); } catch {} }, { passive: true });
     el.onclick = () => {
       if (t.unavailable) { haptic('light'); toast('Полная версия этого трека недоступна'); return; }
       playFromList(t);
     };
     return el;
   }
-  function renderList(el, items, opts) { el.innerHTML = ''; items.forEach((t, i) => el.appendChild(trackRow(t, i, opts))); try { if (!opts || opts.menu !== false) (window.requestIdleCallback || ((f) => setTimeout(f, 80)))(() => { warmTrack(items[0]); warmTrack(items[1]); warmTrack(items[2]); }); } catch {} }
+  function renderList(el, items, opts) { el.innerHTML = ''; items.forEach((t, i) => el.appendChild(trackRow(t, i, opts))); try { if (!opts || opts.menu !== false) { warmTrack(items[0], true); (window.requestIdleCallback || ((f) => setTimeout(f, 80)))(() => { warmTrack(items[1]); warmTrack(items[2]); }); } } catch {} }
 
   // ── stream prefetch: pointerdown warms /api/track (target: start <=600ms) ──
   S._warm = S._warm || new Map();
-  function warmTrack(t) {
-    if (!t || t.unavailable || S._warm.has(t.id)) return;
+  // ⚡ прогрузка старта в S.audio: пока ничего не играет, начало стрима кладём в буфер —
+  // к тапу звук за ~0.1-0.3с. prime (топ выдачи/pointerdown) перегружает буфер,
+  // даже если там лежит прогрев трендов или прошлого поиска.
+  function primePreload(t, d) {
+    if (!d || !d.stream) return;
+    if (S.playing || !S.audio.paused) return;
+    if (S.state !== 'idle' && S.state !== 'error') return;
+    try { S._preId = t.id; S._preUrl = d.stream; S.audio.src = d.stream; S.audio.preload = 'auto'; S.audio.load(); } catch {}
+  }
+  function warmTrack(t, prime) {
+    if (!t || t.unavailable) return;
+    // ⚡ stream-url уже в ответе поиска (топ-3): прогрузка сразу, без roundtrip /track.
+    // Параллельно fire-and-forget /track: серверная HEAD-проба для вердикта недоступности + scWarm resolve.
+    if (t.stream) {
+      const d = { track: t, stream: t.stream };
+      const ex0 = S._warm.get(t.id);
+      if (ex0) { ex0.d = d; ex0.stamp = Date.now(); if (prime) ex0.prime = true; }
+      else { if (S._warm.size > 6) S._warm.delete(S._warm.keys().next().value); S._warm.set(t.id, { stamp: Date.now(), d, prime: !!prime }); }
+      if (prime || !S._preId) primePreload(t, d);
+      if (!d.track._probed) { d.track._probed = true; api(`/track?id=${encodeURIComponent(t.id)}`).catch(() => {}); }
+      return;
+    }
+    const ex = S._warm.get(t.id);
+    if (ex) { if (prime) { ex.prime = true; primePreload(t, ex.d); } return; } // уже греется: приоритет + немедленная прогрузка готового
     if (S._warm.size > 6) S._warm.delete(S._warm.keys().next().value);
     const stamp = Date.now();
-    S._warm.set(t.id, { stamp, d: null });
+    S._warm.set(t.id, { stamp, d: null, prime: !!prime });
     api(`/track?id=${encodeURIComponent(t.id)}`).then(d => {
       const w = S._warm.get(t.id);
       if (w && w.stamp === stamp) w.d = d && d.stream ? d : null;
       if (w && !w.d) S._warm.delete(t.id);
       setTimeout(() => { const w2 = S._warm.get(t.id); if (w2 && w2.stamp === stamp) S._warm.delete(t.id); }, 180000);
+      if (w && w.d && (w.prime || (!S._preId && S.audio.readyState < 3))) primePreload(t, w.d);
     }).catch(() => S._warm.delete(t.id));
   }
   function takeWarm(id) {
@@ -1871,21 +1894,37 @@ function bindAdminBlocks() {
     setState('loading');
     armPlayWatchdog(S.cur, S.reqId);
     syncPlayIcon(false); // §1.2: pause-глиф НЕ рисуем до фактического звука; его включит audio 'playing'
-    hardResetAudio();
-    // сохраняем user-gesture: синхронный play() до любых await
-    if (!S._unlocked) {
-      S._unlocking = true; // стаб разблокировки: его ended не считается концом трека
-      try { S.audio.src = UNLOCK_WAV; const p0 = S.audio.play(); S._unlocked = true; if (p0?.catch) p0.catch(() => {}); } catch {}
-    }
-    // stream url: offline cache first
+    // ⚡ быстрый путь: начало этого трека уже прогружено в S.audio после поиска —
+    // пропускаем hardReset/unlock/fetch, звук стартует из готового буфера.
+    // Если preload ещё в полёте (readyState<2) — НЕ сбрасываем его: тот же запрос
+    // догрузится, двойной fetch и потеря буфера не возникают.
+    const wd0 = S._warm && S._warm.get(t0.id);
+    // токен в url живёт 6ч — сравнивать точный url нельзя: каждый /track минтит новый s=.
+    // Достаточно совпадения id прогруженного трека и готового буфера.
+    const preSame = !!(wd0 && wd0.d && S._preId === t0.id && S._preUrl && !S.audio.error && S.audio.paused && (S.audio.src || '').includes('id='));
+    const fastStart = !!(preSame && S.audio.readyState >= 2);
+    const fastPending = !!(preSame && !fastStart);
     let url = null;
-    const cached = await cacheMatch(t0.id);
-    if (cached) { url = await blobUrlFor(t0.id); }
-    else {
-      const w = takeWarm(t0.id);
-      if (w) { S.cur = w.track; url = w.stream; }
+    if (fastStart || fastPending) {
+      S.cur = wd0.d.track || t0;
+      url = S._preUrl; // элемент уже несёт этот src
+      S._tm.srcSet = performance.now();
+    } else {
+      hardResetAudio();
+      // сохраняем user-gesture: синхронный play() до любых await
+      if (!S._unlocked) {
+        S._unlocking = true; // стаб разблокировки: его ended не считается концом трека
+        try { S.audio.src = UNLOCK_WAV; const p0 = S.audio.play(); S._unlocked = true; if (p0?.catch) p0.catch(() => {}); } catch {}
+      }
+      // stream url: offline cache first
+      const cached = await cacheMatch(t0.id);
+      if (cached) { url = await blobUrlFor(t0.id); }
+      else {
+        const w = takeWarm(t0.id);
+        if (w) { S.cur = w.track; url = w.stream; }
+      }
     }
-    if (!url) {
+    if (!fastStart && !url) {
       S.trackCtl?.abort(); S.trackCtl = new AbortController();
       const qk = S.settings.quality && S.settings.quality !== 'high' ? `&q=${encodeURIComponent(S.settings.quality)}` : '';
       const d = await api(`/track?id=${encodeURIComponent(t0.id)}${qk}`, { signal: S.trackCtl.signal }).catch(() => null);
@@ -1897,8 +1936,9 @@ function bindAdminBlocks() {
     if (rid !== S.reqId) return;
     S.curStreamUrl = url;
     S._unlocking = false; // дальше идёт настоящий источник
-    S.audio.src = url;
-    S._tm.srcSet = performance.now();
+    S._preId = null; S._preUrl = null; // прогрузка потрачена — дальше обычный поток
+    if (!fastStart && !fastPending) S.audio.src = url;
+    S._tm.srcSet = S._tm.srcSet || performance.now();
     if (posP) {
       const pos = await Promise.race([posP, new Promise(r => setTimeout(() => r({ sec: 0 }), 300))]);
       if (rid !== S.reqId) return;
@@ -1943,7 +1983,16 @@ function bindAdminBlocks() {
       S._tm.fail = true; sendTiming();
     };
     S._wdT = setTimeout(wdTick, 1600);
-    try { await S.audio.play(); } catch (e) { if (rid === S.reqId) { setState('paused'); syncPlayIcon(false); } return; }
+    try { await S.audio.play(); } catch (e) {
+      if (rid !== S.reqId) return;
+      if (S.audio.error) { // media-ошибка (мёртвый src): НЕ ставим paused — это убивало wdTick-чейн и заметку
+        setState('buffering');
+        clearTimeout(S._wdT);
+        S._wdT = setTimeout(wdTick, 700);
+        return;
+      }
+      setState('paused'); syncPlayIcon(false); return;
+    }
     if (rid !== S.reqId) return;
     // звук может резолвнуться без реального старта — pause-глиф включит 'playing'; здесь только буферизация
     S.playing = true;

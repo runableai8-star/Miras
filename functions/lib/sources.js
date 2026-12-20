@@ -186,18 +186,20 @@ export async function searchAll(env, query, { limit = 24, perSource = 12, timeou
     return finishSearch(all, query, limit);
   }
   // ранний выход: не ждём медленные источники, если быстрые уже дали достаточно
-  const EARLY_MIN = Math.min(8, limit);      // сколько айтемов считать достаточным
-  const EARLY_AFTER = 1300;                  // мс, после которых разрешён ранний выход
-  const HARD_STOP = 3000;                    // жёсткий предел ожидания
+  const EARLY_MIN = Math.min(6, limit);      // сколько айтемов считать достаточным
+  const EARLY_AFTER = 900;                   // мс, после которых разрешён ранний выход
+  const HARD_STOP = 2600;                    // жёсткий предел ожидания
   let acc = [], done = 0, finished = false;
   return new Promise((resolve) => {
-    const finish = () => { if (!finished) { finished = true; resolve(finishSearch(acc, query, limit)); } };
+    const finish = () => { if (!finished) { finished = true; clearInterval(poll); resolve(finishSearch(acc, query, limit)); } };
     tasks.forEach((p, i) => p.then(v => {
       if (finished) return;
       acc = acc.concat(v); done++;
       const el = Date.now() - t0;
       if (done === tasks.length || (el >= EARLY_AFTER && acc.length >= EARLY_MIN)) finish();
     }).catch(() => { done++; if (done === tasks.length) finish(); }));
+    // поллер: порог раннего выхода должен проверяться по времени, а не только в колбэках источников
+    const poll = setInterval(() => { const el = Date.now() - t0; if (el >= EARLY_AFTER && acc.length >= EARLY_MIN) finish(); }, 80);
     setTimeout(finish, HARD_STOP);
   });
 }

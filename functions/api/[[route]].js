@@ -296,7 +296,7 @@ export async function onRequest({ request, env, params, waitUntil }) {
         if (!items) {
           // v2: всё параллельно — MTProto-полные версии и 6 источников одновременно; ответ ≤ ~2.2 с, охват шире
           const vsbP = (env.TG_SESSION && env.TG_API_ID)
-            ? Promise.race([vsbTrack(env, q, console.log).catch(() => null), new Promise(res => setTimeout(() => res(null), 1800))])
+            ? Promise.race([vsbTrack(env, q, console.log).catch(() => null), new Promise(res => setTimeout(() => res(null), 1400))])
             : Promise.resolve(null);
           const [vsbR, pipe] = await Promise.all([
             vsbP,
@@ -326,6 +326,21 @@ export async function onRequest({ request, env, params, waitUntil }) {
         wU(db.bumpSearch(env, uid).catch(() => {}));
         wU(db.pushHistory(env, uid, 'search', q.toLowerCase(), { q }).catch(() => {}));
         const shown = overApplyAll(await db.kvGet(env, 'trackover') || {}, items);
+        try { streamWarm(env, shown, new URL(request.url).origin); } catch {}
+        // ⚡ stream-url прямо в ответе для топ-3: клиент греет буфер сразу при отрисовке,
+        // без лишнего roundtrip /api/track (~0.4с). Токены uid-специфичные, в кеш не попадают.
+        let stoks = null;
+        try {
+          stoks = [];
+          for (let i = 0; i < Math.min(3, shown.length); i++) {
+            const it = shown[i];
+            if (it && it.full && !it.unavailable) {
+              const st = await streamToken(env.STREAM_SECRET, uid, it.id);
+              stoks.push(it.id);
+              shown[i] = { ...it, stream: `/api/stream?id=${encodeURIComponent(it.id)}&uid=${encodeURIComponent(uid)}&s=${st}` };
+            }
+          }
+        } catch {}
         return json({ items: shown, quota: { used: used + 1, limit: pro ? null : FREE_SEARCH_LIMIT }, pro });
       }
       case 'link': {
@@ -338,7 +353,7 @@ export async function onRequest({ request, env, params, waitUntil }) {
         if (!/^https?:\/\/\S+\.\S+/i.test(u) || u.length > 600) return ru('Это не похоже на ссылку, проверь адрес');
         const ck = `link:${normalize(u).slice(0, 160)}`;
         const cached = await db.cacheGet(env, ck);
-        if (cached) return json({ ...cached, quota: { used, limit: pro ? null : FREE_SEARCH_LIMIT }, pro, cached: true });
+        if (cached) { try { streamWarm(env, cached.items, new URL(request.url).origin); } catch {} return json({ ...cached, quota: { used, limit: pro ? null : FREE_SEARCH_LIMIT }, pro, cached: true }); }
         // клиент сам достал название с телефона (резидентный IP, минуя закрытый egress) — сразу ищем по нему
         let meta = null, q = String(body.q || '').trim().slice(0, 160);
         if (!q) {
@@ -400,16 +415,21 @@ export async function onRequest({ request, env, params, waitUntil }) {
         if (!t) return ru('Трек не найден, попробуй другой', 404);
         t = overApply(await db.kvGet(env, 'trackover') || {}, t);
         if (t.unavailable) return json({ track: publicTrack(t), unavailable: true });
-        // sc: доступность скачет — дешёвая HEAD-проба карточки, чтобы мёртвые треки сразу серели в списке
+        // sc: доступность скачет — дешёвая HEAD-проба карточки, чтобы мёртвые треки серели в списке.
+        // Проба ушла в waitUntil: ответ /track не ждёт её (HEAD тянет resolve+CDN ~1-5с и отравлял и warm, и клик).
+        // Вердикт кешируется на 15 минут и виден при СЛЕДУЮЩем запросе карточки; живость при тапе ловит wdTick-чейн.
         if (id.startsWith('sc_') && !t.unavailable) {
-          // вердикт кешируется на 15 минут: здоровый трек не платит HEAD-задержкой при каждом открытии
           if (!t._availAt || Date.now() - t._availAt > TTL.search * 1000) {
             try {
               const st0 = await streamToken(env.STREAM_SECRET, uid, id);
-              const pr = await fetch(`${new URL(request.url).origin}/api/stream?id=${encodeURIComponent(id)}&uid=${encodeURIComponent(uid)}&s=${st0}`, { method: 'HEAD', signal: AbortSignal.timeout(5000) }).catch(() => null);
-              if (pr && pr.status >= 400) { t.unavailable = true; try { await db.cachePut(env, `track:${id}`, t, TTL.search); } catch {} return json({ track: publicTrack(t), unavailable: true }); }
-              t._availAt = Date.now();
-              try { await db.cachePut(env, `track:${id}`, t, TTL.search); } catch {}
+              const wUp = globalThis.__wU || ((p) => {});
+              wUp((async () => {
+                try {
+                  const pr = await fetch(`${new URL(request.url).origin}/api/stream?id=${encodeURIComponent(id)}&uid=${encodeURIComponent(uid)}&s=${st0}`, { method: 'HEAD', signal: AbortSignal.timeout(3500) }).catch(() => null);
+                  if (pr && pr.status >= 400) t.unavailable = true; else t._availAt = Date.now();
+                  await db.cachePut(env, `track:${id}`, t, TTL.search);
+                } catch {}
+              })());
             } catch {}
           }
         }
@@ -1177,6 +1197,52 @@ async function resolveUnified(env, id) {
 }
 
 // ── audio proxy: Range + signed token + fallback chain ──
+// ── прогрев стрима: первые ~128КБ топ-результатов кладём в edge-кеш,
+// чтобы тап по треку стартовал звук за <0.5с (TTFB ~30-80мс вместо 1-3с) ──
+async function streamWarmOne(env, id, origin) {
+  try {
+    const ck = new Request(`https://cache.mirai/s3/${encodeURIComponent(id)}/0`);
+    const hit = await caches.default.match(ck);
+    if (hit) return;
+    const tok = await streamToken(env.STREAM_SECRET, 'warm', id);
+    const up = await fetch(`${origin}/api/stream?id=${encodeURIComponent(id)}&uid=warm&s=${tok}`, { headers: { Range: 'bytes=0-131071' }, signal: AbortSignal.timeout(9000) });
+    if (up.status !== 200 && up.status !== 206 || !up.body) return;
+    // CF Cache API отклоняет 206: храним как 200 с x-mr-total, при выдаче собираем честный 206.
+    // Кап 1.6МБ: начало трека из кеша, хвост — прямым range-запросом на источник.
+    const total = (parseInt((up.headers.get('content-range') || '').split('/')[1], 10) || parseInt(up.headers.get('content-length'), 10) || 0);
+    const reader = up.body.getReader();
+    const chunks = [];
+    let got = 0;
+    try {
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done || !value) break;
+        chunks.push(value); got += value.byteLength;
+        if (got >= 262144) { try { await reader.cancel(); } catch {} break; } // 256КБ хватит для canplay + старта; меньше грузим от SC
+      }
+    } catch {}
+    const buf = new Uint8Array(got);
+    let off = 0;
+    for (const c of chunks) { buf.set(c, off); off += c.byteLength; }
+    if (buf.byteLength < 1024) return;
+    const h = new Headers();
+    h.set('Cache-Control', 'public, max-age=480');
+    h.set('Content-Type', up.headers.get('content-type') || 'audio/mpeg');
+    if (total) h.set('x-mr-total', String(total));
+    await caches.default.put(ck, new Response(buf, { status: 200, headers: h }));
+  } catch {}
+}
+function streamWarm(env, items, origin) {
+  const wU = globalThis.__wU || ((p) => {});
+  // последовательно, топ-1 первым: его chunk должен попасть в кеш как можно раньше
+  const seq = (async () => {
+    for (const it of (items || []).filter((x) => x && x.full).slice(0, 3)) {
+      await streamWarmOne(env, it.id, origin).catch(() => {});
+    }
+  })();
+  wU(seq);
+}
+
 async function streamRoute(request, env, url) {
   const id = url.searchParams.get('id') || '';
   const uid = url.searchParams.get('uid') || '';
@@ -1186,6 +1252,27 @@ async function streamRoute(request, env, url) {
   const headers = new Headers();
   const range = request.headers.get('range');
   if (range) headers.set('Range', range);
+  // мгновенный старт: начало файла (bytes=0-) берём из edge-кеша прогрева
+  const rm = /^bytes=(\d*)-(\d*)$/.exec((range || '').trim());
+  const warmId = rm ? (rm[1] === '' || rm[1] === '0') : true;
+  if (warmId && request.method === 'GET') {
+    try {
+      const hit = await caches.default.match(new Request(`https://cache.mirai/s3/${encodeURIComponent(id)}/0`));
+      if (hit) {
+        const hh = new Headers(hit.headers);
+        hh.set('Access-Control-Allow-Origin', '*');
+        hh.set('Cache-Control', 'no-store');
+        const tot = parseInt(hit.headers.get('x-mr-total'), 10) || 0;
+        if (tot && hit.body) {
+          const buf = await hit.arrayBuffer();
+          hh.set('Content-Range', `bytes 0-${buf.byteLength - 1}/${tot}`);
+          hh.set('Content-Length', String(buf.byteLength));
+          return new Response(buf, { status: 206, headers: hh });
+        }
+        return new Response(hit.body, { status: 200, headers: hh });
+      }
+    } catch {}
+  }
 
   let origin = null;
   if (id.startsWith('sc_')) {

@@ -124,6 +124,7 @@ export async function scTrackMeta(env, tid) {
 
 // ── HLS → fMP4: playlist → patched init + sidx + segment list (all sizes known) ──
 const META_MEM = new Map(); // tid -> { at, meta }
+const PROG_MEM = new Map(); // tid -> { at, promise } — in-flight дедуп: один resolve на параллельный шквал
 async function rawBuf(url, ms = 8000) {
   const r = await fetch(url, { headers: UA, signal: AbortSignal.timeout(ms) });
   if (!r.ok) throw new Error(`sc seg ${r.status}`);
@@ -213,12 +214,20 @@ async function scStreamMeta(env, tid, quality = 'high', force = false) {
   if (!force) {
     try {
       const pr = await db.cacheGet(env, pk);
-      if (pr && pr.url && Date.now() - (pr.at || 0) < 600000) return pr; // 10 минут жизни подписи
-      if (pr && pr.url && Date.now() - (pr.at || 0) >= 600000) force = true; // ссылка протухла — переresolve
+      if (pr && pr.url && Date.now() - (pr.at || 0) < 900000) return pr; // 15 минут жизни подписи (SC live ~30 мин); протухнет — wdTick alt=1 перерresolveит
+      if (pr && pr.url && Date.now() - (pr.at || 0) >= 900000) force = true; // ссылка протухла — переresolve
     } catch {}
   }
   if (!force) {
-    try {
+    // in-flight дедуп: search-warm + preload + probe + scWarm бьют одновременно —
+    // все ждут ОДИН resolve вместо ~5-10 параллельных scCall
+    const key = String(tid);
+    const infl = PROG_MEM.get(key);
+    if (infl && Date.now() - infl.at < 10000) {
+      const e = await infl.p.catch(() => null);
+      if (e && e.url) return e;
+    }
+    const p = (async () => {
       const t = await scCall(env, `${SC_API}/tracks/${encodeURIComponent(tid)}`);
       if (t && t.streamable && t.media) {
         const prog = (t.media.transcodings || []).find(x => x.format && x.format.protocol === 'progressive')
@@ -232,7 +241,12 @@ async function scStreamMeta(env, tid, quality = 'high', force = false) {
           }
         }
       }
-    } catch {}
+      return null;
+    })();
+    PROG_MEM.set(key, { at: Date.now(), p });
+    const e = await p.catch(() => null);
+    if (e && e.url) return e;
+    PROG_MEM.delete(key);
     // прогрессив не нашёлся — падаем в legacy-сборку ниже
   }
   const q = quality === 'mid' || quality === 'low' ? '96k' : '160k';
