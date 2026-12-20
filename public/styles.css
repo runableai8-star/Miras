@@ -86,8 +86,7 @@ a { color: inherit; }
 }
 .glass::after, .glass-real::after {
   content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
-  background: linear-gradient(115deg, rgba(255,255,255,.10) 0%, rgba(255,255,255,.02) 28%, transparent 46%, transparent 72%, rgba(255,255,255,.05) 100%);
-  mix-blend-mode: screen;
+  background: linear-gradient(115deg, rgba(255,255,255,.09) 0%, rgba(255,255,255,.02) 28%, transparent 46%, transparent 72%, rgba(255,255,255,.05) 100%);
 }
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   .glass, .glass-real { background: rgba(20,20,23,.92); }
@@ -1248,3 +1247,28 @@ body.darkcards .ibar-shape { fill-opacity: 1; }
 /* v82: бейдж превью 30с + компакты PRO-кнопок */
 .pvbadge { display: inline-flex; align-items: center; font-size: 10px; font-weight: 600; letter-spacing: .04em; color: #ffd977; background: rgba(255,190,60,.12); border: 1px solid rgba(255,190,60,.35); border-radius: 999px; padding: 3px 9px; margin-left: 8px; vertical-align: 2px; }
 #proGlassCard .btn-ghost { border-radius: 14px; }
+
+/* ── perf: слайдеры стекла тянутся без blur, офскрин секции профиля не красятся ── */
+body.glassdrag .glass, body.glassdrag .glass-real, body.glassdrag #island .iplate { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
+#profScroll .pcard, #profScroll .statcard, #profScroll .libgrid, #profScroll .prohero { content-visibility: auto; contain-intrinsic-size: auto 300px; }
+#profScroll .h2 { content-visibility: auto; contain-intrinsic-size: auto 44px; }
+
+/* ── Живые фоны · Fluted Light: плитки сцен + CSS-фолбэк когда WebGL2 недоступен ── */
+.wprev.fxp { display: block; } /* размер даёт базовый .wprev 66x54 — override схлопывал превью в 0 */
+.wprev.fx-ember { background: radial-gradient(60% 80% at 50% 72%, #FFB25E, #FF6B3A 58%, #17161a 130%); }
+.wprev.fx-tide { background: radial-gradient(85% 55% at 50% 55%, #9AA8F0, #3550E0 52%, #ECEAE5 135%); }
+.wprev.fx-mist { background: radial-gradient(70% 65% at 50% 55%, #FFFFFF, #DCE3F0 48%, #9D9FA3 120%); }
+.wprev.fx-dusk { background: radial-gradient(55% 60% at 50% 52%, #FF9E7A, #E7C7FF 55%, #2A2F63 125%); }
+.wprev.fx-moss { background: radial-gradient(55% 70% at 50% 60%, #8FB5A3, #2F5D4C 55%, #E9E8E2 130%); }
+.wprev.fx-night { background: radial-gradient(60% 60% at 50% 55%, #B9C8FF, #5C6FD6 55%, #0E0F12 130%); }
+.wprev.fx-cycle { background: conic-gradient(from 210deg, #FF6B3A, #3550E0, #DCE3F0, #E7C7FF, #8FB5A3, #5C6FD6, #FF6B3A); }
+.wtile.fxt.sel span.wprev { outline: 2px solid rgba(255,255,255,.85); outline-offset: -3px; }
+.fluted-fallback { position: absolute; inset: 0; pointer-events: none; }
+.fluted-fallback.fx-ember { background: radial-gradient(90% 55% at 50% 82%, #FF6B3A, #17161a 78%); }
+.fluted-fallback.fx-tide { background: radial-gradient(120% 45% at 50% 60%, #3550E0, #ECEAE5 110%); }
+.fluted-fallback.fx-mist { background: radial-gradient(110% 50% at 50% 55%, #E7E9EE, #9D9FA3 115%); }
+.fluted-fallback.fx-dusk { background: radial-gradient(85% 55% at 50% 60%, #FF9E7A, #2A2F63 100%); }
+.fluted-fallback.fx-moss { background: radial-gradient(80% 55% at 50% 62%, #2F5D4C, #E9E8E2 115%); }
+.fluted-fallback.fx-night { background: radial-gradient(85% 55% at 50% 58%, #5C6FD6, #0E0F12 105%); }
+.fluted-fallback.fx-cycle { background: linear-gradient(115deg, #FF6B3A, #3550E0, #DCE3F0, #E7C7FF, #8FB5A3, #5C6FD6, #FF6B3A); background-size: 300% 300%; animation: flutedDrift 26s linear infinite; }
+@keyframes flutedDrift { 0% { background-position: 0% 0%; } 50% { background-position: 100% 100%; } 100% { background-position: 0% 0%; } }

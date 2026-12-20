@@ -3122,31 +3122,40 @@ function bindAdminBlocks() {
       });
     });
   }
-  // обои: gradient | mono | mosaic | collage | photo (IndexedDB, старые фото подхватываются)
+  // обои: vinyl | photo | st:* (IndexedDB) | fx:* — живой фон FlutedBG (6 сцен света за рифлёным стеклом)
   async function applyWall() {
-    const w = S.settings.wall;
+    let w = S.settings.wall;
+    if (!w) w = 'fx:cycle'; // дефолт: все сцены по кругу (и на cold-boot, и когда /me вернул пусто)
     wallClass(w);
+    try {
+      if (w && w.startsWith('fx:')) { paintWall(null); window.FlutedBG && window.FlutedBG.set(w.slice(3)); return; }
+      window.FlutedBG && window.FlutedBG.set(null);
+    } catch {}
+    if (w === 'vinyl') { paintWall('/brand/vinyl.jpg'); return; }
     if (w && w.startsWith('st:')) { paintWall(await wallGetKey(w.slice(3))); return; }
     if (w === 'photo') { paintWall(await wallGet()); return; }
-    if (w && w !== 'photo' && !w.startsWith('st:')) { paintWall(null); return; }
-    paintWall('/brand/vinyl.jpg'); // стандарт: винил-пластинка
-    document.querySelectorAll('[data-wall="vinyl"]').forEach(b => b.classList.add('sel'));
+    paintWall(null);
   }
   async function initWall() {
-    if (!S.settings.wall || S.settings.wall === '') { // стандарт: винил-пластинка для всех; своё фото — по выбору
-      S._wallHasPhoto = !!(await wallGet());
-      paintWall('/brand/vinyl.jpg');
-      document.querySelectorAll('[data-wall="vinyl"]').forEach(b => b.classList.add('sel'));
-      return;
-    }
     S._wallHasPhoto = !!(await wallGet());
     await applyWall();
     syncWallTiles();
   }
-  document.querySelectorAll('[data-wall="vinyl"]').forEach(b => { b.onclick = () => { haptic('medium'); S.settings.wall = ''; saveSettingsDebounced(); syncWallTiles(); paintWall('/brand/vinyl.jpg'); wallClass(null); closeWallSheet(); toast('Стандартный фон'); }; });
+    document.querySelectorAll('[data-fx]').forEach(b => { b.onclick = async () => {
+    haptic('medium');
+    const fx = b.dataset.fx;
+    S.settings.wall = fx === 'off' ? 'vinyl' : 'fx:' + fx;
+    saveSettingsDebounced(); syncWallTiles();
+    await applyWall();
+    closeWallSheet();
+    toast(fx === 'off' ? 'Живой фон выключен' : fx === 'cycle' ? 'Все сцены по кругу ✨' : 'Сцена: ' + fx.charAt(0).toUpperCase() + fx.slice(1));
+  }; });
+  document.querySelectorAll('[data-wall="vinyl"]').forEach(b => { b.onclick = () => { haptic('medium'); S.settings.wall = 'vinyl'; saveSettingsDebounced(); syncWallTiles(); paintWall('/brand/vinyl.jpg'); wallClass(null); closeWallSheet(); toast('Стандартный фон'); }; });
   function syncWallTiles() {
     const cur = S.settings.wall || '';
-    document.querySelectorAll('[data-wall]').forEach(b => b.classList.toggle('sel', b.dataset.wall === cur || (b.dataset.wall === 'vinyl' && !cur)));
+    document.querySelectorAll('[data-wall]').forEach(b => b.classList.toggle('sel', b.dataset.wall === cur || (b.dataset.wall === 'vinyl' && (cur === '' || cur === 'vinyl'))));
+    const curFx = cur.startsWith('fx:') ? cur.slice(3) : '';
+    document.querySelectorAll('[data-fx]').forEach(b => b.classList.toggle('sel', curFx ? b.dataset.fx === curFx : b.dataset.fx === 'off' && cur === 'vinyl'));
     const wp = $('wallPhoto');
     if (wp.id) wp.classList.toggle('has', !!S._wallHasPhoto);
   }
@@ -3166,7 +3175,7 @@ function bindAdminBlocks() {
       if (!w0.src) return;
       const b = document.createElement('button');
       b.className = 'wtile'; b.dataset.wall = 'st:' + w0.id;
-      b.innerHTML = `<span class="wprev"><img src="${esc(w0.src)}" alt=""></span><i>${esc(w0.name || 'Обои')}</i>`;
+      b.innerHTML = `<span class="wprev"><img src="${esc(w0.src)}" alt="" loading="lazy" decoding="async"></span><i>${esc(w0.name || 'Обои')}</i>`;
       b.onclick = async () => {
         haptic('medium');
         try { await wallPutKey(w0.id, w0.src); } catch {}
@@ -3247,6 +3256,13 @@ function bindAdminBlocks() {
     const pairs = [['glB', 'glBo', q.b + 'px'], ['glH', 'glHo', q.h + '%']];
     pairs.forEach(([id, oid, v]) => { const el = $(id); if (el?.id) { el.value = { glB: q.b, glH: q.h }[id]; $(oid).value = v; } });
     if ($('glFx')?.id) { $('glFx').value = q.fx; $('glFxo').value = q.fx; $('glEdge').value = q.edge; $('glEdo').value = q.edge + '%'; }
+    // perf: пока тянут слайдер — blur глушится (body.glassdrag), отпустил → разовый пересбор стекла
+    ['glA', 'glB', 'glH', 'glFx', 'glEdge'].forEach((gid) => {
+      const gel = $(gid); if (!gel?.id || gel.dataset.dragBound) return;
+      gel.dataset.dragBound = '1';
+      gel.addEventListener('input', () => document.body.classList.add('glassdrag'), { passive: true });
+      gel.addEventListener('change', () => { document.body.classList.remove('glassdrag'); scheduleGlassSweep(); });
+    });
     const dc = $('darkCardsChips');
     if (dc) dc.querySelectorAll('.chip').forEach((c) => c.classList.toggle('active', !!S.settings.darkCards === (c.dataset.dc === '1')));
   }
@@ -3261,8 +3277,8 @@ function bindAdminBlocks() {
     sl.oninput = () => { const v = +sl.value; $('wdO').value = v + '%'; applyWallDim(v); };
     sl.onchange = () => { S.settings.wallDim = +sl.value; saveSettingsDebounced(); haptic('light'); };
   })();
-  function openWallSheet() { const sh = $('wallSheet'); syncWallTiles(); _glassSnap = { ...(S.settings.glass || GLASS_DEF) }; syncGlassUI(); syncWallDimUI(); sh.hidden = false; requestAnimationFrame(() => sh.classList.add('open')); haptic('light'); renderUiWallTiles(); }
-  function closeWallSheet() { const sh = $('wallSheet'); sh.classList.remove('open'); setTimeout(() => { sh.hidden = true; }, 220); }
+  function openWallSheet() { const sh = $('wallSheet'); syncWallTiles(); window.__wallOpen = true; _glassSnap = { ...(S.settings.glass || GLASS_DEF) }; syncGlassUI(); syncWallDimUI(); sh.hidden = false; requestAnimationFrame(() => sh.classList.add('open')); haptic('light'); renderUiWallTiles(); }
+  function closeWallSheet() { const sh = $('wallSheet'); sh.classList.remove('open'); window.__wallOpen = false; setTimeout(() => { sh.hidden = true; }, 220); setTimeout(() => { try { window.__lgSweep && window.__lgSweep(); } catch {} }, 300); }
   $('wallBtn') && ($('wallBtn').onclick = openWallSheet);
   $('wallBtnTop').onclick = openWallSheet;
   soft('wallBtnTop2')?.addEventListener('click', openWallSheet);
@@ -3272,7 +3288,7 @@ function bindAdminBlocks() {
   // ── жидкое стекло: живой предпросмотр, «Отмена» возвращает состояние до открытия ──
   const GLASS_OUT = () => ({ a: +$('glA').value, b: +$('glB').value, s: 150, h: +$('glH').value, fx: +$('glFx').value, edge: +$('glEdge').value });
   let glassSweepT = 0;
-  window.scheduleGlassSweep = () => { clearTimeout(glassSweepT); glassSweepT = setTimeout(() => { try { window.__lgSweep && window.__lgSweep(); } catch {} }, 260); };
+  window.scheduleGlassSweep = () => { clearTimeout(glassSweepT); glassSweepT = setTimeout(() => { if (document.body.classList.contains('glassdrag')) return; try { window.__lgSweep && window.__lgSweep(); } catch {} }, 260); };
   if (!$('glA').dataset.bound) {
     $('glA').dataset.bound = '1';
     const outs = { glA: 'glAo', glB: 'glBo', glH: 'glHo' };
@@ -3323,7 +3339,7 @@ function bindAdminBlocks() {
   });
   const wallResetAll = async () => {
     await wallDel();
-    S.settings.wall = ''; saveSettingsDebounced();
+    S.settings.wall = 'vinyl'; saveSettingsDebounced();
     paintWall(null); wallClass(null); syncWallTiles();
     toast('Обои сброшены'); haptic('medium');
   };
@@ -3717,12 +3733,24 @@ function bindAdminBlocks() {
 
 /* ── Liquid glass (Anubis) на всех стеклянных плашках; опции из «Изменить фон» ── */
 (function buildLiquidGlassAll(){
+  // perf: SVG-дисплейсмент дорог — максимум 6 самых крупных видимых стекол,
+  // мелкие и офскрин плашки живут на дешёвом CSS-стекле; sweep не бежит при скролле/драге/скрытом табе
   let inst = [];
+  let lastScroll = 0, rsT = 0;
+  window.addEventListener('scroll', () => {
+    lastScroll = performance.now();
+    clearTimeout(rsT);
+    rsT = setTimeout(() => { try { run(); } catch {} }, 700); // после остановки скролла вернуть стекло новым карточкам
+  }, { capture: true, passive: true });
   const run = () => {
+    if (document.hidden) return;
+    if (performance.now() - lastScroll < 450) return;
+    if (document.body.classList.contains('glassdrag')) return;
     inst.forEach((x) => { try { x.destroy(); } catch {} });
     inst = [];
     if (!window.liquidGlass) return;
     if (S.settings.darkCards) { window.__lgApplied = 0; return; }
+    const sheetOpen = !!document.getElementById('wallSheet')?.classList.contains('open');
     const q = { ...{ a: 13, fx: 34, edge: 40, b: 22, s: 150, h: 14 }, ...(window.__lgGlassOverride || S.settings.glass || {}) };
     const OPTS = {
       scale: -(+q.fx || 34),
@@ -3735,11 +3763,21 @@ function bindAdminBlocks() {
       filterBlur: Math.max(0, (+q.b || 22) * .35),
       filterSaturate: Math.max(0.4, (+q.s || 150) / 100)
     };
-    document.querySelectorAll('.glass, .glass-real, .sheet.glass, #island .iplate, #island .idisc-btn').forEach((el) => {
-      if (el.closest('[hidden]')) return;
-      const r = el.getBoundingClientRect();
-      if (!r.width || !r.height) return;
-      if (r.width * r.height > 1280 * 1280) return;
+    const vh = innerHeight;
+    const els = [...document.querySelectorAll('.glass, .glass-real, .sheet.glass, #island .iplate, #island .idisc-btn')]
+      .filter((el) => {
+        if (el.closest('[hidden]')) return false;
+        if (sheetOpen && !el.closest('#wallSheet')) return false; // при открытом «Оформлении» трогаем только предпросмотр
+        const r = el.getBoundingClientRect();
+        if (!r.width || !r.height) return false;
+        if (r.width < 200 || r.height < 110) return false; // мелочь — только CSS-стекло
+        if (r.width * r.height > 1280 * 1280) return false;
+        if (r.bottom < -60 || r.top > vh + 60) return false; // офскрин — не тратим фильтр
+        return true;
+      })
+      .sort((a, b) => { const ra = a.getBoundingClientRect(), rb = b.getBoundingClientRect(); return (rb.width * rb.height) - (ra.width * ra.height); })
+      .slice(0, 6);
+    els.forEach((el) => {
       try {
         const g = window.liquidGlass(el, OPTS);
         el.classList.add('lg-live');
@@ -3750,11 +3788,11 @@ function bindAdminBlocks() {
   };
   window.__lgSweep = run;
   let moT = 0;
-  const mo = new MutationObserver(() => {
+  const mo = new MutationObserver(() => { // только childList: class/hidden дёргаются постоянно (плеер, чипы) — это и лагало
     clearTimeout(moT);
-    moT = setTimeout(() => { mo.disconnect(); try { run(); } catch {} setTimeout(() => { try { mo.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden', 'class'] }); } catch {} }, 250); }, 140);
+    moT = setTimeout(() => { mo.disconnect(); try { run(); } catch {} setTimeout(() => { try { mo.observe(document.body, { childList: true, subtree: true }); } catch {} }, 300); }, 320);
   });
-  try { mo.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden', 'class'] }); } catch {}
+  try { mo.observe(document.body, { childList: true, subtree: true }); } catch {}
   setTimeout(run, 350);
   window.addEventListener('mirai-tier', () => setTimeout(run, 120));
 })();
