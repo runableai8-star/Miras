@@ -888,6 +888,7 @@ label.rowlbl output { color: var(--ink2); font-variant-numeric: tabular-nums; }
 .searchwait .swlupa { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.14); color: #fff; position: relative; }
 .searchwait .swlupa::after { content: ''; position: absolute; inset: -6px; border-radius: 50%; border: 1.6px solid rgba(255,255,255,.25); border-top-color: transparent; animation: swspin 1.1s linear infinite; }
 .searchwait p { margin: 0; color: var(--ink2); font-size: 13.5px; }
+.searchwait .swgif { width: 232px; height: auto; border-radius: 20px; filter: drop-shadow(0 12px 34px rgba(124,58,237,.28)); }
 @keyframes swfloat { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
 @keyframes swspin { to { transform: rotate(360deg); } }
 

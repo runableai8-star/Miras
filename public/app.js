@@ -1550,7 +1550,8 @@ function bindAdminBlocks() {
   const _openSub0 = openSub;
   openSub = function (id) { closeSuggest(); return _openSub0(id); };
   // капля-персонаж удалена: в поиске — логотип Miras + аккуратная лупа
-  const SEARCH_WAIT = (label) => `<div class="searchwait"><img class="swlogo" src="/brand/logo_w56.png" alt="Miras" width="56" height="56"><span class="swlupa"><svg viewBox="0 0 24 24" width="18" height="18"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="m20 20-3.5-3.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></span><p>${label}</p></div>`;
+  const SEARCH_ANIM = (q) => `<div class="searchwait"><img class="swgif" src="anim/search.gif" alt="Ищу музыку" width="240" height="240"><p>Ищу «${esc(q)}»…</p></div>`;
+    const SEARCH_WAIT = (label) => `<div class="searchwait"><img class="swlogo" src="/brand/logo_w56.png" alt="Miras" width="56" height="56"><span class="swlupa"><svg viewBox="0 0 24 24" width="18" height="18"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="m20 20-3.5-3.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></span><p>${label}</p></div>`;
   async function runSearch() {
     const qRaw = $('searchInput').value.trim();
     if (!qRaw) { toast('Напиши что искать'); return; }
@@ -1562,7 +1563,7 @@ function bindAdminBlocks() {
     openSub('scrResults');
     $('resultsTitle').textContent = 'Ищу трек…';
     const list = $('resultsList'), hint = $('resultsHint');
-    list.innerHTML = SEARCH_WAIT('Ищем музыку…');
+    list.innerHTML = SEARCH_ANIM(qRaw);
     hint.hidden = true;
     try {
       const d = await api(`/search?q=${encodeURIComponent(qRaw)}`, { signal: searchCtl.signal });

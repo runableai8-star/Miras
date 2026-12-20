@@ -1,5 +1,6 @@
 // Telegram webhook — /tg/webhook, secret-token checked on every request (D1 storage)
 import { search } from '../lib/provider.js';
+import { searchAll } from '../lib/sources.js';
 import * as db from '../lib/db.js';
 import { FREE_SEARCH_LIMIT, PRO_PLANS, OWNER } from '../config.js';
 import { streamToken } from '../lib/auth.js';
@@ -15,7 +16,7 @@ const tg = async (env, method, body) => {
 };
 const deepLink = (env, id) => `https://t.me/${env.BOT_USERNAME || 'MirassApp_bot'}?startapp=track_${encodeURIComponent(id)}`;
 // сборка поднимается при каждом деплое: новый URL документа -> Telegram WebView не отдаёт кеш
-const APP_BUILD = 'v81-20261220';
+const APP_BUILD = 'v103-20261220';
 const mini = (env) => {
   const b = env.MINI_APP_URL || 'https://mirai-ach.pages.dev';
   return b + (b.includes('?') ? '&' : '?') + 'v=' + APP_BUILD;
@@ -29,13 +30,26 @@ function trackKeyboard(env, items) {
   return { inline_keyboard: rows.length ? rows : [[{ text: 'Открыть Miras', web_app: { url: mini(env) } }]] };
 }
 
+// 🔊 дроп трека в чат как ЗВУК: «поёт…»-статус + подписанный стрим (или прямой hint) + sendAudio
+async function botDropAudio(env, cid, uid, t, origin) {
+  try { await tg(env, 'sendChatAction', { chat_id: cid, action: 'record_voice' }); } catch {}
+  let fileUrl = t.streamHint && /^https:\/\//.test(t.streamHint) ? t.streamHint : null;
+  if (!fileUrl) {
+    const st = await streamToken(env.STREAM_SECRET, String(uid), t.id, 3600);
+    fileUrl = `${origin}/api/stream?id=${encodeURIComponent(t.id)}&uid=${encodeURIComponent(String(uid))}&s=${st}`;
+  }
+  return await sendAudioSmart(env, cid, fileUrl, t, '');
+}
+
 async function doSearch(env, uid, q) {
   const pro = (await db.isPro(env, uid)) || String(uid) === OWNER(env);
   const used = await db.searchUsed(env, uid);
   if (!pro && used >= FREE_SEARCH_LIMIT) return { limit: true };
   await db.bumpSearch(env, uid);
-  const items = await search(env, q);
-  return { items: items.slice(0, 5), used: used + 1, pro };
+  // searchAll напрямую: сохраняем streamHint (прямой URL для ov_/ia_ без прокси)
+  let items = [];
+  try { items = await searchAll(env, q, { limit: 6, perSource: 10, early: true }); } catch {}
+  return { items: items.slice(0, 5).map(({ _src, _w, _score, ...rest }) => rest), used: used + 1, pro };
 }
 
 export async function onRequest({ request, env }) {
@@ -98,6 +112,18 @@ export async function onRequest({ request, env }) {
     }
     if (upd.callback_query) {
       const cb = upd.callback_query; const cid = cb.message?.chat?.id || String(cb.from.id);
+      if (String(cb.data || '').startsWith('aud:')) {
+        // 🎧 вариант из плашки → скидываем ЭТОТ трек звуком в чат (без перехода в МиниАпп)
+        const [, tok, idxS] = String(cb.data).split(':');
+        const list = await db.cacheGet(env, `audq:${cb.from.id}:${tok}`).catch(() => null);
+        const t = list && list[Number(idxS)];
+        try { await tg(env, 'answerCallbackQuery', { callback_query_id: cb.id }); } catch {}
+        if (!t) { await tg(env, 'sendMessage', { chat_id: cid, text: 'Этот вариант устарел — напиши название ещё раз, найду заново' }); return new Response('ok'); }
+        const origin0 = String(env.MINI_APP_URL || 'https://mirai-ach.pages.dev').replace(/\/$/, '');
+        const au0 = await botDropAudio(env, cid, cb.from.id, t, origin0);
+        if (!au0 || !au0.ok) await tg(env, 'sendMessage', { chat_id: cid, text: 'Этот трек не скинулся звуком — попробуй другой вариант' });
+        return new Response('ok');
+      }
       if (cb.data === 'about') {
         await tg(env, 'sendMessage', { chat_id: cid, text: 'Что умеет Miras:\n\n• Поиск по 5 источникам, полные треки\n• Слова песни в 4 режимах — вплоть до «созвездий»\n• Аналоговый плеер-циферблат и 19 визуальных эффектов\n• Офлайн до 100 треков и свои обои\n• Чарты только из реальных источников' });
       } else if (cb.data === 'pro_info') {
@@ -210,7 +236,7 @@ async function handleMessage(env, msg) {
   if (cmd === '/help') {
     await tg(env, 'sendMessage', {
       chat_id: cid,
-      text: 'Что умеет Miras:\n\n• /search и просто текст, найду трек\n• /trending, что сейчас слушают\n• /profile, твой профиль\n• /pro, про подписку\n• Напиши @MirassApp_bot и запрос в любом чате, вставлю трек туда\n\nПока ищу, пишу только «Идёт поиск трека…», аудио в чат не отправляю, всё играет внутри приложения',
+      text: 'Что умеет Miras:\n\n• /search и просто текст, найду трек\n• /trending, что сейчас слушают\n• /profile, твой профиль\n• /pro, про подписку\n• Напиши @MirassApp_bot и запрос в любом чате, вставлю трек туда\n\nИщу с анимацией и скину трек звуком прямо в чат — остальные варианты тоже по тапу звуком; в приложении — лирика, эффекты, офлайн',
       reply_markup: { inline_keyboard: [[{ text: 'Открыть Miras', web_app: { url: mini(env) } }]] },
     });
     return;
@@ -297,8 +323,14 @@ async function handleMessage(env, msg) {
   }
   const rl = await db.rateLimit(env, uid, 'tgsearch', 20);
   if (!rl.ok) { await tg(env, 'sendMessage', { chat_id: cid, text: 'Слишком часто, подожди немного' }); return; }
+  // 🎬 анимированное «идёт поиск» сообщением в чат (GIF) — висит, пока ищем и качаем
+  const origin = String(env.MINI_APP_URL || 'https://mirai-ach.pages.dev').replace(/\/$/, '');
+  const anim = await tg(env, 'sendAnimation', { chat_id: cid, animation: `${origin}/anim/search.gif` }).catch(() => null);
+  const amid = anim && anim.ok && anim.result ? anim.result.message_id : null;
+  const dropAnim = async () => { if (amid) { try { await tg(env, 'deleteMessage', { chat_id: cid, message_id: amid }); } catch {} } };
   const res = await doSearch(env, uid, q);
   if (res.limit) {
+    await dropAnim();
     await tg(env, 'sendMessage', {
       chat_id: cid,
       text: `Бесплатные ${FREE_SEARCH_LIMIT} поисков на сегодня закончились, Pro снимает лимит полностью`,
@@ -307,30 +339,33 @@ async function handleMessage(env, msg) {
     return;
   }
   if (!res.items || !res.items.length) {
+    await dropAnim();
     await tg(env, 'sendMessage', { chat_id: cid, text: 'Ничего не нашлось, попробуй другими словами или кусочек припева' });
     return;
   }
-  // 🔊 название в чат → музыка приходит как ЗВУК (аудио-сообщение, не файл)
+  // 🔊 топ — сразу звуком в чат (аудио-сообщение, не файл)
   const first = res.items[0];
-  if (first) {
-    try {
-      const origin = String(env.MINI_APP_URL || 'https://mirai-ach.pages.dev').replace(/\/$/, '');
-      const tok = await streamToken(env.STREAM_SECRET, String(uid), first.id, 3600);
-      const fileUrl = `${origin}/api/stream?id=${encodeURIComponent(first.id)}&uid=${encodeURIComponent(String(uid))}&s=${tok}`;
-      const au = await sendAudioSmart(env, cid, fileUrl, first, '');
-      if (au && au.ok) {
-        await tg(env, 'sendMessage', {
-          chat_id: cid,
-          text: '🎧 Трек пришёл звуком выше. Остальное — тапни, откроется в Miras:',
-          reply_markup: trackKeyboard(env, res.items.slice(1).length ? res.items.slice(1) : res.items),
-        });
-        return;
-      }
-    } catch (e) { /* не удалось аудио — падаем в обычные кнопки */ }
+  const au = first ? await botDropAudio(env, cid, uid, first, origin) : { ok: false };
+  if (au && au.ok) {
+    await dropAnim();
+    // остальные варианты — тоже ЗВУКОМ в чат по тапу, без перехода в МиниАпп
+    const tok = Math.random().toString(36).slice(2, 8);
+    try { await db.cachePut(env, `audq:${uid}:${tok}`, res.items, 3600); } catch {}
+    const rows = res.items.slice(1).slice(0, 5).map((t, i) => [{
+      text: `${String(t.title || '').slice(0, 42)} — ${String(t.artist || '').slice(0, 26)}`,
+      callback_data: `aud:${tok}:${i + 1}`,
+    }]);
+    await tg(env, 'sendMessage', {
+      chat_id: cid,
+      text: '🎧 Лови! Ниже остальные варианты — тапни, и скину звуком прямо в чат:',
+      reply_markup: rows.length ? { inline_keyboard: rows } : undefined,
+    });
+    return;
   }
+  await dropAnim();
   await tg(env, 'sendMessage', {
     chat_id: cid,
-    text: 'Нашёл, тапни по треку, он откроется в Miras:',
+    text: 'Нашёл, но аудио не ушло — тапни по треку, откроется в Miras:',
     reply_markup: trackKeyboard(env, res.items),
   });
 }
