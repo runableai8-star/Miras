@@ -102,6 +102,27 @@ async function archiveSearch(env, q, limit = 10) {
   return out;
 }
 
+// Openverse (CC-аудио всех нишевых источников) — расширяет охват поиска
+export async function openverseSearch(env, q, limit = 8) {
+  const r = await fetch(`https://api.openverse.org/v1/audio/?q=${encodeURIComponent(q)}&page_size=${Math.min(20, limit)}`, {
+    headers: { 'User-Agent': 'mirai-app' }, signal: AbortSignal.timeout(2600),
+  }).then(x => x.json()).catch(() => null);
+  const out = [];
+  for (const it of ((r && r.results) || [])) {
+    const url = String(it.url || '');
+    if (!/^https:\/\//.test(url) || !/\.(mp3|ogg|oga|wav|m4a|aac|opus)(\?|$)/i.test(url)) continue;
+    const dur = Math.round((Number(it.duration) || 0) / 1000);
+    out.push({
+      id: 'ov_' + Math.abs([...url].reduce((h, c) => ((h << 5) - h + c.charCodeAt(0)) | 0, 7)).toString(36) + '~' + Math.min(60, url.length).toString(36),
+      sid: url,
+      title: String(it.title || q).slice(0, 110), artist: String(it.creator || 'Openverse').slice(0, 70),
+      dur, cover: String((it.thumbnails && (it.thumbnails.full || it.thumbnails.medium)) || it.thumbnail || '').slice(0, 300),
+      genre: '', plays: 0, full: true, preview30: false, streamHint: url,
+    });
+  }
+  return out;
+}
+
 // ── registry ──
 const REGISTRY = [
   { id: 'audius', search: audiusSearch, weight: 1.0 },
@@ -109,9 +130,10 @@ const REGISTRY = [
   { id: 'itunes', search: itunesSearch, weight: .8 },
   { id: 'deezer', search: deezerSearch, weight: .8 },
   { id: 'archive', search: archiveSearch, weight: .7 },
+  { id: 'openverse', search: openverseSearch, weight: .75 },
 ];
 
-const health = { audius: 1, sc: 1, itunes: 1, deezer: 1, archive: 1 };
+const health = { audius: 1, sc: 1, itunes: 1, deezer: 1, archive: 1, openverse: 1 };
 const breaker = {}; // id -> { openUntil, fails }
 
 function sourceAvailable(id) {

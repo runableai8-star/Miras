@@ -293,32 +293,34 @@ export async function onRequest({ request, env, params, waitUntil }) {
         if (!pro && used >= FREE_SEARCH_LIMIT) return json({ items: [], limit_reached: true, quota: { used, limit: FREE_SEARCH_LIMIT } });
         const ck = `search:${q.toLowerCase()}`;
         let items = await db.cacheGet(env, ck);
-        if (!items && env.TG_SESSION && env.TG_API_ID) {
-          // @VoiceShazamBot как основной источник: полный трек за ~1–4 с
-          try {
-            let r = null;
-            try {
-              r = await Promise.race([
-                vsbTrack(env, q, console.log),
-                new Promise(res => setTimeout(() => res(null), 20000)),
-              ]);
-            } catch (vsbErr) { console.log('vsb: search failed', vsbErr?.message || vsbErr); }
-            if (r && r.meta) {
-              const { meta } = r;
-              const id = 'vs_' + meta.docId.slice(0, 12) + '~' + meta.accessHash.slice(0, 8);
-              const t = {
-                id, source: 'vsb', full: true,
-                title: meta.title || q.slice(0, 60), artist: meta.performer || '',
-                dur: meta.dur || 0, plays: 0, cover: '',
-                _vsb: { docId: meta.docId, accessHash: meta.accessHash },
-              };
-              items = [t];
-              await db.cachePut(env, `track:${id}`, t, 86400);
-              await db.kvSet(env, `vsb:q:${q.toLowerCase().slice(0, 100)}`, id, 604800);
-            }
-          } catch (e) { console.log('vsb search fail:', String(e?.message || e).slice(0, 120)); }
+        if (!items) {
+          // v2: всё параллельно — MTProto-полные версии и 6 источников одновременно; ответ ≤ ~2.2 с, охват шире
+          const vsbP = (env.TG_SESSION && env.TG_API_ID)
+            ? Promise.race([vsbTrack(env, q, console.log).catch(() => null), new Promise(res => setTimeout(() => res(null), 1800))])
+            : Promise.resolve(null);
+          const [vsbR, pipe] = await Promise.all([
+            vsbP,
+            runSearchPipeline(env, q, 26).catch(() => []),
+          ]);
+          items = pipe || [];
+          if (vsbR && vsbR.meta) {
+            const { meta } = vsbR;
+            const id = 'vs_' + meta.docId.slice(0, 12) + '~' + meta.accessHash.slice(0, 8);
+            const vt = {
+              id, source: 'vsb', full: true,
+              title: meta.title || q.slice(0, 60), artist: meta.performer || '',
+              dur: meta.dur || 0, plays: 0, cover: '',
+              _vsb: { docId: meta.docId, accessHash: meta.accessHash },
+            };
+            await db.cachePut(env, `track:${id}`, vt, 86400).catch(() => {});
+            await db.kvSet(env, `vsb:q:${q.toLowerCase().slice(0, 100)}`, id, 604800).catch(() => {});
+            // dedupe: vsb-полная версия побеждает дубль из пайплайна, сама вставляется в топ
+            const vn = normalize(`${meta.performer || ''} ${meta.title || ''}`);
+            items = items.filter((x) => normalize(`${x.artist} ${x.title}`) !== vn);
+            items = [vt, ...items];
+          }
         }
-        if (!items) items = await runSearchPipeline(env, q);
+        if (!items || !items.length) items = await runSearchPipeline(env, q, 20).catch(() => []);
         const wU = globalThis.__wU || ((p) => {});
         wU(db.cachePut(env, ck, items, TTL.search).catch(() => {}));
         wU(db.bumpSearch(env, uid).catch(() => {}));
@@ -389,7 +391,7 @@ export async function onRequest({ request, env, params, waitUntil }) {
       case 'track': {
         if (method !== 'GET') break;
         const id = url.searchParams.get('id');
-        if (!id || !( /^(au_|sc_|it_|dz_|vs_|cu_)[\w|.~%-]{1,180}$/i.test(id) || (id.startsWith('ia_') && id.length <= 200 && !/[<>"\\]/.test(id)) )) return ru('Трек не найден');
+        if (!id || !( /^(au_|sc_|it_|dz_|vs_|cu_|ov_)[\w|.~%-]{1,180}$/i.test(id) || (id.startsWith('ia_') && id.length <= 200 && !/[<>"\\]/.test(id)) )) return ru('Трек не найден');
         let t = await db.cacheGet(env, `track:${id}`);
         if (!t) {
           t = await resolveUnified(env, id);
@@ -400,11 +402,16 @@ export async function onRequest({ request, env, params, waitUntil }) {
         if (t.unavailable) return json({ track: publicTrack(t), unavailable: true });
         // sc: доступность скачет — дешёвая HEAD-проба карточки, чтобы мёртвые треки сразу серели в списке
         if (id.startsWith('sc_') && !t.unavailable) {
-          try {
-            const st0 = await streamToken(env.STREAM_SECRET, uid, id);
-            const pr = await fetch(`${new URL(request.url).origin}/api/stream?id=${encodeURIComponent(id)}&uid=${encodeURIComponent(uid)}&s=${st0}`, { method: 'HEAD', signal: AbortSignal.timeout(5000) }).catch(() => null);
-            if (pr && pr.status >= 400) { t.unavailable = true; try { await db.cachePut(env, `track:${id}`, t, TTL.search); } catch {} return json({ track: publicTrack(t), unavailable: true }); }
-          } catch {}
+          // вердикт кешируется на 15 минут: здоровый трек не платит HEAD-задержкой при каждом открытии
+          if (!t._availAt || Date.now() - t._availAt > TTL.search * 1000) {
+            try {
+              const st0 = await streamToken(env.STREAM_SECRET, uid, id);
+              const pr = await fetch(`${new URL(request.url).origin}/api/stream?id=${encodeURIComponent(id)}&uid=${encodeURIComponent(uid)}&s=${st0}`, { method: 'HEAD', signal: AbortSignal.timeout(5000) }).catch(() => null);
+              if (pr && pr.status >= 400) { t.unavailable = true; try { await db.cachePut(env, `track:${id}`, t, TTL.search); } catch {} return json({ track: publicTrack(t), unavailable: true }); }
+              t._availAt = Date.now();
+              try { await db.cachePut(env, `track:${id}`, t, TTL.search); } catch {}
+            } catch {}
+          }
         }
         const token = await streamToken(env.STREAM_SECRET, uid, id);
         const q = ['mid', 'low'].includes(url.searchParams.get('q')) ? url.searchParams.get('q') : '';
@@ -524,7 +531,7 @@ export async function onRequest({ request, env, params, waitUntil }) {
         if (method !== 'POST') break;
         const body0 = await request.json().catch(() => ({}));
         const id0 = String(body0.id || '');
-        if (!id0 || !/^(au_|sc_|it_|dz_|ia_|vs_|cu_)[\w|.~%-]{1,180}$/i.test(id0)) return ru('Трек не найден');
+        if (!id0 || !/^(au_|sc_|it_|dz_|ia_|vs_|cu_|ov_)[\w|.~%-]{1,180}$/i.test(id0)) return ru('Трек не найден');
         let t0 = await db.cacheGet(env, `track:${id0}`);
         if (!t0) { t0 = await resolveUnified(env, id0).catch(() => null); if (t0) await db.cachePut(env, `track:${id0}`, t0, TTL.search); }
         if (!t0 || t0.unavailable) return ru('Полная версия недоступна для отправки');
@@ -897,11 +904,11 @@ async function runSearchPipeline(env, raw, limit = 24) {
   }
   const vs = variants(raw).slice(0, 4);
   // скорость: первый (оригинальный) запрос гоняем с ранним выходом; если он дал достаточно — остальные варианты не нужны
-  const first = await searchAll(env, vs[0], { limit: 14, perSource: 10, early: true }).catch(() => []);
+  const first = await searchAll(env, vs[0], { limit: 16, perSource: 12, early: true }).catch(() => []);
   const strong = first.length >= 10 || (first.length >= 5 && (first[0]?._s ?? 0) >= .55);
   let results = [first];
   if (!strong) {
-    const rest = await Promise.all(vs.slice(1).map(v => searchAll(env, v, { limit: 14, perSource: 10, early: true }).catch(() => [])));
+    const rest = await Promise.all(vs.slice(1).map(v => searchAll(env, v, { limit: 16, perSource: 12, early: true }).catch(() => [])));
     results = results.concat(rest);
   }
   const flat = results.flat();
@@ -1204,7 +1211,10 @@ async function streamRoute(request, env, url) {
     return new Response(upc.body, { status: upc.status, headers: hc });
   }
   if (id.startsWith('au_')) {
-    origin = `https://discoveryprovider.audius.co/v1/tracks/${encodeURIComponent(id.slice(3))}/stream?app_name=mirai`;
+    const direct = `https://discoveryprovider.audius.co/v1/tracks/${encodeURIComponent(id.slice(3))}/stream?app_name=mirai`;
+    // быстрый путь: 302 прямо на CDN Audius (минус один прокси-хоп) — px=1 вернёт старый прокси
+    if (url.searchParams.get('px') !== '1') return Response.redirect(direct, 302);
+    origin = direct;
   } else if (id.startsWith('ia_')) {
     const raw = await db.cacheGet(env, `hint:${id}`);
     if (raw && raw.ia) origin = `https://archive.org/download/${raw.ia[0]}/${encodeURIComponent(raw.ia[1])}`;

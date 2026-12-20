@@ -30,7 +30,7 @@
   const S = {
     user: null, pro: false, owner: false, mod: false, freeLimit: 15, used: 0, offLimit: 15,
     settings: {}, tab: 'home', sub: null, trackOpen: false,
-    audio: (() => { const a = new Audio(); a.crossOrigin = 'anonymous'; return a; })(), ctx: null, eqNodes: {}, bassNode: null, comp: null, gain: null,
+    audio: (() => { const a = new Audio(); a.crossOrigin = 'anonymous'; a.preload = 'auto'; return a; })(), ctx: null, eqNodes: {}, bassNode: null, comp: null, gain: null,
     // __miraiAudio: qa hook (set below)
     monoSplit: null, analyser: null, audioOk: false,
     queue: [], qIndex: -1, cur: null, curStreamUrl: '',
@@ -976,7 +976,7 @@ function bindAdminBlocks() {
     };
     return el;
   }
-  function renderList(el, items, opts) { el.innerHTML = ''; items.forEach((t, i) => el.appendChild(trackRow(t, i, opts))); try { if (!opts || opts.menu !== false) (window.requestIdleCallback || ((f) => setTimeout(f, 80)))(() => { warmTrack(items[0]); warmTrack(items[1]); }); } catch {} }
+  function renderList(el, items, opts) { el.innerHTML = ''; items.forEach((t, i) => el.appendChild(trackRow(t, i, opts))); try { if (!opts || opts.menu !== false) (window.requestIdleCallback || ((f) => setTimeout(f, 80)))(() => { warmTrack(items[0]); warmTrack(items[1]); warmTrack(items[2]); }); } catch {} }
 
   // ── stream prefetch: pointerdown warms /api/track (target: start <=600ms) ──
   S._warm = S._warm || new Map();
@@ -1909,24 +1909,40 @@ function bindAdminBlocks() {
     setState('buffering');
     S._tm.playCalled = performance.now();
     clearTimeout(S._wdT);
-    const wdTick = () => { // страж: перезагрузка src убивала медленный старт (abort→alt→abort) — теперь ждём буферизацию,
-      if (rid !== S.reqId) return;          // alt-ретрай только по реальной media-ошибке, жёсткий лимит — 12с watchdog
+    const wdTick = () => { // единый страж старта: буферизация ждётся, media-ошибка → чейн ретраев
+      if (rid !== S.reqId) return;
       if (S.audio.currentTime > 0.05 || S.state === 'error' || S.state === 'paused') return;
-      if (!S.audio.error) { S._wdT = setTimeout(wdTick, 2000); return; } // ещё качается/буферизуется
+      if (!S.audio.error) { S._wdT = setTimeout(wdTick, 1600); return; } // ещё качается/буферизуется
       const alt = (S._alt || 0) + 1; S._alt = alt;
-      if (alt <= 2) {
-        const sep = url.includes('?') ? '&' : '?';
-        S.audio.src = `${url}${sep}alt=${alt}&r=${rid}`;
+      const sep = url.includes('?') ? '&' : '?';
+      if (alt === 1) {
+        // канал №2: для Audius — через прокси (если прямой redirect не пошёл), для SC — альтернативная рендиция
+        const patch = t0.id.startsWith('au_') ? `${sep}px=1&r=${rid}` : `${sep}alt=1&r=${rid}`;
+        S.audio.src = `${url}${patch}`;
         S._tm.playCalled = performance.now();
         S.audio.play().catch(() => {});
-        S._wdT = setTimeout(wdTick, 2000);
+        S._wdT = setTimeout(wdTick, 1600);
+        return;
+      }
+      if (alt === 2) {
+        // канал №3: свежий resolve (метка unavailable / новый стрим)
+        api(`/track?id=${encodeURIComponent(t0.id)}&r=${Date.now() % 1e6}`).then((d) => {
+          if (rid !== S.reqId) return;
+          if (d && d.unavailable) { tNote('Полная версия этого трека недоступна'); setState('idle'); setPlayLoading(false); syncPlayIcon(false); S.playing = false; paintProgress(true); return; }
+          if (d && d.stream) { url = d.stream; S.curStreamUrl = url; }
+          hardResetAudio();
+          S.audio.src = url;
+          S._tm.playCalled = performance.now();
+          S.audio.play().catch(() => {});
+          S._wdT = setTimeout(wdTick, 1600);
+        }).catch(() => { S._wdT = setTimeout(wdTick, 1600); });
         return;
       }
       tNote('Не удалось начать воспроизведение — нажми ещё раз');
       setState('error'); setPlayLoading(false); syncPlayIcon(false); S.playing = false;
       S._tm.fail = true; sendTiming();
     };
-    S._wdT = setTimeout(wdTick, 2000);
+    S._wdT = setTimeout(wdTick, 1600);
     try { await S.audio.play(); } catch (e) { if (rid === S.reqId) { setState('paused'); syncPlayIcon(false); } return; }
     if (rid !== S.reqId) return;
     // звук может резолвнуться без реального старта — pause-глиф включит 'playing'; здесь только буферизация
@@ -1956,7 +1972,12 @@ function bindAdminBlocks() {
       const t = S.audio.currentTime;
       await new Promise(r => setTimeout(r, 3000));
       if (rid !== S.reqId || !S.playing || S.audio.currentTime !== t) return;
-      handleStreamFailure(rid);
+      // воспроизведение застряло на одном месте: перезагружаем стрим в альтернативном канале
+      const u0 = S.curStreamUrl || '';
+      if (!u0) return;
+      const sep = u0.includes('?') ? '&' : '?';
+      S.audio.src = (S.cur?.id || '').startsWith('au_') ? `${u0}${sep}px=1&r=${rid}` : `${u0}${sep}alt=1&r=${rid}`;
+      S.audio.play().catch(() => {});
     }, 12000);
   }
   // preload next queue item when current passes 70%
@@ -1967,48 +1988,6 @@ function bindAdminBlocks() {
     if (!nxt || S._nextWarmed === nxt.id) return;
     const dur = S.audio.duration || 0, pos = S.audio.currentTime || 0;
     if (dur && pos >= dur * 0.7) { S._nextWarmed = nxt.id; warmTrack(nxt); }
-  }
-  async function handleStreamFailure(rid) {
-    if (rid !== S.reqId) return;
-    // sc: протухшая подпись CDN — тихий переresolve один раз, без тостов
-    if ((S.cur?.id || '').startsWith('sc_') && !(S._alt > 0) && S.curStreamUrl) {
-      S._alt = 1;
-      S.audio.src = `${S.curStreamUrl}${S.curStreamUrl.includes('?') ? '&' : '?'}alt=1&r=${rid}`;
-      S.audio.play().catch(() => {});
-      // error-событие может не прийти повторно — пробуем сами через 3.5с: если звука нет, идём в пробу источника
-      clearTimeout(S._altT);
-      S._altT = setTimeout(() => { try { const a = S.audio; if (rid === S.reqId && (a.error || (!a.paused === false && a.currentTime < 0.2) || (a.paused && a.currentTime < 0.2))) handleStreamFailure(rid); } catch (e) {} }, 3500);
-      return;
-    }
-    // источник не отдаёт полный трек (404/403) -> трек недоступен, без каскада переключений
-    if (S.curStreamUrl) {
-      let unavail = false;
-      try { const r = await fetch(S.curStreamUrl, { headers: { Range: 'bytes=0-0' } }); unavail = r.status >= 400; } catch {}
-      if (unavail) {
-        if (S.cur) S.cur.unavailable = true;
-        tNote('Полная версия этого трека недоступна');
-        S.playing = false; setState('idle'); setPlayLoading(false); syncPlayIcon(false);
-        paintProgress(true);
-        return;
-      }
-    }
-    if (!S.retried) {
-      S.retried = true;
-      setState('error'); setPlayLoading(false);
-      const d = await api(`/track?id=${encodeURIComponent(S.cur.id)}&r=${Date.now() % 1e6}`).catch(() => null);
-      if (rid !== S.reqId) return;
-      if (d?.stream) {
-        S.curStreamUrl = d.stream;
-        hardResetAudio();
-        S.audio.src = d.stream;
-        setState('buffering');
-        try { await S.audio.play(); setState('playing'); return; } catch {}
-      }
-    }
-    tNote('Трек не играет, включаю следующий');
-    S.playing = false;
-    try { window.dispatchEvent(new CustomEvent('mirai-play-state', { detail: { playing: false } })); } catch {}
-    step(1);
   }
   function closeTrack() {
     $('track').classList.remove('open');
@@ -2042,7 +2021,7 @@ function bindAdminBlocks() {
       try { await S.audio.play(); } catch { syncPlayIcon(false); setPlayLoading(false); startRun(); return; }
       S.playing = true; try { window.dispatchEvent(new CustomEvent('mirai-play-state', { detail: { playing: true } })); window.__lyrRafOn && window.__lyrRafOn(); } catch {} if (S.audio.currentTime > 0.05) setState('playing');
       clearTimeout(S._wdT);
-      S._wdT = setTimeout(() => { if (S.audio.currentTime <= 0.05 && S.state !== 'error' && S.trackOpen) { setPlayLoading(false); syncPlayIcon(false); setState('paused'); tNote('Трек не загрузился — включаю следующий'); S.playing = false; try { window.dispatchEvent(new CustomEvent('mirai-play-state', { detail: { playing: false } })); } catch {} setTimeout(() => { try { step(1); } catch {} }, 900); } }, 2500);
+      S._wdT = setTimeout(() => { if (S.audio.currentTime <= 0.05 && S.state !== 'error' && S.trackOpen) { setPlayLoading(false); syncPlayIcon(false); setState('paused'); } }, 2500);
       if (S.audio.currentTime > 0.05) setPlayLoading(false);
         startProgTimer();
     } else {
@@ -2254,7 +2233,6 @@ function bindAdminBlocks() {
   }
   S.audio.addEventListener('ended', onEnded);
   S.audio.addEventListener('timeupdate', () => { try { warmNextOnce(); } catch {} });
-  S.audio.addEventListener('error', () => { try { handleStreamFailure(S.reqId); } catch (e) {} });
   S.audio.addEventListener('canplay', () => { if (S._tm && !S._tm.canplay) S._tm.canplay = performance.now(); });
   S.audio.addEventListener('playing', () => {
     if (S._tm && !S._tm.playing) { S._tm.playing = performance.now(); sendTiming(); }
