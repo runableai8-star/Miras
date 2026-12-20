@@ -398,6 +398,14 @@ export async function onRequest({ request, env, params, waitUntil }) {
         if (!t) return ru('Трек не найден, попробуй другой', 404);
         t = overApply(await db.kvGet(env, 'trackover') || {}, t);
         if (t.unavailable) return json({ track: publicTrack(t), unavailable: true });
+        // sc: доступность скачет — дешёвая HEAD-проба карточки, чтобы мёртвые треки сразу серели в списке
+        if (id.startsWith('sc_') && !t.unavailable) {
+          try {
+            const st0 = await streamToken(env.STREAM_SECRET, uid, id);
+            const pr = await fetch(`${new URL(request.url).origin}/api/stream?id=${encodeURIComponent(id)}&uid=${encodeURIComponent(uid)}&s=${st0}`, { method: 'HEAD', signal: AbortSignal.timeout(5000) }).catch(() => null);
+            if (pr && pr.status >= 400) { t.unavailable = true; try { await db.cachePut(env, `track:${id}`, t, TTL.search); } catch {} return json({ track: publicTrack(t), unavailable: true }); }
+          } catch {}
+        }
         const token = await streamToken(env.STREAM_SECRET, uid, id);
         const q = ['mid', 'low'].includes(url.searchParams.get('q')) ? url.searchParams.get('q') : '';
         // warm: пока пользователь читает экран, мета стрима уже горячая — старт мгновенный
@@ -1356,13 +1364,16 @@ async function lyricsRoute(env, url) {
     let best = pick;
     if (!best) {
       // step 2: поиск «артист + тайтл»; step 3: только тайтл (re-upload кейсы), фильтр ±3с
-      const attempts = [`${artist} ${title}`.trim(), title];
+      const vs = [...new Set(pairs.map(p => p[0]))];
+      const attempts = [`${artist} ${title}`.trim(), title, ...vs.map(v => `${artist} ${v}`.trim()), ...vs];
       for (const q of attempts) {
         const sr = await fetch(`https://lrclib.net/api/search?q=${encodeURIComponent(q)}`, { headers: UA, signal: AbortSignal.timeout(3800) }).then(r => r.json()).catch(() => []);
         if (!Array.isArray(sr) || !sr.length) continue;
         const sim = (a, b) => { const A = normalize(a), B = normalize(b); if (!A || !B) return 0; let hit = 0; for (let i = 0; i < Math.min(A.length, 40); i++) if (B.includes(A.slice(0, 12))) hit++; return Math.min(1, (B.includes(A.slice(0, Math.min(16, A.length))) ? 1 : 0) + hit * 0.02); };
         const pool = sr.filter(x => (x.syncedLyrics || x.plainLyrics) && langOk(x.syncedLyrics || x.plainLyrics));
-        best = pool.filter(okDur).sort((a, b) => (b.syncedLyrics ? 1 : 0) - (a.syncedLyrics ? 1 : 0) || sim(b.trackName, title) - sim(a.trackName, title))[0] || null;
+        best = pool.filter(okDur).sort((a, b) => (b.syncedLyrics ? 1 : 0) - (a.syncedLyrics ? 1 : 0) || sim(b.trackName, title) - sim(a.trackName, title))[0]
+          || pool.filter((x) => sim(x.trackName, title) >= 0.5).sort((a, b) => (b.syncedLyrics ? 1 : 0) - (a.syncedLyrics ? 1 : 0))[0]
+          || null;
         if (best) break;
       }
     }
@@ -1570,19 +1581,28 @@ function langOf(s) {
 }
 function lyricCandidates(title, artist) {
   const clean = (s) => String(s || '')
-    .replace(/[(\[][^)\]]]*(official|lyrics?|audio|video|remix|feat|ft|extended|radio edit|visualizer| performance)[^)\]]*[)\]]*/gi, '')
+    .replace(/[(\[][^)\]]]*(official|lyrics?|audio|video|remix|feat|ft|extended|radio edit|visualizer| performance|hardtekk|sped up|slowed|nightcore|speed up)[^)\]]*[)\]]*/gi, '')
     .replace(/\s+-\s+(official|lyric[s]?|audio|video|visualizer).*$/i, '')
     .replace(/\s+(feat|ft)\.?\s+.*$/i, '')
     .replace(/\s{2,}/g, ' ').trim();
   const t = clean(title) || title;
-  const artists = [artist, ...String(artist || '').split(/[,&/]+/).map(x => x.trim()).filter(Boolean)];
+  // варианты: снять хвосты « - (что угодно)» и « (что угодно)» — ремиксы/релоады часто несут мусор в имени
+  const variants = [t];
+  const stripTail = (x) => x.replace(/\s+-\s+[(\[]?[^-()\[\]]*[)\]]?$/i, '').replace(/\s+[(\[][^)\]]*[)\]]$/i, '').replace(/\s+-\s+\S+$/i, '').replace(/\s{2,}/g, ' ').trim();
+  let cur = t;
+  for (let i = 0; i < 3; i++) { cur = stripTail(cur); if (cur && cur.length >= 3 && !variants.includes(cur)) variants.push(cur); else break; }
+  const a0 = String(artist || '').trim();
+  const artists = [a0, ...a0.split(/[,&/]+/).map(x => x.trim()).filter(Boolean)];
   const pairs = [];
-  for (const a of [...new Set(artists)]) {
-    pairs.push([t, a, true], [t, a, false]);
+  for (const v of variants) {
+    for (const a of [...new Set(artists)]) {
+      if (a) pairs.push([v, a, true], [v, a, false]);
+    }
+    if (a0) pairs.push([v, a0, false]);
+    pairs.push([v, '', false]); // title-only: поиск без артиста (re-upload/feat кейсы)
   }
   if (t !== title) pairs.push([title, artist, false]);
-  pairs.push([t, '', false]); // title-only: поиск без артиста (re-upload/feat кейсы)
-  return pairs.slice(0, 6);
+  return pairs.slice(0, 10);
 }
 
 // ── mini track shape for playlists ──

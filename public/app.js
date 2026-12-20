@@ -1975,6 +1975,9 @@ function bindAdminBlocks() {
       S._alt = 1;
       S.audio.src = `${S.curStreamUrl}${S.curStreamUrl.includes('?') ? '&' : '?'}alt=1&r=${rid}`;
       S.audio.play().catch(() => {});
+      // error-событие может не прийти повторно — пробуем сами через 3.5с: если звука нет, идём в пробу источника
+      clearTimeout(S._altT);
+      S._altT = setTimeout(() => { try { const a = S.audio; if (rid === S.reqId && (a.error || (!a.paused === false && a.currentTime < 0.2) || (a.paused && a.currentTime < 0.2))) handleStreamFailure(rid); } catch (e) {} }, 3500);
       return;
     }
     // источник не отдаёт полный трек (404/403) -> трек недоступен, без каскада переключений
@@ -2039,7 +2042,7 @@ function bindAdminBlocks() {
       try { await S.audio.play(); } catch { syncPlayIcon(false); setPlayLoading(false); startRun(); return; }
       S.playing = true; try { window.dispatchEvent(new CustomEvent('mirai-play-state', { detail: { playing: true } })); window.__lyrRafOn && window.__lyrRafOn(); } catch {} if (S.audio.currentTime > 0.05) setState('playing');
       clearTimeout(S._wdT);
-      S._wdT = setTimeout(() => { if (S.audio.currentTime <= 0.05 && S.state !== 'error') { setPlayLoading(false); syncPlayIcon(false); setState('paused'); } }, 2500);
+      S._wdT = setTimeout(() => { if (S.audio.currentTime <= 0.05 && S.state !== 'error' && S.trackOpen) { setPlayLoading(false); syncPlayIcon(false); setState('paused'); tNote('Трек не загрузился — включаю следующий'); S.playing = false; try { window.dispatchEvent(new CustomEvent('mirai-play-state', { detail: { playing: false } })); } catch {} setTimeout(() => { try { step(1); } catch {} }, 900); } }, 2500);
       if (S.audio.currentTime > 0.05) setPlayLoading(false);
         startProgTimer();
     } else {
@@ -2251,7 +2254,7 @@ function bindAdminBlocks() {
   }
   S.audio.addEventListener('ended', onEnded);
   S.audio.addEventListener('timeupdate', () => { try { warmNextOnce(); } catch {} });
-  S.audio.addEventListener('error', () => { if (S.state === 'playing' || S.state === 'buffering' || S.state === 'loading') handleStreamFailure(S.reqId); });
+  S.audio.addEventListener('error', () => { try { handleStreamFailure(S.reqId); } catch (e) {} });
   S.audio.addEventListener('canplay', () => { if (S._tm && !S._tm.canplay) S._tm.canplay = performance.now(); });
   S.audio.addEventListener('playing', () => {
     if (S._tm && !S._tm.playing) { S._tm.playing = performance.now(); sendTiming(); }
