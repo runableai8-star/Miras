@@ -77,6 +77,11 @@ void main(){
     let g2 = null;
     try { g2 = cv.getContext('webgl2', { antialias: false, premultipliedAlpha: false, powerPreference: 'low-power' }); } catch {}
     if (!g2) return null;
+    try { // софтверный GL (SwiftShader/Software) — fullscreen-шейдер на CPU = лаги, фолбэчим на CSS
+      const ext = g2.getExtension('WEBGL_debug_renderer_info');
+      const rd = String(g2.getParameter(g2.RENDERER) || '') + ' ' + (ext ? String(g2.getParameter(ext.UNMASKED_RENDERER_WEBGL) || '') : '');
+      if (/swiftshader|software|basic render|llvmpipe/i.test(rd)) return null;
+    } catch {}
     const sh = (ty, src) => { const x = g2.createShader(ty); g2.shaderSource(x, src); g2.compileShader(x); return x; };
     const pr = g2.createProgram();
     g2.attachShader(pr, sh(g2.VERTEX_SHADER, VS)); g2.attachShader(pr, sh(g2.FRAGMENT_SHADER, FS));
@@ -164,7 +169,7 @@ void main(){
     }
     canvas = document.createElement('canvas');
     canvas.id = 'flutedBg';
-    canvas.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none;';
+    canvas.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none;z-index:2;';
     host.insertBefore(canvas, host.firstChild);
     const ctx = makeGL(canvas);
     if (!ctx) { // WebGL2 нет → CSS-фолбэк (анимированный градиент на transform/opacity)
@@ -172,6 +177,7 @@ void main(){
       canvas.remove(); canvas = null;
       fallback = document.createElement('div');
       fallback.className = 'fluted-fallback fx-' + (mode === 'cycle' ? 'cycle' : mode);
+      fallback.style.zIndex = '2';
       host.insertBefore(fallback, host.firstChild);
       return true;
     }

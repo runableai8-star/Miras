@@ -1270,5 +1270,17 @@ body.glassdrag .glass, body.glassdrag .glass-real, body.glassdrag #island .iplat
 .fluted-fallback.fx-dusk { background: radial-gradient(85% 55% at 50% 60%, #FF9E7A, #2A2F63 100%); }
 .fluted-fallback.fx-moss { background: radial-gradient(80% 55% at 50% 62%, #2F5D4C, #E9E8E2 115%); }
 .fluted-fallback.fx-night { background: radial-gradient(85% 55% at 50% 58%, #5C6FD6, #0E0F12 105%); }
-.fluted-fallback.fx-cycle { background: linear-gradient(115deg, #FF6B3A, #3550E0, #DCE3F0, #E7C7FF, #8FB5A3, #5C6FD6, #FF6B3A); background-size: 300% 300%; animation: flutedDrift 26s linear infinite; }
+.fluted-fallback.fx-cycle { background: linear-gradient(115deg, #121214 0%, #FF6B3A 16%, #17161a 32%, #3550E0 50%, #101014 64%, #E7C7FF 76%, #2A2F63 88%, #0E0F12 100%); background-size: 300% 300%; animation: flutedDrift 26s linear infinite; }
 @keyframes flutedDrift { 0% { background-position: 0% 0%; } 50% { background-position: 100% 100%; } 100% { background-position: 0% 0%; } }
+
+/* ── fx-фон: никакой затемняющей плёнки поверх анимации; стекло дешевле ── */
+body.fxwall #wallpaper .wallov { display: none !important; }
+/* фон виден целиком, читаемость даёт само стекло: плотнее и с лёгким блюром */
+body.fxwall .glass, body.fxwall .glass-real, body.fxwall #island .iplate {
+  background: rgba(14, 14, 19, .62) !important;
+  backdrop-filter: blur(10px) saturate(1.15);
+  -webkit-backdrop-filter: blur(10px) saturate(1.15);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.12), 0 10px 34px rgba(0,0,0,.42);
+}
+/* CSS-фолбэк (нет WebGL2 / софтверный GL): каждая сцена живёт */
+.fluted-fallback.fx-ember, .fluted-fallback.fx-tide, .fluted-fallback.fx-mist, .fluted-fallback.fx-dusk, .fluted-fallback.fx-moss, .fluted-fallback.fx-night { background-size: 220% 220%; animation: flutedDrift 18s ease-in-out infinite; }

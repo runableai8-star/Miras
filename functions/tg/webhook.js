@@ -16,7 +16,7 @@ const tg = async (env, method, body) => {
 };
 const deepLink = (env, id) => `https://t.me/${env.BOT_USERNAME || 'MirassApp_bot'}?startapp=track_${encodeURIComponent(id)}`;
 // сборка поднимается при каждом деплое: новый URL документа -> Telegram WebView не отдаёт кеш
-const APP_BUILD = 'v103-20261220';
+const APP_BUILD = 'v107-20261220';
 const mini = (env) => {
   const b = env.MINI_APP_URL || 'https://mirai-ach.pages.dev';
   return b + (b.includes('?') ? '&' : '?') + 'v=' + APP_BUILD;

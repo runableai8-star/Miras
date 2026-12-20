@@ -3126,7 +3126,13 @@ function bindAdminBlocks() {
   async function applyWall() {
     let w = S.settings.wall;
     if (!w) w = 'fx:cycle'; // дефолт: все сцены по кругу (и на cold-boot, и когда /me вернул пусто)
+    // разовая миграция: живая анимация ВМЕСТО фото/серверных обоев (по просьбе); фото остаётся в IndexedDB — можно вернуть
+    if (!localStorage.getItem('m_fxMig')) {
+      localStorage.setItem('m_fxMig', '1');
+      if (w === 'photo' || (w && w.startsWith('st:'))) { w = S.settings.wall = 'fx:cycle'; saveSettingsDebounced(); setTimeout(() => toast('Живой фон включён вместо фото'), 1200); }
+    }
     wallClass(w);
+    document.body.classList.toggle('fxwall', !!(w && w.startsWith('fx:'))); // без затемнения/градиента поверх анимации
     try {
       if (w && w.startsWith('fx:')) { paintWall(null); window.FlutedBG && window.FlutedBG.set(w.slice(3)); return; }
       window.FlutedBG && window.FlutedBG.set(null);
@@ -3750,6 +3756,7 @@ function bindAdminBlocks() {
     inst = [];
     if (!window.liquidGlass) return;
     if (S.settings.darkCards) { window.__lgApplied = 0; return; }
+    if ((S.settings.wall || 'fx:cycle').startsWith('fx:') || document.body.classList.contains('fxwall')) { window.__lgApplied = 0; return; } // живой фон: только CSS-стекло
     const sheetOpen = !!document.getElementById('wallSheet')?.classList.contains('open');
     const q = { ...{ a: 13, fx: 34, edge: 40, b: 22, s: 150, h: 14 }, ...(window.__lgGlassOverride || S.settings.glass || {}) };
     const OPTS = {
