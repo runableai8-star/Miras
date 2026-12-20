@@ -1,5 +1,6 @@
 // Miras API router — Pages Function /api/* (D1 storage, Workers AI voice, source registry)
 import { validateInitData, streamToken, verifyStreamToken } from '../lib/auth.js';
+import { sendAudioSmart } from './lib/audiosend.js';
 import * as db from '../lib/db.js';
 import { searchAll, resolveStream, charts as chartsFn, audiusTrack, audiusSearch } from '../lib/sources.js';
 import { chartsV2, chartSlot, slotLabel } from '../lib/charts.js';
@@ -151,7 +152,7 @@ export async function onRequest({ request, env, params, waitUntil }) {
       });
       return json({ ok: true, menuBtn: r, sent: sent?.ok === true, url: u });
     }
-    if (route === 'stream' && method === 'GET') return await streamRoute(request, env, url);
+    if (route === 'stream' && (method === 'GET' || method === 'HEAD')) return await streamRoute(request, env, url);
     if (route.startsWith('cover/') && method === 'GET') return await coverRoute(env, url, route);
     if (route === 'avatar/get' && method === 'GET') {
       const who = (url.searchParams.get('uid') || '').replace(/[^0-9]/g, '').slice(0, 24);
@@ -542,20 +543,14 @@ export async function onRequest({ request, env, params, waitUntil }) {
           });
           if (rep && rep.ok) return json({ ok: true, instant: true });
         }
-        const aud = await tgApi(env, 'sendAudio', {
-          chat_id: Number(uid), audio: fileUrl,
-          title: String(t0.title || 'Трек').slice(0, 60),
-          performer: String(t0.artist || 'Miras').slice(0, 60),
-          duration: durS, caption: cap,
-        });
-        if (aud && aud.ok) {
-          const fidNew = aud.result?.audio?.file_id;
-          if (fidNew) { try { await db.kvSet(env, fidKey, fidNew); } catch {} }
+        // музыка приходит ТОЛЬКО как аудио-сообщение (MP3 с кнопкой ▶): сначала multipart, потом URL
+        const smart = await sendAudioSmart(env, uid, fileUrl, t0, cap);
+        if (smart.ok) {
+          if (smart.fid) { try { await db.kvSet(env, fidKey, smart.fid); } catch {} }
           return json({ ok: true });
         }
-        // музыка приходит ТОЛЬКО как звук (sendAudio); если Telegram не принял — честная ошибка
-        const why = (aud && aud.description) || 'Telegram не принял аудио';
-        if (/chat not found/i.test(why)) return ru('Сначала напиши боту /start, тогда файл придёт в чат');
+        if (/chat not found/i.test(smart.why)) return ru('Сначала напиши боту /start, тогда трек придёт в чат');
+        if (/file was too big|file is too big|request entity/i.test(smart.why)) return ru('Трек слишком большой для отправки в чат');
         return ru('Не получилось отправить в чат, попробуй позже');
       }
       case 'linktok': {

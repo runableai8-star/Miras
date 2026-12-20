@@ -93,7 +93,8 @@ export async function vsbTrack(env, q, log = () => {}) {
     const peer = await entityOf(c, env);
     const prev = await c.getMessages(peer, { limit: 1 });
     const prevId = prev.length ? prev[0].id : 0;
-    await c.sendMessage(peer, { message: String(q).slice(0, 100) });
+    const sent = await c.sendMessage(peer, { message: String(q).slice(0, 100) });
+    const sentId = sent && sent.id ? Number(sent.id) : 0;
     console.log('vsb: query sent, polling…');
     const deadline = Date.now() + 12000;
     while (Date.now() < deadline) {
@@ -104,6 +105,7 @@ export async function vsbTrack(env, q, log = () => {}) {
         const meta = audioMeta(m);
         if (meta) {
           log('vsb: got audio', meta.title, meta.performer, meta.dur + 's', meta.size + 'B');
+          try { await c.deleteMessages(peer, [sentId, m.id].filter(Boolean), { revoke: true }); } catch (de) { log('vsb: cleanup skipped'); }
           return { meta };
         }
         if (m.message && /не найдено|not found|couldn'?t|не удалось|подписка/i.test(m.message)) {
@@ -129,6 +131,8 @@ export async function vsbDownload(env, meta, log = () => {}) {
     if (!m) return null;
     const buf = await c.downloadMedia(m, {});
     log('vsb: downloaded', buf && (buf.length || buf.byteLength), 'B');
+    // не оставляем файл-мусор в личном чате с ботом: удаляем и запрос, и ответ
+    try { await c.deleteMessages(peer, [Number(m.id)], { revoke: true }); } catch (de) { log('vsb: file cleanup skipped'); }
     return buf;
   } finally {
     try { await c.disconnect(); } catch {}
