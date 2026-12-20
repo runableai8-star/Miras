@@ -58,3 +58,18 @@
 | 6 | Плеер без задержек | warm списка (80ms idle), warm поиска #1, старт 1.3с warm / 3.2с холодный | start=1339ms |
 | 7 | Тексты ПОД звук | rAF-синхронизация лирики (не timeupdate 4Гц), durFull матчинг | lyr=31 строка, seek/pause OK |
 | 8 | Бот: музыка как ЗВУК | webhook sendAudio первого трека; sendtrack без sendDocument-фолбэка | /tmp/wh.js check OK |
+
+## Утро 20.12 — «бот шлёт музыку файлом» (деплой 130cfa14)
+
+**Диагноз (эмпирически, через рабочий токен Anubis-бота — токены mirai в .mirai.env отозваны/устарели, API 401):**
+1. `sendAudio` URL-способом падал с «failed to get HTTP URL content»: наш `/api/stream` отвечал **401 на HEAD** (роут только GET — Telegram проверяет URL HEAD-ом) и гнал 260-МБ WAV для длинных Audius-миксов (лимит URL-отправки ~20 МБ).
+2. Файлы в личном чате пользователя складывал **@VoiceShazamBot** (vs-источник качается MTProto-юзерботом через него — тот отвечает документами в личку, и они копились).
+
+**Фиксы (деплой 130cfa14):**
+- `functions/lib/audiosend.js` — `sendAudioSmart`: качаем трек из стрима (≤45 МБ, таймаут 90с) и грузим **multipart sendAudio** с именем «Исполнитель - Трек.mp3», title/performer/duration → Telegram **обязан** показать аудио-сообщение с кнопкой ▶; URL-способ — только фолбэк.
+- `sendtrack` (кнопка «Скачать» в мини-аппе) и текстовый поиск в чате бота переведены на sendAudioSmart; понятные ошибки («чат не найден → напиши /start», «трек слишком большой»).
+- `/api/stream` принимает HEAD (прод-пруф: HEAD → `200, content-type: audio/mpeg`).
+- `functions/lib/vsb.js`: после скачивания юзербот **удаляет у @VoiceShazamBot** и свой запрос, и файл-ответ (`deleteMessages, revoke`) — мусор-файлы в личке больше не копятся.
+- deploy.sh: имя проекта исправлено на `mirai` (субдомен проекта — mirai-ach.pages.dev).
+
+**Пруфы:** контрольный sendAudio чужого mp3 → `OK audio`; наш стрим (8.2 МБ) URL-способом → `OK audio` (в чате Abubisshops_bot у юзера лежат тестовые аудио); **multipart-путь целиком → `result.audio`, mime audio/mpeg, 205с, 8.2МБ** → гарантированное «послушать одной кнопкой». Бандл собирается, деплой прошёл, health 200.

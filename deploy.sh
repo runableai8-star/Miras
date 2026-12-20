@@ -15,7 +15,7 @@ export CLOUDFLARE_ACCOUNT_ID="8ec6c273f5ff797a884116b598b899d2"
 URL="${MINI_APP_URL:-https://mirai-ach.pages.dev}"
 
 echo ">>> деплой public/ в Pages-проект mirai-ach …"
-npx wrangler pages deploy public --project-name mirai-ach --branch main --commit-dirty=true
+npx wrangler pages deploy public --project-name mirai --branch main --commit-dirty=true
 
 echo
 echo ">>> проверка build.json на проде …"
