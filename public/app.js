@@ -93,10 +93,15 @@
     const u = '/api' + path + ((opts.method || 'GET') === 'GET' ? (path.includes('?') ? '&' : '?') + 'r=' + Date.now() : '');
     let r;
     for (let attempt = 0; ; attempt++) {
-      try { r = await fetch(u, { method: opts.method || 'GET', headers, body: opts.body ? JSON.stringify(opts.body) : undefined, signal: opts.signal, cache: 'no-store' }); break; }
+      // жёсткий таймаут на попытку: раньше зависший сокет = «грузится вечно»
+      const tc = new AbortController(); const onAb = () => tc.abort();
+      if (opts.signal) { if (opts.signal.aborted) tc.abort(); else opts.signal.addEventListener('abort', onAb, { once: true }); }
+      const tm = setTimeout(() => tc.abort(), (opts.method || 'GET') === 'GET' ? 6500 : 12000);
+      try { r = await fetch(u, { method: opts.method || 'GET', headers, body: opts.body ? JSON.stringify(opts.body) : undefined, signal: tc.signal, cache: 'no-store' }); clearTimeout(tm); opts.signal?.removeEventListener('abort', onAb); break; }
       catch (netE) {
+        clearTimeout(tm); opts.signal?.removeEventListener('abort', onAb);
         if (attempt >= 2 || opts.signal?.aborted) throw netE;
-        await new Promise(res => setTimeout(res, 700 * (attempt + 1)));
+        await new Promise(res => setTimeout(res, 250 * (attempt + 1)));
       }
     }
     const j = await r.json().catch(() => ({ error: { code: r.status, msg: 'Сеть недоступна' } }));

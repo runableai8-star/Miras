@@ -19,9 +19,9 @@
   const SLOT = 9;      // секунд на сцену в цикле
   const FADE = .3;     // доля слота на перетекание A→B
   const FLUTE = 8;     // ширина рифлёной полосы, px
-  const FPS = 1000 / 30;
+  let FPS = 1000 / 30;
 
-  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const hex = (h) => { const n = parseInt(h.slice(1), 16); return [(n >> 16) / 255, (n >> 8 & 255) / 255, (n & 255) / 255]; };
 
   const VS = `#version 300 es
@@ -209,6 +209,15 @@ void main(){
   });
   let rsT = 0;
   addEventListener('resize', () => { clearTimeout(rsT); rsT = setTimeout(() => { resized = true; if (mode && gl && reduce) start(); }, 180); }, { passive: true });
+
+  // адаптация под слабые устройства: medium → 20fps, low → статичный кадр (без постоянной WebGL-анимации)
+  const baseReduce = reduce;
+  window.addEventListener('mirai-tier', (e) => {
+    const t = e.detail;
+    FPS = 1000 / (t === 'high' ? 30 : 20);
+    const wasReduce = reduce; reduce = baseReduce || t === 'low';
+    if (reduce !== wasReduce && mode && gl) start();
+  });
 
   window.FlutedBG = { set, get: () => mode, draws: drawsN, scenes: ORDER };
 })();
