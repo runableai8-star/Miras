@@ -1604,10 +1604,44 @@ function bindAdminBlocks() {
   // капля-персонаж удалена: в поиске — логотип Miras + аккуратная лупа
   const SEARCH_ANIM = (q) => `<div class="searchwait"><img class="swgif" src="anim/search.gif" alt="Ищу музыку" width="240" height="240"><p>Ищу «${esc(q)}»…</p></div>`;
     const SEARCH_WAIT = (label) => `<div class="searchwait"><img class="swlogo" src="/brand/logo_w56.png" alt="Miras" width="56" height="56"><span class="swlupa"><svg viewBox="0 0 24 24" width="18" height="18"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="m20 20-3.5-3.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></span><p>${label}</p></div>`;
+  const searchCache = new Map(); // FIX RC-5: q → {ts,d} TTL 60с — повторные запросы <100мс без сети
+  let searchSeq = 0; // FIX RC-5: stale-guard — поздний ответ старого запроса не перезаписывает новый
+  function renderSearchResult(d, qRaw) {
+    const list = $('resultsList'), hint = $('resultsHint');
+    if (d.limit_reached) { closeSub(true); $('limitSheet').hidden = false; return; }
+    S.used = d.quota?.used ?? S.used;
+    S.queue = d.items || [];
+    if (!S.queue.length) {
+      const q2 = layoutFix(qRaw);
+      let altItems = [];
+      if (q2 !== qRaw) {
+        try { const c2 = searchCache.get(q2); if (c2 && Date.now() - c2.ts < 60000) altItems = c2.d.items || []; } catch {}
+      }
+      if (altItems.length) {
+        $('resultsTitle').textContent = `Возможно, вы искали: «${q2}»`;
+        S.queue = altItems;
+        renderList(list, altItems);
+      } else {
+        $('resultsTitle').textContent = 'Ничего не нашлось';
+        list.innerHTML = SEARCH_WAIT('Попробуй артиста, кусочек припева или другими словами');
+      }
+    } else {
+      try { warmTrack(S.queue[0]); } catch {} // первый результат греем сразу: старт почти мгновенный
+      $('resultsTitle').textContent = 'Нашлось';
+      renderList(list, S.queue);
+    }
+  }
   async function runSearch() {
     const qRaw = $('searchInput').value.trim();
     if (!qRaw) { toast('Напиши что искать'); return; }
+    const rid = ++searchSeq;
     searchCtl?.abort(); searchCtl = new AbortController();
+    const cached = searchCache.get(qRaw);
+    if (cached && Date.now() - cached.ts < 60000) {
+      openSub('scrResults');
+      renderSearchResult(cached.d, qRaw); // FIX RC-5: repeat → мгновенно из кеша
+      return;
+    }
     haptic('medium');
     pushSearchHistory(qRaw);
     const go = $('searchGo');
@@ -1618,31 +1652,18 @@ function bindAdminBlocks() {
     list.innerHTML = SEARCH_ANIM(qRaw);
     hint.hidden = true;
     try {
-      const d = await api(`/search?q=${encodeURIComponent(qRaw)}`, { signal: searchCtl.signal });
-      if (d.limit_reached) { closeSub(true); $('limitSheet').hidden = false; return; }
-      S.used = d.quota?.used ?? S.used;
-      S.queue = d.items || [];
-      if (!S.queue.length) {
-        const q2 = layoutFix(qRaw);
-        let altItems = [];
-        if (q2 !== qRaw) {
-          try { const d2 = await api(`/search?q=${encodeURIComponent(q2)}`); altItems = d2.items || []; } catch {}
-        }
-        if (altItems.length) {
-          $('resultsTitle').textContent = `Возможно, вы искали: «${q2}»`;
-          S.queue = altItems;
-          renderList(list, altItems);
-        } else {
-          $('resultsTitle').textContent = 'Ничего не нашлось';
-          list.innerHTML = SEARCH_WAIT('Попробуй артиста, кусочек припева или другими словами');
-        }
-      } else {
-        try { warmTrack(S.queue[0]); } catch {} // первый результат греем сразу: старт почти мгновенный
-        $('resultsTitle').textContent = 'Нашлось';
-        renderList(list, S.queue);
-      }
+      // FIX RC-5: жёсткий 5с таймаут + аборт при новом запросе (AbortSignal.any есть в WebView 116+)
+      const sig = typeof AbortSignal.any === 'function' ? AbortSignal.any([searchCtl.signal, AbortSignal.timeout(5000)]) : searchCtl.signal;
+      const d = await api(`/search?q=${encodeURIComponent(qRaw)}`, { signal: sig });
+      if (rid !== searchSeq) return; // stale — юзер уже задал новый запрос
+      renderSearchResult(d, qRaw);
+      if (d.items?.length && !d.limit_reached) searchCache.set(qRaw, { ts: Date.now(), d });
     } catch (e) {
-      if (e.name === 'AbortError') return;
+      if (e.name === 'AbortError' || e.name === 'TimeoutError') {
+        if (rid === searchSeq) { $('resultsTitle').textContent = e.name === 'TimeoutError' ? 'Поиск не ответил за 5с' : 'Не вышло';
+          list.innerHTML = ''; hint.hidden = false; hint.textContent = e.name === 'TimeoutError' ? 'Проверь сеть и попробуй ещё раз' : e.message; }
+        return;
+      }
       $('resultsTitle').textContent = 'Не вышло';
       list.innerHTML = ''; hint.hidden = false; hint.textContent = e.message;
     } finally {
@@ -1843,6 +1864,10 @@ function bindAdminBlocks() {
     trkEl.classList.remove('cinema');
     if (cinema !== false) { void trkEl.offsetWidth; trkEl.classList.add('cinema'); clearTimeout(S._cinT); S._cinT = setTimeout(() => trkEl.classList.remove('cinema'), 1900); }
     const rid = ++S.reqId; // invalidate in-flight stream/lyrics of the previous track
+    // FIX RC-1: фиксируем «нужен ли старт» ДО присвоения S.cur. Старый гейт (!S.playing || S.cur !== t)
+    // всегда был false при свитче во время игры (S.cur уже перезаписан) → startRun не звался
+    // и старое аудио продолжало играть под новым UI (ghost audio).
+    const needRestart = !S.playing || S.cur?.id !== t.id;
     S.cur = t;
     $('tTitle').textContent = t.title || '—';
     $('tArtist').textContent = (t.artist || '—') + (t.preview ? ' · превью 30 с' : '');
@@ -1890,7 +1915,7 @@ function bindAdminBlocks() {
     startProgLoop();
     // resume position hint: параллельно, старт трека не ждёт его дольше 300мс
     const posP = api(`/progress-get?id=${encodeURIComponent(t.id)}`).catch(() => ({ sec: 0 }));
-    if (!S.playing || S.cur !== t) await startRun(posP);
+    if (needRestart) await startRun(posP);
   }
   function hardResetAudio() {
     try { S.audio.pause(); } catch {}
@@ -2460,6 +2485,7 @@ function bindAdminBlocks() {
     h.style.background = `radial-gradient(circle at 50% 45%, ${color}66, ${color}33 45%, transparent 70%)`;
   }
   function paintProgress(force) {
+    if (S._scrub && !force) { tickLrc(S.audio.currentTime || 0); return; } // FIX RC-2: во время драга позицию рисует scrubPaint — rAF не перебивает превью реальной позицией
     const dur = audioDur();
     const t = S.audio.currentTime || 0;
     const p = dur ? Math.max(0, Math.min(1, t / dur)) : 0;
@@ -2517,7 +2543,7 @@ function bindAdminBlocks() {
     if (!bub.hidden) { bub.textContent = fmt(p * (dur || 0)); bub.style.left = (p * S._barW) + 'px'; }
     $('pProgFill').style.transform = `scaleX(${p})`;
     $('pProgDot').style.transform = `translateX(${p * (S._barW || 1)}px) translateY(-50%) scale(var(--knobS,1))`;
-    updateDial(p, preview ? p * dur : t, dur);
+    updateDial(p, preview ? p * dur : (S.audio.currentTime || 0), dur); // FIX RC-3: t не существовало в скоупе
     prog.classList.toggle('scrubbing', !!preview);
     if (dur) $('pDur').textContent = fmt(dur);
     return dur;
@@ -2536,6 +2562,7 @@ function bindAdminBlocks() {
     measureBar();
     scrub.on = true;
     scrub.fromKnob = false;
+    S._scrub = true; // FIX RC-2: оживляем мёртвый guard (ended-fallback не сработает посреди драга)
     try { prog.setPointerCapture(e.pointerId); } catch {}
     const p = scrubPos(e);
     const knobX = (S._lastP ?? 0) * (S._barW || 1);
@@ -2557,13 +2584,13 @@ function bindAdminBlocks() {
   prog.addEventListener('pointermove', (e) => {
     if (!scrub.on) return;
     const p = scrubPos(e);
-    const dur = scrubPaint(p, true);
-    const now = performance.now();
-    if (dur && now - scrub.last > 160) { scrub.last = now; try { S.audio.currentTime = p * dur; } catch {} }
+    scrubPaint(p, true); // FIX RC-2: превью на 60fps; currentTime коммитим ОДИН раз на pointerup —
+                         // seek каждые 160мс во время драга сбрасывал buffer-pipeline и заикался в WebView
   });
   const scrubEnd = (e) => {
     if (!scrub.on) return;
     scrub.on = false;
+    S._scrub = false;
     $('pScrub').hidden = true;
     prog.classList.remove('scrubbing');
     const dur = audioDur();
@@ -2573,7 +2600,7 @@ function bindAdminBlocks() {
     haptic('medium');
   };
   prog.addEventListener('pointerup', scrubEnd);
-  prog.addEventListener('pointercancel', () => { scrub.on = false; $('pScrub').hidden = true; prog.classList.remove('scrubbing'); paintProgress(true); });
+  prog.addEventListener('pointercancel', () => { scrub.on = false; S._scrub = false; $('pScrub').hidden = true; prog.classList.remove('scrubbing'); paintProgress(true); });
   window.addEventListener('resize', () => { measureBar(); paintProgress(true); }, { passive: true });
   document.addEventListener('DOMContentLoaded', measureBar);
   setTimeout(measureBar, 400);
@@ -2637,6 +2664,29 @@ function bindAdminBlocks() {
     $('lyrIntro').hidden = false;
     $('lyrNone').hidden = true;
     $('lyrScroll').innerHTML = '';
+    document.getElementById('lyrNudge')?.remove();
+  }
+  // FIX RC-4: калибровка лирики per-track (−0.5s/−0.1/+0.1/+0.5s), живёт в localStorage по id трека
+  function renderLyrNudge() {
+    let bar = document.getElementById('lyrNudge');
+    if (!bar) {
+      bar = document.createElement('div');
+      bar.id = 'lyrNudge';
+      bar.style.cssText = 'position:absolute;top:6px;right:8px;z-index:5;display:flex;align-items:center;gap:4px;padding:3px 6px;border-radius:10px;background:rgba(10,10,16,.55);backdrop-filter:blur(6px);font:11px/1 var(--font-sans,Inter);color:#cfd0da;pointer-events:auto';
+      document.getElementById('fxLyr')?.appendChild(bar);
+    }
+    const cur = S._lyrOffTrack || 0;
+    const btn = (label, d, big) => `<button type="button" data-lyrstep="${d}" style="min-width:${big ? 30 : 24}px;height:22px;border:1px solid rgba(255,255,255,.16);border-radius:7px;background:rgba(255,255,255,.07);color:#e8e9f2;font:600 ${big ? 11 : 12}px/1 inherit;padding:0 5px;cursor:pointer">${label}</button>`;
+    bar.innerHTML = `<span style="opacity:.7;margin-right:2px" id="lyrOffLbl">${cur === 0 ? 'синх' : (cur > 0 ? '+' : '') + cur.toFixed(1).replace('.0', '') + 's'}</span>` + btn('−.5', -0.5, 1) + btn('−.1', -0.1) + btn('+.1', 0.1) + btn('+.5', 0.5, 1);
+    bar.querySelectorAll('[data-lyrstep]').forEach(b => b.onclick = (e) => {
+      e.stopPropagation();
+      S._lyrOffTrack = Math.round(((S._lyrOffTrack || 0) + parseFloat(b.dataset.lyrstep)) * 10) / 10;
+      try { localStorage.setItem('miras_lyroff_' + (S.cur?.id || ''), String(S._lyrOffTrack)); } catch {}
+      if (S._lyrOffTrack === 0) { try { localStorage.removeItem('miras_lyroff_' + (S.cur?.id || '')); } catch {} }
+      haptic('light');
+      renderLyrNudge();
+      tickLrc(S.audio.currentTime || 0); // мгновенный ресинк
+    });
   }
   // watchdog: интро никогда не может висеть вечно (спека: ни одного битого экрана)
   function armLyrWatchdog() {
@@ -2647,6 +2697,7 @@ function bindAdminBlocks() {
   }
   async function loadLyrics(t, force) {
     S.lrc = null; S.curLrcIdx = -1;
+    S._lyrOffTrack = (() => { try { return +localStorage.getItem('miras_lyroff_' + t.id) || 0; } catch { return 0; } })(); // FIX RC-4: per-track offset из калибровки
     lyricsIntro();
     armLyrWatchdog();
     $('lyrRing').style.strokeDashoffset = 144.5;
@@ -2719,9 +2770,10 @@ function bindAdminBlocks() {
     S._lrcEls = [...w.querySelectorAll('.lyr-line')];
     S._lrcEls.forEach((el, i) => el.onclick = () => {
       const m = S._lrcMeta[i];
-      if (m && audioDur()) S.audio.currentTime = Math.max(0, m.t - .15 + (S.settings.lyrOffset || 0));
+      if (m && audioDur()) S.audio.currentTime = Math.max(0, m.t - .15 + (S.settings.lyrOffset || 0) + (S._lyrOffTrack || 0));
       haptic('light');
     });
+    if (!approx) renderLyrNudge(); // FIX RC-4: калибровка только для честных таймкодов
     S.curLrcIdx = -1;
     w.style.transform = 'translateY(0)';
   }
@@ -2743,12 +2795,14 @@ function bindAdminBlocks() {
   })();
   function tickLrc(cur) {
     if (!S.lrc || !S._lrcMeta || (S.lrc.status !== 'synced' && S.lrc.status !== 'approx')) return;
-    const off = S.settings.lyrOffset || 0;
+    const off = (S.settings.lyrOffset || 0) + (S._lyrOffTrack || 0); // FIX RC-4: глобальная + per-track калибровка
     const meta = S._lrcMeta, els = S._lrcEls || [];
     if (!els.length) return;
     const c = cur - off;
-    let idx = -1;
-    for (let i = 0; i < meta.length; i++) { if (c >= meta[i].t - .25) idx = i; else break; }
+    // FIX RC-4: бинарный поиск последней строки с t <= c — активация РОВНО по метке
+    // (старый `c >= t - .25` рисовал все строки на 250мс раньше)
+    let lo = 0, hi = meta.length - 1, idx = -1;
+    while (lo <= hi) { const mid = (lo + hi) >> 1; if (meta[mid].t <= c) { idx = mid; lo = mid + 1; } else hi = mid - 1; }
     // intro ring: fills as currentTime approaches the first line
     if (idx < 0) {
       const first = meta[0].t - off;

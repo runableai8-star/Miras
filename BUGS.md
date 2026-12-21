@@ -161,3 +161,22 @@
 ### Проверено (Playwright: реальный GL headless + принудительный no-GL)
 - Оба пути: mode=cycle, элемент z=2, .wallov скрыт, liquid-glass выгружен, 60 FPS, ошибок нет.
 - Серверная миграция photo→fx:cycle подтверждена; скрин: фон целиком виден (tide), карточки читаемые.
+
+## Раунд «Audio systems audit — Phase 0/1/2» (20.12, деплой 238a3db2, v=109)
+
+Директива: forensic audit аудио-системы с воспроизведением отказов, архитектурные фиксы, обязательная верификация. Полный отчёт — AUDIT.md.
+
+### Найдено и исправлено (все с воспроизведением на проде)
+1. **GHOST-AUDIO (критический, воспроизведён)**: openTrack присваивал S.cur=t до финального гейта `if (!S.playing || S.cur !== t)` → при свитче во время игры startRun не вызывался: заголовок новый, а старый трек играл дальше (пруф: src остался sc_1492130797, t рос 1.3→4.8с). Фикс: needRestart фиксируется ДО присвоения.
+2. **Scrubber**: seek-шторм (currentTime каждые 160мс в pointermove = сброс buffer-pipeline, заикание в WebView) убран — коммит один раз на pointerup; tap-seek по дизайну сохранён. Мёртвый guard S._scrub (ended-fallback мог ложно сработать в драге) — теперь живой. rAF не перерисовывает реальную позицию поверх превью драга. scrubPaint: ReferenceError на undefined `t` исправлен.
+3. **Lyrics**: убран 250мс earliness-bias (активация ровно по метке: замер delta 0.01–0.04с); линейный поиск → бинарный; per-track калибровка −0.5/−0.1/+0.1/+0.5с с UI (lyrNudge, persistence miras_lyroff_<id>); парсер LRC теперь понимает [offset:±ms] (функции/lib/lrc.js).
+4. **Search**: клиентский кеш 60с (repeat: 567мс → **2мс**); stale-guard searchSeq (rapid A,B,A → финал ровно A); жёсткий таймаут 5с (AbortSignal.any) + graceful UI; fallback-запрос тоже под сигналом/гвардом.
+5. **Синглтон подтверждён пруфом**: window.Audio счётчик = 1 инстанс за всю сессию при любом спаме, ctx=1, multiAudio=0.
+
+### Верификация (прод v=109, реальные прогоны — все PASS)
+- T1 spam-switch 10 треков по 150мс: активен РОВНО последний (srcId==ids[10]), playing, t=2.3с, audioCreated=1, ctx=1, urej=0, pageerrors=0.
+- T2 Range: GET Range bytes=0-1023 → **206**, Content-Range: bytes 0-131071/3130927, Accept-Ranges; хвост → 206 от источника; TTFB warm **46/63/65мс**.
+- T3 search stress: rapid A,B,A → stale B не перезаписал; repeat = **2мс** из кеша; offline → graceful ошибка за 2.2с.
+- T4 scrubber: fwd δ=0.006, back δ=0.006, jiggle δ=0.005, snap-back=0, mid-drag seeks ≤2 (tap-start+release, шторм убран), tap-seek точен.
+- T5 lyrics: активации delta 0.01–0.04с; seek→70s idx13==exp, seek→33s idx3==exp; nudge +0.5с → delta 0.53, saved; pause/resume без перескока.
+- T6 console: pageerrors=0, unhandledrejection=0 во всех тестах; teardown при уходе со страницы чистый.
