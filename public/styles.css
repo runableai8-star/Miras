@@ -420,8 +420,8 @@ body[data-wall="photo"] .tblurbg::after { background: rgba(4,4,5,.38); }
 .tcontrols { margin-top: 18px; }
 .pprog-bar { position: relative; height: 4px; border-radius: 2px; background: rgba(255,255,255,.16); cursor: pointer; touch-action: none; }
 .pprog-bar.mini { height: 3px; flex: 1; }
-#pProgFill, #lProgFill { position: absolute; left: 0; top: 0; bottom: 0; width: 100%; border-radius: 2px; background: var(--white); transform: scaleX(0); transform-origin: left center; }
-#pProgDot, #lProgDot { position: absolute; top: 50%; left: -6.5px; width: 13px; height: 13px; border-radius: 50%; background: var(--white); transform: translateX(0) translateY(-50%); box-shadow: 0 2px 8px rgba(0,0,0,.4); }
+#pProgFill, #lProgFill { position: absolute; left: 0; top: 0; bottom: 0; width: 100%; border-radius: 2px; background: var(--white); transform: scaleX(0); transform-origin: left center; will-change: transform; }
+#pProgDot, #lProgDot { position: absolute; top: 50%; left: -6.5px; width: 13px; height: 13px; border-radius: 50%; background: var(--white); transform: translateX(0) translateY(-50%); box-shadow: 0 2px 8px rgba(0,0,0,.4); will-change: transform; }
 .pprog-bar { overflow: visible; }
 .pprog-bar .pscrub { position: absolute; top: -30px; left: 0; transform: translateX(-50%) scale(.9); opacity: 0; transition: opacity .18s, transform .18s; pointer-events: none; background: rgba(20,20,24,.92); border: 1px solid var(--gbrd2); padding: 3px 9px; border-radius: 999px; font-size: 12px; }
 .pprog-bar.scrubbing .pscrub { opacity: 1; transform: translateX(-50%) scale(1); }

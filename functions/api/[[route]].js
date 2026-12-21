@@ -437,6 +437,9 @@ export async function onRequest({ request, env, params, waitUntil }) {
         const q = ['mid', 'low'].includes(url.searchParams.get('q')) ? url.searchParams.get('q') : '';
         // warm: пока пользователь читает экран, мета стрима уже горячая — старт мгновенный
         try { if (id.startsWith('sc_') && !t.unavailable) globalThis.__wU(scWarm(env, id.slice(3), q || 'high')); } catch {}
+        // ⚡ edge-чанк старта: КАЖДЫЙ resolve кладёт первые ~256КБ в CF edge-cache (waitUntil, ответ не ждёт).
+        // Свитч на трек из очереди после клиентского prefetch = TTFB ~50мс вместо 1-3с холодного старта.
+        try { globalThis.__wU(streamWarmOne(env, id, new URL(request.url).origin)); } catch {}
         return json({ track: t, stream: `/api/stream?id=${encodeURIComponent(id)}&uid=${uid}&s=${token}${q ? '&q=' + q : ''}` });
       }
       case 'timing': {

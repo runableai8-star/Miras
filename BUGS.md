@@ -180,3 +180,18 @@
 - T4 scrubber: fwd δ=0.006, back δ=0.006, jiggle δ=0.005, snap-back=0, mid-drag seeks ≤2 (tap-start+release, шторм убран), tap-seek точен.
 - T5 lyrics: активации delta 0.01–0.04с; seek→70s idx13==exp, seek→33s idx3==exp; nudge +0.5с → delta 0.53, saved; pause/resume без перескока.
 - T6 console: pageerrors=0, unhandledrejection=0 во всех тестах; teardown при уходе со страницы чистый.
+
+## Раунд «warm-queue: мгновенные свитчи» (20.12, деплой 4589f86a, v=110)
+
+Юзер после аудио-аудита: «нечего не поменялось, делай лучше». Причина остаточного лага: прогревался только топ-3 поиска (streamWarm), остальные треки очереди = холодный старт 1-3с.
+
+### Архитектура прогрева (полная)
+1. Сервер: /track resolve теперь в waitUntil кладёт первые ~256КБ в CF edge-cache (streamWarmOne) — для ЛЮБОГО источника. Раньше edge грелся только для топ-3 поиска.
+2. Клиент renderList: staggered-прогрев хвоста очереди (items 3..6, 400+600мс интервалы, resolve-only, не hijack'ает буфер топ-1).
+3. Клиент startRun: во время игры прогреваются next-2 очереди (requestIdleCallback + 1.5с шаги, дедуп через S._warm).
+4. CSS will-change:transform на fill/dot прогресс-баров (композитинг без repaint).
+
+### Пруф (прод v=110, синтетические тапы БЕЗ pointerdown-преимущества)
+- Свитч на очередь idx4 (sc_): 1086мс; idx5 (dz_): **69мс**; idx6 (dz_): **64мс** (было 738-2654мс).
+- ids всех свитчей == ожидаемым, pageerrors=0, urej=0.
+- Заголовки index.html: cache-control: no-store (WebView не может держать старую версию).

@@ -981,7 +981,10 @@ function bindAdminBlocks() {
     };
     return el;
   }
-  function renderList(el, items, opts) { el.innerHTML = ''; items.forEach((t, i) => el.appendChild(trackRow(t, i, opts))); try { if (!opts || opts.menu !== false) { warmTrack(items[0], true); (window.requestIdleCallback || ((f) => setTimeout(f, 80)))(() => { warmTrack(items[1]); warmTrack(items[2]); }); } } catch {} }
+  function renderList(el, items, opts) { el.innerHTML = ''; items.forEach((t, i) => el.appendChild(trackRow(t, i, opts))); try { if (!opts || opts.menu !== false) { warmTrack(items[0], true); (window.requestIdleCallback || ((f) => setTimeout(f, 80)))(() => { warmTrack(items[1]); warmTrack(items[2]); });
+    // ⚡ прогрев хвоста очереди (3..6): resolve+edge-чанк заранее — свитч на любой трек <1с (не hijack'ает буфер топ-1)
+    (window.requestIdleCallback || ((f) => setTimeout(f, 80)))(() => { items.slice(3, 7).forEach((t, i) => setTimeout(() => warmTrack(t), 400 + i * 600)); });
+  } } catch {} }
 
   // ── stream prefetch: pointerdown warms /api/track (target: start <=600ms) ──
   S._warm = S._warm || new Map();
@@ -2087,6 +2090,8 @@ function bindAdminBlocks() {
     S.listenAcc = 0;
     if (S.audio.currentTime > 0.05) { setState('playing'); } else { setState('buffering'); }
     api('/play', { method: 'POST', body: { track: t0, listenSec: 0 } }).catch(() => {});
+    // ⚡ прогрев next-2 очереди во время игры: к тапу «дальше» resolve+edge-чанк уже горячие
+    try { (window.requestIdleCallback || ((f) => setTimeout(f, 80)))(() => { const i = S.queue.findIndex(x => x.id === t0.id); [1, 2].forEach(k => { const nx = S.queue[i + k]; if (nx && !S._warm.has(nx.id)) setTimeout(() => warmTrack(nx), k * 1500); }); }); } catch {}
     startProgTimer();
     // entrance animation
     const box = $('tCoverBox');
