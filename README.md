@@ -11,13 +11,13 @@ functions/        — Pages Functions: api/[[route]].js (весь API: search v2
 public/           — МиниАпп: index.html, app.js (плеер, поиск, лирика, фоны FlutedBG, liquid-glass), styles.css, fluted.js, anim/search.gif
 qa/               — Playwright QA-скрипты (регресс, dead-track, fps, звук)
 scripts/, shims/, backups/ — сборка, д1-бэкап
-SECRETS.b64       — base64 всех доступов (декодировать: base64 -d SECRETS.b64)
+SECRETS.enc (AES)       — base64 всех доступов (декодировать: base64 -d SECRETS.enc (AES))
 *.md              — BUGS.md (полная история раундов+результатов), RESTORE.md, MIRAI_CODE.md, AUDIT.md и др.
 ```
 
 ## Восстановление и продолжение работы
 1. `npm i` (или без — деплою идёт wrangler'ом из devDeps)
-2. Деплой: `CLOUDFLARE_API_TOKEN=<из SECRETS.b64> npx wrangler pages deploy public --project-name mirai --branch main --commit-dirty=true` (account id тоже в SECRETS.b64)
+2. Деплой: `CLOUDFLARE_API_TOKEN=<из SECRETS.enc (AES)> npx wrangler pages deploy public --project-name mirai --branch main --commit-dirty=true` (account id тоже в SECRETS.enc (AES))
 3. Env (Pages → Settings → Variables): BOT_TOKEN, WEBHOOK_SECRET, STREAM_SECRET, TG_SESSION/TG_API_ID (опц.), D1 binding DB → mirai-db. Названия смотреть в `wrangler.toml` и `functions/` (grep `env.`).
 4. Webhook: POST `https://api.telegram.org/bot<TOKEN>/setWebhook?url=https://mirai-ach.pages.dev/tg/webhook&secret_token=<WEBHOOK_SECRET>`
 5. Локальная проверка API: `npx wrangler pages dev public`
