@@ -1958,7 +1958,9 @@ function bindAdminBlocks() {
     const wdTick = () => { // единый страж старта: буферизация ждётся, media-ошибка → чейн ретраев
       if (rid !== S.reqId) return;
       if (S.audio.currentTime > 0.05 || S.state === 'error' || S.state === 'paused') return;
-      if (!S.audio.error) { S._wdT = setTimeout(wdTick, 1600); return; } // ещё качается/буферизуется
+      // качается: ждём, но не дольше 4.5с без единого сэмпла — иначе зависший прокси висел вечно
+      const stuck = performance.now() - (S._tm.playCalled || 0) > 4500 && S.audio.readyState < 3;
+      if (!S.audio.error && !stuck) { S._wdT = setTimeout(wdTick, 1000); return; }
       const alt = (S._alt || 0) + 1; S._alt = alt;
       const sep = url.includes('?') ? '&' : '?';
       if (alt === 1) {
@@ -1967,7 +1969,7 @@ function bindAdminBlocks() {
         S.audio.src = `${url}${patch}`;
         S._tm.playCalled = performance.now();
         S.audio.play().catch(() => {});
-        S._wdT = setTimeout(wdTick, 1600);
+        S._wdT = setTimeout(wdTick, 1000);
         return;
       }
       if (alt === 2) {
@@ -2587,7 +2589,7 @@ function bindAdminBlocks() {
     clearTimeout(S._lyrWd);
     S._lyrWd = setTimeout(() => {
       if (!$('lyrIntro').hidden) { $('lyrIntro').hidden = true; $('lyrNone').hidden = false; $('tPeek').hidden = false; $('tPeekLine').textContent = 'Слова не подгрузились, можно повторить'; }
-    }, 15000);
+    }, 10000);
   }
   async function loadLyrics(t, force) {
     S.lrc = null; S.curLrcIdx = -1;
@@ -2596,7 +2598,13 @@ function bindAdminBlocks() {
     $('lyrRing').style.strokeDashoffset = 144.5;
     $('tPeekLine').textContent = 'Текст подгрузится';
     try {
-      const d = await api(`/lyrics?id=${encodeURIComponent(t.id)}&title=${encodeURIComponent(t.title)}&artist=${encodeURIComponent(t.artist)}&dur=${t.durFull || t.dur || 0}${force ? '&force=1' : ''}`, { signal: AbortSignal.timeout(12000) });
+      const lk = 'mlyr:' + t.id;
+      let d = null;
+      if (!force) { try { d = JSON.parse(localStorage.getItem(lk) || 'null'); } catch {} }
+      if (!d) {
+      d = await api(`/lyrics?id=${encodeURIComponent(t.id)}&title=${encodeURIComponent(t.title)}&artist=${encodeURIComponent(t.artist)}&dur=${t.durFull || t.dur || 0}${force ? '&force=1' : ''}`, { signal: AbortSignal.timeout(9000) });
+      if (d && (d.status === 'synced' || d.status === 'approx' || d.status === 'plain')) { try { localStorage.setItem(lk, JSON.stringify(d)); } catch { try { Object.keys(localStorage).filter(k => k.startsWith('mlyr:')).slice(0, 30).forEach(k => localStorage.removeItem(k)); } catch {} } }
+      }
       if (S.cur?.id !== t.id) return; // stale — другой трек уже открыт (reqId принадлежит стрим-сессии и не должен резать лирику)
       clearTimeout(S._lyrWd);
       S.lrc = d;
@@ -2639,7 +2647,7 @@ function bindAdminBlocks() {
   // караоке-окно: маленький фрагмент текста, активная строка по центру, слова подсвечиваются по ходу песни
   function renderSynced(lines, approx) {
     const w = $('lyrScroll');
-    $('lyrIntro').hidden = false; $('lyrNone').hidden = true;
+    $('lyrIntro').hidden = true; $('lyrNone').hidden = true;
     const tx = 'line-fade';
     document.querySelector('.fxlyr').dataset.tx = tx;
     if (approx) w.dataset.approx = '1'; else delete w.dataset.approx;
@@ -2695,10 +2703,10 @@ function bindAdminBlocks() {
         $('lyrRing').style.strokeDashoffset = 144.5 * (1 - pre * .9);
       }
     }
-    $('lyrIntro').hidden = idx >= 0;
+    $('lyrIntro').hidden = true;
     // до первой строки: строки прячем под анимацию «ищу слова» — иначе они заезжают на кольцо
     const wIntro = $('lyrScroll');
-    if (wIntro) { wIntro.style.opacity = idx < 0 ? '0' : ''; wIntro.style.pointerEvents = idx < 0 ? 'none' : ''; }
+    if (wIntro) { wIntro.style.opacity = ''; wIntro.style.pointerEvents = ''; }
     if (idx >= 0) $('lyrNone').hidden = true;
     if (idx !== S.curLrcIdx) {
       S.curLrcIdx = idx;

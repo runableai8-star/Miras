@@ -1463,10 +1463,11 @@ async function lyricsRoute(env, url) {
       // step 2: поиск «артист + тайтл»; step 3: только тайтл (re-upload кейсы), фильтр ±3с
       const vs = [...new Set(pairs.map(p => p[0]))];
       const attempts = [`${artist} ${title}`.trim(), title, ...vs.map(v => `${artist} ${v}`.trim()), ...vs];
-      for (const q of attempts) {
-        const sr = await fetch(`https://lrclib.net/api/search?q=${encodeURIComponent(q)}`, { headers: UA, signal: AbortSignal.timeout(3800) }).then(r => r.json()).catch(() => []);
+      const sim = (a, b) => { const A = normalize(a), B = normalize(b); if (!A || !B) return 0; let hit = 0; for (let i = 0; i < Math.min(A.length, 40); i++) if (B.includes(A.slice(0, 12))) hit++; return Math.min(1, (B.includes(A.slice(0, Math.min(16, A.length))) ? 1 : 0) + hit * 0.02); };
+      // все поисковые запросы параллельно (раньше шли по очереди: до 4×3.8с); приоритет — по порядку attempts
+      const srs = await Promise.all(attempts.slice(0, 5).map(q => fetch(`https://lrclib.net/api/search?q=${encodeURIComponent(q)}`, { headers: UA, signal: AbortSignal.timeout(3500) }).then(r => r.json()).catch(() => [])));
+      for (const sr of srs) {
         if (!Array.isArray(sr) || !sr.length) continue;
-        const sim = (a, b) => { const A = normalize(a), B = normalize(b); if (!A || !B) return 0; let hit = 0; for (let i = 0; i < Math.min(A.length, 40); i++) if (B.includes(A.slice(0, 12))) hit++; return Math.min(1, (B.includes(A.slice(0, Math.min(16, A.length))) ? 1 : 0) + hit * 0.02); };
         const pool = sr.filter(x => (x.syncedLyrics || x.plainLyrics) && langOk(x.syncedLyrics || x.plainLyrics));
         best = pool.filter(okDur).sort((a, b) => (b.syncedLyrics ? 1 : 0) - (a.syncedLyrics ? 1 : 0) || sim(b.trackName, title) - sim(a.trackName, title))[0]
           || pool.filter((x) => sim(x.trackName, title) >= 0.5).sort((a, b) => (b.syncedLyrics ? 1 : 0) - (a.syncedLyrics ? 1 : 0))[0]
