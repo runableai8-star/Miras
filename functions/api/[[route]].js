@@ -460,6 +460,7 @@ export async function onRequest({ request, env, params, waitUntil }) {
           const pid = String(url.searchParams.get('items') || '').slice(0, 40);
           const doc = (await db.kvGet(env, `pl:${uid}`)) || { lists: [] };
           if (!doc.lists.some(l => l.id === pid)) return ru('Плейлист не найден');
+          if (pid === 'fav') return json({ items: ((await db.listFavs(env, uid)) || []).map(miniTrack) });
           const items = (await db.kvGet(env, `plc:${uid}:${pid}`)) || [];
           return json({ items });
         }
@@ -474,7 +475,9 @@ export async function onRequest({ request, env, params, waitUntil }) {
             await db.kvSet(env, `pl:${uid}`, doc);
           }
           const covers = {};
+          const favIts = ((await db.listFavs(env, uid).catch(() => [])) || []).map(miniTrack);
           for (const l of doc.lists) {
+            if (l.id === 'fav') { l.name = 'Мой плейлист'; l.n = favIts.length; covers.fav = favIts.slice(0, 4).map(x => x.cover || ''); continue; }
             const its = l.n ? ((await db.kvGet(env, `plc:${uid}:${l.id}`)) || []) : [];
             covers[l.id] = its.slice(0, 4).map(x => x.cover || '');
           }
@@ -519,6 +522,14 @@ export async function onRequest({ request, env, params, waitUntil }) {
           if (!l) return ru('Плейлист не найден');
           const t = body.track && typeof body.track === 'object' ? miniTrack(body.track) : null;
           if (!t || !t.id) return ru('Трек не найден');
+          if (pid === 'fav') {
+            const cur = ((await db.listFavs(env, uid)) || []);
+            const has = cur.some(x => String(x.id) === t.id);
+            if ((op === 'add') !== has) await db.toggleFav(env, uid, body.track);
+            const n = cur.length + (op === 'add' ? (has ? 0 : 1) : (has ? -1 : 0));
+            l.n = n; l.name = 'Мой плейлист';
+            return json({ ok: true, added: op === 'add' && !has, n, lists: doc.lists });
+          }
           const key = `plc:${uid}:${pid}`;
           let items = (await db.kvGet(env, key)) || [];
           if (op === 'add') {

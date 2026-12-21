@@ -1327,3 +1327,25 @@ body.fxwall .glass, body.fxwall .glass-real, body.fxwall #island .iplate {
 #island .nb-play.paused .nb-ppl{opacity:1;transform:scale(1)}
 #island .nb-play.paused .nb-ppa{opacity:0;transform:scale(.6)}
 #island #islandX{display:none!important}
+
+.mphead{display:flex;align-items:center;gap:10px;margin:2px 0 14px}
+.mpcnt{flex:1;font-size:15px;color:rgba(255,255,255,.7)}
+.mpplay{padding:0 18px;height:40px;border-radius:999px;display:inline-flex;align-items:center;gap:7px;border:0;font-weight:600}
+.mpshuf{width:40px;height:40px;border-radius:50%;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.08);color:#fff;font-size:18px}
+.mpempty,.mpempty{display:flex;flex-direction:column;gap:6px;text-align:center;padding:60px 24px;color:rgba(255,255,255,.55)}
+.mpempty b{color:#fff;font-size:17px}
+.pcx{position:absolute;top:8px;right:8px;z-index:2;width:28px;height:28px;border-radius:50%;border:0;background:rgba(0,0,0,.5);color:#fff;font-size:18px;line-height:1;display:grid;place-items:center}
+
+/* перф: пока открыт «Изменить фон» — без blur/liquid-glass (живой WebGL-фон + backdrop-filter = 5 fps) */
+body.wallopen *, body.wallopen *::before, body.wallopen *::after { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+body.wallopen #wallSheet .sheet { background: rgba(20,20,24,.96) !important; }
+body.wallopen .glass, body.wallopen .glass-real { background: rgba(28,28,32,.82) !important; box-shadow: none !important; }
+body.wallopen *:not(#wallSheet):not(#wallSheet *) { animation-play-state: paused !important; }
+
+/* v116: кнопка play никогда не пропадает — глиф остаётся, спиннер кольцом снаружи */
+.pcbtn.big.loading .pic-play{opacity:.45!important}
+.pcbtn.big.loading::after{inset:-5px;margin:0;width:auto;height:auto;border-width:2.5px;background:none}
+.pcbtn.big.loading{overflow:visible}
+.miniplay.loading .pic-play{opacity:.45!important}
+#island .nb-play.loading::after{content:'';position:absolute;inset:-3px;border-radius:50%;border:2px solid rgba(255,255,255,.2);border-top-color:#fff;animation:ppload .7s linear infinite}
+#island .nb-play.loading.paused .nb-ppl{opacity:.55}

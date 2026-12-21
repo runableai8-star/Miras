@@ -1068,7 +1068,7 @@ function bindAdminBlocks() {
       if (S.cur?.id === t.id) { $('pFav').classList.toggle('faved', r.fav); const f2 = $('pFav2'); if (f2.id) f2.classList.toggle('faved', r.fav); }
       if (!silent) syncActFav(t, r.fav);
       haptic('medium');
-      refreshFavCount();
+      refreshFavCount(); setTimeout(() => { try { refreshHomeHistory(); } catch {} }, 400);
       return r.fav;
     } catch (e) { if (!silent) actStatus('Не вышло: ' + (e.message || 'ошибка'), true); return null; }
   }
@@ -1108,22 +1108,12 @@ function bindAdminBlocks() {
       {
         // сетка 2×2 «Мой плейлист»: история → добор из чарта TikTok
         const seen = new Set(), g = [];
-        for (const t of [...(h.items || []), ...(window._chartsTiktok || [])]) { if (!t || !t.id || seen.has(t.id) || !t.cover) continue; seen.add(t.id); g.push(t); if (g.length >= 4) break; }
+        let fv = []; try { fv = (await api('/favorites')).items || []; } catch {}
+        for (const t of [...fv, ...(h.items || []), ...(window._chartsTiktok || [])]) { if (!t || !t.id || seen.has(t.id) || !t.cover) continue; seen.add(t.id); g.push(t); if (g.length >= 4) break; }
         const wrap = $('recentWrap'), box = $('recentList');
         wrap.hidden = !g.length;
         box.innerHTML = '';
-        g.forEach((t) => {
-          const c = document.createElement('div'); c.className = 'pcard';
-          const im = new Image(); im.alt = ''; im.decoding = 'async'; im.referrerPolicy = 'no-referrer';
-          im.onerror = () => { im.onerror = null; im.src = `/api/cover/${encodeURIComponent(t.id)}?s=300`; };
-          im.src = coverUrl(t, 300);
-          const m = document.createElement('div'); m.className = 'pmeta';
-          m.innerHTML = `<b>${esc(t.title)}</b><i>${esc(t.artist)}</i>`;
-          c.append(im, m);
-          c.addEventListener('pointerdown', () => { try { warmTrack(t, true); } catch {} }, { passive: true });
-          c.onclick = () => { haptic('light'); playFromList(t); };
-          box.appendChild(c);
-        });
+        g.forEach((t) => box.appendChild(pcardEl(t)));
         try { warmTrack(g[0], true); } catch {}
       }
       if (h.items?.length) {
@@ -1365,16 +1355,56 @@ function bindAdminBlocks() {
       renderList($('resultsList'), d.items || []);
     } catch (e) { toast(e.message); }
   }
+  function pcardEl(t, opts) {
+    const c = document.createElement('div'); c.className = 'pcard';
+    const im = new Image(); im.alt = ''; im.decoding = 'async'; im.loading = 'lazy'; im.referrerPolicy = 'no-referrer';
+    im.onerror = () => { im.onerror = null; im.src = `/api/cover/${encodeURIComponent(t.id)}?s=300`; };
+    im.src = coverUrl(t, 300);
+    const m = document.createElement('div'); m.className = 'pmeta';
+    m.innerHTML = `<b>${esc(t.title)}</b><i>${esc(t.artist)}</i>`;
+    c.append(im, m);
+    if (opts && opts.onRemove) {
+      const x = document.createElement('button'); x.className = 'pcx'; x.setAttribute('aria-label', 'Убрать'); x.textContent = '×';
+      x.onclick = (e) => { e.stopPropagation(); opts.onRemove(t, c); };
+      c.appendChild(x);
+    }
+    c.addEventListener('pointerdown', () => { try { warmTrack(t, true); } catch {} }, { passive: true });
+    c.onclick = () => { if (opts && opts.onPlay) opts.onPlay(t); else { haptic('light'); playFromList(t); } };
+    return c;
+  }
+  // «Мой плейлист»: лайкнутые треки = плейлист; ещё добавлять можно кнопкой ♥ / «В плейлист»
   async function openFavorites() {
     try {
-      const d = await api('/favorites');
       openSub('scrResults');
-      $('resultsTitle').textContent = 'Избранное';
+      $('resultsTitle').textContent = 'Мой плейлист';
       const list = $('resultsList'), hint = $('resultsHint');
-      hint.hidden = !!d.items?.length;
-      hint.textContent = 'Пока пусто, жми ⋯ у любого трека';
-      if (d.items?.length) { S.queue = d.items; renderList(list, d.items); }
-      else list.innerHTML = '';
+      hint.hidden = true;
+      list.innerHTML = '<div class="mpempty">Загружаю…</div>';
+      const d = await api('/favorites');
+      const items = (d.items || []).filter(t => t && t.id);
+      S._favSet = new Set(items.map(t => t.id));
+      if (!items.length) {
+        list.innerHTML = '<div class="mpempty"><b>Тут пока пусто</b><span>Жми ♥ на треке или «В плейлист», и он появится здесь</span></div>';
+        S.queue = []; return;
+      }
+      S.queue = items.slice();
+      list.innerHTML = '';
+      const head = document.createElement('div'); head.className = 'mphead';
+      const n = items.length;
+      head.innerHTML = `<div class="mpcnt"><b>${n} ${n % 10 === 1 && n % 100 !== 11 ? 'трек' : (n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? 'трека' : 'треков')}</b></div><button class="btn-white mpplay"><svg viewBox="0 0 24 24" width="14" height="14"><path d="M9 6.5v11l9.5-5.5z" fill="#0a0a0c"/></svg>Слушать</button><button class="mpshuf" aria-label="Перемешать">⇄</button>`;
+      list.appendChild(head);
+      const grid = document.createElement('div'); grid.className = 'pgrid mpgrid';
+      const onRemove = async (t, el) => {
+        haptic('light');
+        try { await api('/favorites', { method: 'POST', body: { track: t } }); } catch (e) { toast(e.message); return; }
+        el.remove(); S.queue = S.queue.filter(x => x.id !== t.id); S._favSet.delete(t.id);
+        refreshFavCount(); refreshHomeHistory();
+      };
+      items.forEach(t => grid.appendChild(pcardEl(t, { onRemove })));
+      list.appendChild(grid);
+      head.querySelector('.mpplay').onclick = () => { S.queue = items.slice(); S.qIndex = 0; haptic('medium'); openTrack(items[0], false); };
+      head.querySelector('.mpshuf').onclick = () => { const q = items.slice().sort(() => Math.random() - .5); S.queue = q; S.qIndex = 0; haptic('medium'); openTrack(q[0], false); };
+      try { warmTrack(items[0], true); } catch {}
     } catch (e) { toast(e.message); }
   }
 
@@ -1950,8 +1980,13 @@ function bindAdminBlocks() {
     if (!fastStart && !url) {
       S.trackCtl?.abort(); S.trackCtl = new AbortController();
       const qk = S.settings.quality && S.settings.quality !== 'high' ? `&q=${encodeURIComponent(S.settings.quality)}` : '';
-      const d = await api(`/track?id=${encodeURIComponent(t0.id)}${qk}`, { signal: S.trackCtl.signal }).catch(() => null);
-      if (rid !== S.reqId) return; // superseded by a newer play request
+      let d = await api(`/track?id=${encodeURIComponent(t0.id)}${qk}`, { signal: S.trackCtl.signal }).catch(() => null);
+      if (rid !== S.reqId) return;
+      if (!d || (!d.stream && !d.unavailable)) { // один быстрый повтор резолва
+        await new Promise(r => setTimeout(r, 400)); if (rid !== S.reqId) return;
+        d = await api(`/track?id=${encodeURIComponent(t0.id)}${qk}&r=${Date.now() % 1e6}`, { signal: S.trackCtl.signal }).catch(() => null);
+        if (rid !== S.reqId) return;
+      } // superseded by a newer play request
       if (!d || !d.stream) { if (d && d.unavailable) { tNote('Полная версия этого трека недоступна'); setState('idle'); setPlayLoading(false); } else { tNote('Трек не нашёлся, попробуй другой'); setState('error'); setPlayLoading(false); } return; }
       S.cur = d.track; url = d.stream;
       if (d.track.preview !== undefined) { $('tArtist').textContent = (d.track.artist || '—') + (d.track.preview ? ' · превью 30 с' : ''); $('tMeta').textContent = [d.track.genre, d.track.dur ? fmt(d.track.dur) : '', d.track.preview ? 'фрагмент 30 с' : 'полный трек'].filter(Boolean).join(' · '); }
@@ -2003,7 +2038,9 @@ function bindAdminBlocks() {
         }).catch(() => { S._wdT = setTimeout(wdTick, 1600); });
         return;
       }
-      tNote('Не удалось начать воспроизведение — нажми ещё раз');
+      if (S._arFor !== t0.id) { S._arFor = t0.id; S._arN = 0; }
+      if ((S._arN || 0) < 1 && S.cur?.id === t0.id) { S._arN = 1; try { startRun(); } catch {} return; } // тихий авто-повтор
+      tNote('Не удалось начать воспроизведение — нажми ▶ ещё раз');
       setState('error'); setPlayLoading(false); syncPlayIcon(false); S.playing = false;
       S._tm.fail = true; sendTiming();
     };
@@ -2312,7 +2349,7 @@ function bindAdminBlocks() {
     if (S._tm && !S._tm.playing) { S._tm.playing = performance.now(); sendTiming(); }
     clearTimeout(S._wdT); // звук реально пошёл — страж не нужен
     if (S.playing) setState('playing');
-    setPlayLoading(false); syncPlayIcon(true); // звук реально пошёл — только теперь pause
+    S._arN = 0; setPlayLoading(false); syncPlayIcon(true); // звук реально пошёл — только теперь pause
   });
   function sendTiming() {
     if (!S._tm || S._tm._sent) return;
@@ -3305,8 +3342,8 @@ function bindAdminBlocks() {
     sl.oninput = () => { const v = +sl.value; $('wdO').value = v + '%'; applyWallDim(v); };
     sl.onchange = () => { S.settings.wallDim = +sl.value; saveSettingsDebounced(); haptic('light'); };
   })();
-  function openWallSheet() { const sh = $('wallSheet'); syncWallTiles(); window.__wallOpen = true; _glassSnap = { ...(S.settings.glass || GLASS_DEF) }; syncGlassUI(); syncWallDimUI(); sh.hidden = false; requestAnimationFrame(() => sh.classList.add('open')); haptic('light'); renderUiWallTiles(); }
-  function closeWallSheet() { const sh = $('wallSheet'); sh.classList.remove('open'); window.__wallOpen = false; setTimeout(() => { sh.hidden = true; }, 220); setTimeout(() => { try { window.__lgSweep && window.__lgSweep(); } catch {} }, 300); }
+  function openWallSheet() { const sh = $('wallSheet'); syncWallTiles(); window.__wallOpen = true; document.body.classList.add('wallopen'); try { window.FlutedBG && window.FlutedBG.hold(true); } catch {} _glassSnap = { ...(S.settings.glass || GLASS_DEF) }; syncGlassUI(); syncWallDimUI(); sh.hidden = false; requestAnimationFrame(() => sh.classList.add('open')); haptic('light'); renderUiWallTiles(); }
+  function closeWallSheet() { const sh = $('wallSheet'); sh.classList.remove('open'); window.__wallOpen = false; document.body.classList.remove('wallopen'); try { window.FlutedBG && window.FlutedBG.hold(false); } catch {} setTimeout(() => { sh.hidden = true; }, 220); setTimeout(() => { try { window.__lgSweep && window.__lgSweep(); } catch {} }, 300); }
   $('wallBtn') && ($('wallBtn').onclick = openWallSheet);
   $('wallBtnTop').onclick = openWallSheet;
   soft('wallBtnTop2')?.addEventListener('click', openWallSheet);

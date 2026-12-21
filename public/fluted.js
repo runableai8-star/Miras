@@ -219,5 +219,12 @@ void main(){
     if (reduce !== wasReduce && mode && gl) start();
   });
 
-  window.FlutedBG = { set, get: () => mode, draws: drawsN, scenes: ORDER };
+  // hold: пока открыт «Изменить фон» — 12fps и половинное разрешение, чтобы UI не лагал
+  let tierFPS = null;
+  function hold(on) {
+    if (on) { if (tierFPS === null) tierFPS = FPS; FPS = 1000 / 12; Q = Math.min(Q, .5); }
+    else if (tierFPS !== null) { FPS = tierFPS; tierFPS = null; Q = 1; }
+    resized = true;
+  }
+  window.FlutedBG = { set, hold, get: () => mode, draws: drawsN, scenes: ORDER };
 })();
