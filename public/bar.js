@@ -70,8 +70,8 @@
 
   const P = Object.assign({}, EMPTY, { v: {} });
   ['discOff', 'capOff', 'hp', 'cy', 'fr', 'neckH', 'neckX', 'neckW', 'neckFlat'].forEach((k) => { P[k] = EMPTY[k]; P.v[k] = 0; });
-  const target = Object.assign({}, EMPTY);
-  let content = 0;
+  const target = Object.assign({}, PLAYER);
+  let content = 1;
   let shimmerX = 0;
 
   // ── сечение: объединение дисков и капсулы, шея — smoothstep-бленд (C1) ──
@@ -250,7 +250,7 @@
   function setTo(state) { Object.assign(target, state); }
   window.MirasBar = {
     player() { setTo(PLAYER); },
-    close() { setTo(EMPTY); },
+    close() { setTo(PLAYER); },
     setPlayPaused(paused) {
       const btn = wrap.querySelector('.iplay');
       if (btn) btn.classList.toggle('paused', !!paused);

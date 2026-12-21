@@ -17,7 +17,7 @@
 <link rel="preconnect" href="https://i1.sndcdn.com" crossorigin><link rel="preconnect" href="https://e-cdns-images.dzcdn.net" crossorigin><link rel="preconnect" href="https://is1-ssl.mzstatic.com" crossorigin>
 <link rel="preload" href="/fonts/onest-600.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/onest-700.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/styles.css?v=108">
+<link rel="stylesheet" href="/styles.css?v=109">
 <script>/* Service Worker отключён: кэшировал устаревший shell. public/sw.js — самоуничтожающийся стейбл. */</script>
 </head>
 <body>
@@ -55,17 +55,12 @@
         <div id="suggestRow" class="suggestdrop" hidden></div>
       </div>
 
-      <div class="chipsrow" id="chipsrow">
-        <button class="chipbtn" data-go="charts"><svg viewBox="0 0 24 24" width="14" height="14"><path d="M4 20h16M6 16v-5m6 5V7m6 9v-3" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round"/></svg>Топ-чарты</button>
-        <button class="chipbtn" data-go="surprise"><svg viewBox="0 0 24 24" width="14" height="14"><path d="M12 3v3m0 12v3M3 12h3m12 0h3M6.2 6.2l2 2m7.6 7.6 2 2m0-11.6-2 2M8.2 15.8l-2 2" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>Мой поток</button>
-        <button class="chipbtn" data-go="mood"><svg viewBox="0 0 24 24" width="14" height="14"><circle cx="12" cy="12" r="3.2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 3v2m0 14v2M3 12h2m14 0h2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>Пульс настроения</button>
-      </div>
       <div class="bento" id="bento">
         <!-- Моя музыка (переход в библиотеку) -->
         <div class="bcard glass bmusic" data-go="surprise" id="heroMusic">
           <div class="bheroinfo">
             <p class="blabel">Подборка для тебя</p>
-            <h2 class="btitle">Мой поток</h2>
+            <h2 class="btitle">Мой плейлист</h2>
             <p class="bsub">Музыка, которая рядом</p>
             <span class="btn-white" tabindex="-1"><svg viewBox="0 0 24 24" width="14" height="14"><path d="M9 6.5v11l9.5-5.5z" fill="#0a0a0c"/></svg>Удиви меня</span>
           </div>
@@ -79,11 +74,11 @@
         </div>
 
         <!-- Пульс настроения -->
-        <div class="bcard glass bmood" data-go="mood" id="heroMood">
+        <div class="bcard glass bmood" data-go="tiktok" id="heroMood">
           <div class="bheroinfo">
             <p class="blabel">Слушай по-новому</p>
-            <h2 class="btitle sm">Пульс настроения</h2>
-            <p class="bsub">Как ты себя чувствуешь?</p>
+            <h2 class="btitle sm">Музыка TikTok</h2>
+            <p class="bsub">Тренды и звуки</p>
           </div>
           <div class="moodwrap"><div class="moodsphere" aria-hidden="true"><span class="eye e1"></span><span class="eye e2"></span></div><svg class="moodgo" viewBox="0 0 24 24" width="20" height="20"><path d="M7 17 17 7m0 0h-8m8 0v8" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
         </div>
@@ -91,8 +86,8 @@
 
 
         <!-- Продолжить слушать -->
-        <div class="rowhead" id="contHead"><h3>Продолжить слушать</h3><button class="seeall" data-go="history">Все <svg viewBox="0 0 24 24" width="15" height="15"><path d="M5 12h13m0 0-5-5m5 5-5 5" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
-        <div class="controw" id="recentWrap" hidden><div class="contlist" id="recentList"></div></div>
+        <div class="rowhead" id="contHead"><h3>Мой плейлист</h3><button class="seeall" data-go="favs">Все <svg viewBox="0 0 24 24" width="15" height="15"><path d="M5 12h13m0 0-5-5m5 5-5 5" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
+        <div class="pgridwrap" id="recentWrap"><div class="pgrid" id="recentList"></div></div>
         <div class="bcard glass bcontinue" data-go="continue" id="cardContinue">
           <div class="lastcover"><img id="lcImg" alt="" width="56" height="56" loading="lazy" decoding="async"><div class="tinfo"><p class="ttitle" id="lcTitle">Пока пусто</p><p class="tartist" id="lcArtist">Слушай что-нибудь</p></div><div class="playmini"><svg viewBox="0 0 24 24" width="16" height="16"><path d="M9 6.5v11l9.5-5.5z" fill="#0a0a0c"/></svg></div></div>
         </div>
@@ -758,7 +753,7 @@
       </div>
     </div>
   </div>
-<script src="/bar.js?v=4"></script>
-<script src="/app.js?v=110"></script>
+<script src="/bar.js?v=5"></script>
+<script src="/app.js?v=111"></script>
 </body>
 </html>

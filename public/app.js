@@ -1105,10 +1105,28 @@ function bindAdminBlocks() {
   async function refreshHomeHistory() {
     try {
       const h = await api('/history?kind=play');
+      {
+        // сетка 2×2 «Мой плейлист»: история → добор из чарта TikTok
+        const seen = new Set(), g = [];
+        for (const t of [...(h.items || []), ...(window._chartsTiktok || [])]) { if (!t || !t.id || seen.has(t.id) || !t.cover) continue; seen.add(t.id); g.push(t); if (g.length >= 4) break; }
+        const wrap = $('recentWrap'), box = $('recentList');
+        wrap.hidden = !g.length;
+        box.innerHTML = '';
+        g.forEach((t) => {
+          const c = document.createElement('div'); c.className = 'pcard';
+          const im = new Image(); im.alt = ''; im.decoding = 'async'; im.referrerPolicy = 'no-referrer';
+          im.onerror = () => { im.onerror = null; im.src = `/api/cover/${encodeURIComponent(t.id)}?s=300`; };
+          im.src = coverUrl(t, 300);
+          const m = document.createElement('div'); m.className = 'pmeta';
+          m.innerHTML = `<b>${esc(t.title)}</b><i>${esc(t.artist)}</i>`;
+          c.append(im, m);
+          c.addEventListener('pointerdown', () => { try { warmTrack(t, true); } catch {} }, { passive: true });
+          c.onclick = () => { haptic('light'); playFromList(t); };
+          box.appendChild(c);
+        });
+        try { warmTrack(g[0], true); } catch {}
+      }
       if (h.items?.length) {
-        const r = h.items.slice(0, 2);
-        $('recentWrap').hidden = false;
-        renderList($('recentList'), r, { menu: false });
         const last = h.items[0];
         $('lcImg').src = last.cover || (window.__mirasCards && window.__mirasCards.heroCover) || '/brand/herocover.jpg'; $('lcImg').hidden = false;
         $('lcTitle').textContent = last.title; $('lcArtist').textContent = last.artist;
@@ -1120,7 +1138,6 @@ function bindAdminBlocks() {
       } else {
         const cc = $('cardContinue');
         if (cc && cc.id) { cc.hidden = false; cc.classList.add('dim'); }
-        const rec = $('recentWrap'); if (rec) rec.hidden = true;
         $('lcTitle').textContent = 'Пока пусто'; $('lcArtist').textContent = 'Слушай что-нибудь';
         S.lastTrack = null;
       }
@@ -3236,14 +3253,6 @@ function bindAdminBlocks() {
       const els = uiBlockEls(it.id);
       if (!els.length) continue;
       els.forEach(e => { e.hidden = !!it.hidden; });
-      if (it.name) {
-        const h = els[0].querySelector('.btitle, h3');
-        if (h) h.textContent = it.name;
-      }
-      if (it.sub) {
-        const sb = els[0].querySelector('.bsub');
-        if (sb) sb.textContent = it.sub;
-      }
     }
     // 2) порядок: все дети bento принадлежат группам — полная перестановка
     const groups = ['hero', 'mood', 'tiles', 'day', 'recent', 'continue'];

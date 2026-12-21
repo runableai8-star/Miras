@@ -1284,3 +1284,18 @@ body.fxwall .glass, body.fxwall .glass-real, body.fxwall #island .iplate {
 }
 /* CSS-фолбэк (нет WebGL2 / софтверный GL): каждая сцена живёт */
 .fluted-fallback.fx-ember, .fluted-fallback.fx-tide, .fluted-fallback.fx-mist, .fluted-fallback.fx-dusk, .fluted-fallback.fx-moss, .fluted-fallback.fx-night { background-size: 220% 220%; animation: flutedDrift 18s ease-in-out infinite; }
+
+/* ── v113: главная 1-в-1 с референсом ── */
+.pgridwrap { margin: 0; }
+.pgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.pcard { position: relative; aspect-ratio: 1 / .98; border-radius: 24px; overflow: hidden; background: #0c0c0e; border: 1px solid rgba(255,255,255,.16); box-shadow: 0 10px 28px rgba(0,0,0,.4); -webkit-tap-highlight-color: transparent; transition: transform .15s; }
+.pcard:active { transform: scale(.97); }
+.pcard img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; filter: grayscale(1) contrast(1.05); }
+.pcard::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0,0,0,0) 45%, rgba(0,0,0,.78)); }
+.pmeta { position: absolute; left: 14px; right: 12px; bottom: 12px; z-index: 1; min-width: 0; }
+.pmeta b { display: block; font-size: 16px; font-weight: 600; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pmeta i { display: block; font-style: normal; font-size: 12.5px; color: rgba(255,255,255,.55); margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#screenHome #contHead h3 { font-size: 18px; font-weight: 500; }
+#screenHome #bento { gap: 14px; }
+.ixbadge { display: none !important; }
+#cardContinue { display: none !important; }
