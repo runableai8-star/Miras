@@ -1299,3 +1299,30 @@ body.fxwall .glass, body.fxwall .glass-real, body.fxwall #island .iplate {
 #screenHome #bento { gap: 14px; }
 .ixbadge { display: none !important; }
 #cardContinue { display: none !important; }
+
+/* ===== nbar v3 ===== */
+#island.nbar{position:fixed;z-index:80;left:50%;bottom:max(22px,calc(env(safe-area-inset-bottom,0px) + 6px))!important;width:min(78vw,372px)!important;height:auto!important;aspect-ratio:770/135;transform:translateX(-50%);display:block!important;padding:0!important;gap:0!important;border:0!important;border-radius:0!important;background:none!important;box-shadow:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;container-type:inline-size;pointer-events:none;transition:transform .45s cubic-bezier(.3,.9,.3,1),opacity .3s}
+#island.nbar::before,#island.nbar::after{content:none!important}
+#island.nbar.hidden{transform:translateX(-50%) translateY(150%)!important;opacity:0;pointer-events:none}
+#island.nbar>*{pointer-events:auto}
+.nb-blur{position:absolute;inset:0;pointer-events:none!important;-webkit-backdrop-filter:blur(16px) saturate(1.3);backdrop-filter:blur(16px) saturate(1.3);-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 770 135'%3E%3Cpath d='M103.03 10.11 A26 26 0 0 0 116.71 14 L653.29 14 A26 26 0 0 0 666.97 10.11 A67.5 67.5 0 1 1 666.97 124.89 A26 26 0 0 0 653.29 121 L116.71 121 A26 26 0 0 0 103.03 124.89 A67.5 67.5 0 1 1 103.03 10.11Z'/%3E%3C/svg%3E") 0 0/100% 100% no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 770 135'%3E%3Cpath d='M103.03 10.11 A26 26 0 0 0 116.71 14 L653.29 14 A26 26 0 0 0 666.97 10.11 A67.5 67.5 0 1 1 666.97 124.89 A26 26 0 0 0 653.29 121 L116.71 121 A26 26 0 0 0 103.03 124.89 A67.5 67.5 0 1 1 103.03 10.11Z'/%3E%3C/svg%3E") 0 0/100% 100% no-repeat}
+.nb-shape{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none!important;filter:drop-shadow(0 8px 18px rgba(0,0,0,.55))}
+#island .nb-disc{position:absolute;top:0;width:17.53%;height:100%;padding:0;margin:0;border:0;background:none;color:#c9c9cf;-webkit-tap-highlight-color:transparent;transition:color .2s}
+#island .nb-l{left:0}#island .nb-r{right:0}
+#island .nb-dk{position:absolute;inset:7.8%;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle at 50% 22%,#55555c 0,#3a3a40 55%,#2c2c30 100%);box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.22),inset 0 2px 3px rgba(255,255,255,.18),inset 0 -3px 6px rgba(0,0,0,.35),0 2px 6px rgba(0,0,0,.35);transition:filter .2s}
+#island .nb-dk svg{width:44%;height:44%;display:block}
+#island .nb-disc.active{color:#e4e4e8}
+#island .nb-disc.active .nb-dk{filter:brightness(1.18)}
+#island .nb-disc:active .nb-dk{filter:brightness(1.3)}
+#island .nb-plate{position:absolute;left:20.13%;top:15.5%;width:59.74%;height:69%;border-radius:999px;display:flex;align-items:center;box-sizing:border-box;background:linear-gradient(180deg,#3d3d43,#2e2e33);box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.2),inset 0 2px 5px rgba(0,0,0,.4),0 1px 3px rgba(0,0,0,.3);cursor:pointer;min-width:0;padding:0 3.2% 0 3.9%;gap:5%}
+#island .nb-cov{flex:none;width:14.3%;aspect-ratio:1;border-radius:50%;overflow:hidden;background:#0c0c10;display:block;position:relative;box-shadow:0 0 0 1px rgba(255,255,255,.1)}
+#island .nb-cov img{width:100%;height:100%;object-fit:cover;display:block}
+#island .nb-txt{flex:1;min-width:0;display:flex;flex-direction:column;gap:.8cqw;justify-content:center}
+#island .nb-txt b{font:600 3.1cqw/1.15 -apple-system,'SF Pro Display',system-ui,sans-serif;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:.1px}
+#island .nb-txt i{font:400 2.55cqw/1.15 -apple-system,system-ui,sans-serif;font-style:normal;color:#8e8e95;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#island .nb-play{flex:none;width:13.4%;aspect-ratio:1;border-radius:50%;border:0;padding:0;display:grid;place-items:center;background:#f4f4f6;box-shadow:0 2px 8px rgba(0,0,0,.4);position:relative;-webkit-tap-highlight-color:transparent}
+#island .nb-play svg{position:absolute;inset:0;width:100%;height:100%;padding:23%;box-sizing:border-box;transition:opacity .18s,transform .18s}
+#island .nb-ppl{opacity:0;transform:scale(.6)}
+#island .nb-play.paused .nb-ppl{opacity:1;transform:scale(1)}
+#island .nb-play.paused .nb-ppa{opacity:0;transform:scale(.6)}
+#island #islandX{display:none!important}

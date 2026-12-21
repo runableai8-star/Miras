@@ -17,7 +17,7 @@
 <link rel="preconnect" href="https://i1.sndcdn.com" crossorigin><link rel="preconnect" href="https://e-cdns-images.dzcdn.net" crossorigin><link rel="preconnect" href="https://is1-ssl.mzstatic.com" crossorigin>
 <link rel="preload" href="/fonts/onest-600.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/onest-700.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/styles.css?v=109">
+<link rel="stylesheet" href="/styles.css?v=110">
 <script>/* Service Worker отключён: кэшировал устаревший shell. public/sw.js — самоуничтожающийся стейбл. */</script>
 </head>
 <body>
@@ -701,21 +701,23 @@
     </div>
   </div>
 
-  <nav class="island" id="island" data-bar="v2">
-    <svg class="ibar-shape" id="ibarShape" aria-hidden="true"></svg>
-    <button class="tabbtn idisc" data-tab="home" aria-label="Главная"><span class="idisc-btn"><svg viewBox="0 0 24 24"><path d="M4 11.2 12 4l8 7.2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M6.5 10.5V19a1 1 0 0 0 1 1H10v-5h4v5h2.5a1 1 0 0 0 1-1v-8.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button>
-    <div class="ipill" id="islandMini" aria-label="Мини-плеер">
-      <div class="iplate">
-        <span class="icov"><img id="miniImg" alt="" hidden></span>
-        <span class="iminitext"><b id="miniTitle">Miras</b><i id="miniArtist">музыка, которая рядом</i></span>
-        <button class="iplay" id="miniPlay" aria-label="Пауза">
-          <svg class="pic pic-play" viewBox="0 0 24 24"><path d="M9 6.2v11.6c0 .9 1 1.5 1.8 1L20.4 13a1.2 1.2 0 0 0 0-2L10.8 5.2c-.8-.5-1.8.1-1.8 1z" fill="#0a0a0c"/></svg>
-          <svg class="pic pic-pause" viewBox="0 0 24 24"><rect class="pb1" x="8.2" y="6" width="3" height="12" rx="1.4" fill="#151517"/><rect class="pb2" x="12.8" y="6" width="3" height="12" rx="1.4" fill="#151517"/></svg>
-        </button>
-      </div>
+  <nav class="nbar" id="island" data-bar="v3">
+    <div class="nb-blur"></div>
+    <svg class="nb-shape" viewBox="0 0 770 135" aria-hidden="true"><defs>
+      <linearGradient id="nbF" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a3a3f" stop-opacity=".86"/><stop offset="1" stop-color="#1c1c20" stop-opacity=".9"/></linearGradient>
+      <linearGradient id="nbS" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d4d4da" stop-opacity=".8"/><stop offset="1" stop-color="#9a9aa2" stop-opacity=".55"/></linearGradient></defs>
+      <path d="M103.03 10.11 A26 26 0 0 0 116.71 14 L653.29 14 A26 26 0 0 0 666.97 10.11 A67.5 67.5 0 1 1 666.97 124.89 A26 26 0 0 0 653.29 121 L116.71 121 A26 26 0 0 0 103.03 124.89 A67.5 67.5 0 1 1 103.03 10.11Z" fill="url(#nbF)" stroke="url(#nbS)" stroke-width="3"/></svg>
+    <button class="tabbtn nb-disc nb-l active" data-tab="home" aria-label="Главная"><span class="nb-dk"><svg viewBox="0 0 24 24"><path d="M4 11.2 12 4l8 7.2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M6.5 10.5V19a1 1 0 0 0 1 1H10v-5h4v5h2.5a1 1 0 0 0 1-1v-8.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button>
+    <div class="nb-plate" id="islandMini" aria-label="Мини-плеер">
+      <span class="nb-cov"><img id="miniImg" alt="" hidden></span>
+      <span class="nb-txt"><b id="miniTitle">Miras</b><i id="miniArtist">музыка, которая рядом</i></span>
+      <button class="nb-play" id="miniPlay" aria-label="Пауза">
+        <svg class="nb-ppl" viewBox="0 0 24 24"><path d="M9 6.2v11.6c0 .9 1 1.5 1.8 1L20.4 13a1.2 1.2 0 0 0 0-2L10.8 5.2c-.8-.5-1.8.1-1.8 1z" fill="#0a0a0c"/></svg>
+        <svg class="nb-ppa" viewBox="0 0 24 24"><rect x="7.6" y="5.5" width="3.2" height="13" rx="1.2" fill="#121214"/><rect x="13.2" y="5.5" width="3.2" height="13" rx="1.2" fill="#121214"/></svg>
+      </button>
     </div>
-    <button class="tabbtn idisc" data-tab="profile" aria-label="Профиль"><span class="idisc-btn"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.6" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M5 20c.8-3.6 3.6-5.6 7-5.6s6.2 2 7 5.6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></span></button>
-    <button class="ixbadge" id="islandX" aria-label="Закрыть плеер"><svg viewBox="0 0 24 24"><path d="m8 8 8 8m0-8-8 8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+    <button class="tabbtn nb-disc nb-r" data-tab="profile" aria-label="Профиль"><span class="nb-dk"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.6" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M5 20c.8-3.6 3.6-5.6 7-5.6s6.2 2 7 5.6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></span></button>
+    <button class="ixbadge" id="islandX" aria-label="Закрыть плеер"></button>
   </nav>
 
   <div id="toast" class="toast glass" hidden></div>
@@ -753,7 +755,7 @@
       </div>
     </div>
   </div>
-<script src="/bar.js?v=5"></script>
+<script src="/bar.js?v=6"></script>
 <script src="/app.js?v=111"></script>
 </body>
 </html>
