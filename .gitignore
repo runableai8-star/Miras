@@ -1,6 +1,0 @@
-node_modules/
-.wrangler/
-qa/__pycache__/
-*.pyc
-qa_redesign.html
-qa_mobile.html
