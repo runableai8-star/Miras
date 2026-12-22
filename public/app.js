@@ -2059,6 +2059,7 @@ function bindAdminBlocks() {
           if (d && d.unavailable) { tNote('Полная версия этого трека недоступна'); setState('idle'); setPlayLoading(false); syncPlayIcon(false); S.playing = false; paintProgress(true); return; }
           if (d && d.stream) { url = d.stream; S.curStreamUrl = url; }
           hardResetAudio();
+          if (t0.id.startsWith('sc_')) url += (url.includes('?') ? '&' : '?') + 'alt=2'; // сервер: пропустить SC, взять запасной источник
           S.audio.src = url;
           S._tm.playCalled = performance.now();
           S.audio.play().catch(() => {});

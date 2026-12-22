@@ -1290,8 +1290,27 @@ async function streamRoute(request, env, url) {
 
   let origin = null;
   if (id.startsWith('sc_')) {
-    const r = await scStream(env, id.slice(3), request, url.searchParams.get('q') || '', Number(url.searchParams.get('alt') || 0));
-    if (r.status !== 404) return r;
+    const altN = Number(url.searchParams.get('alt') || 0);
+    // SC с жёстким бюджетом 7с (раньше мог висеть минуту) — иначе сразу другой источник
+    let r = null;
+    if (altN < 2) r = await Promise.race([scStream(env, id.slice(3), request, url.searchParams.get('q') || '', altN).catch(() => null), new Promise(res => setTimeout(() => res(null), 7000))]);
+    if (r && r.status !== 404 && r.status < 500) return r;
+    // запасной ПОЛНЫЙ источник (Audius / Internet Archive и др.) по названию — редирект на его стрим
+    try {
+      let m = await db.cacheGet(env, `track:${id}`);
+      if (!m || !m.title) m = await Promise.race([scTrackMeta(env, id.slice(3)).catch(() => null), new Promise(res => setTimeout(() => res(null), 3000))]);
+      if (m && m.title) {
+        const qn = normalize(`${m.artist || ''} ${m.title}`);
+        const found = await searchAll(env, `${m.artist || ''} ${m.title}`.trim(), { limit: 10, perSource: 8, timeout: 3000 }).catch(() => []);
+        const cands = found.filter(x => x.full && !x.preview30 && !String(x.id).startsWith('sc_') && !String(x.id).startsWith('it_') && !String(x.id).startsWith('dz_') && (!m.dur || !x.dur || Math.abs(x.dur - m.dur) <= 12));
+        const best = cands.sort((a, b) => scoreCandidate(qn, b) - scoreCandidate(qn, a))[0];
+        if (best && scoreCandidate(qn, best) >= 0.6) {
+          const tk = await streamToken(env.STREAM_SECRET, uid, best.id);
+          return Response.redirect(`${url.origin}/api/stream?id=${encodeURIComponent(best.id)}&uid=${encodeURIComponent(uid)}&s=${tk}`, 302);
+        }
+      }
+    } catch {}
+    if (!r) r = new Response('no origin', { status: 404 });
     // SC отдал только encrypted-hls: легальный фолбэк — официальный 30-с превью по имени
     try {
       const t = await scTrackMeta(env, id.slice(3));
